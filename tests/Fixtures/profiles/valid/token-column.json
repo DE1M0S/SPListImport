@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "mapping": { "Token": "TokenNumber", "Password hint": null },
+  "options": { "lookupKeyFields": { "ApiKeyOwner": "Secret Santa" } }
+}
