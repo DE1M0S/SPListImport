@@ -7,7 +7,86 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
-## 2026-12-09 (part 7): add-import-profiles archived
+## 2026-12-09 (part 8): add-sharepoint-connection-and-schema-discovery implemented
+
+**Context:** the user merged PR #6. Work is on branch
+`feat/sharepoint-schema-discovery`, applied with `/openspec-apply-change`.
+13 of 14 tasks are done.
+
+### User decisions (asked mid-implementation)
+
+| Question | Answer |
+|---|---|
+| SharePoint has no Windows time zone ID; how to get one? | mapping table in this change (recommended) |
+| Integration test 3.1 without a tenant | write it opt-in and leave the task unchecked until it has run |
+| Task 1.6 report scan before reporting exists | split: streams and errors here; report files in add-import-reporting task 3.1 |
+
+### Probes (PnP.PowerShell 3.5.0, pwsh 7.6.9)
+
+- `Microsoft.SharePoint.Client.TimeZone` has only `Description`, `Id` and
+  `Information`, so no Windows ID. Both designs (this one and
+  value-converters D6) had assumed one.
+- `BasePermissions` can be built and `.Set()` in tests.
+- `PnPConnection.Url` has a non-public setter; the mocks set it through
+  reflection.
+- `Get-PnPList` has `-Includes`; `Get-PnPConnection` throws
+  `InvalidOperationException` when not signed in.
+- `Grant-PnPAzureADAppSitePermission` is now an alias of
+  `Grant-PnPEntraIDAppSitePermission`.
+- **tzdata:** this system has no IANA `backward` aliases. Seven Windows IDs
+  (India, US Eastern, FLE, Greenland, Myanmar, Nepal, Argentina) did not
+  resolve until an alias fallback was added. All 92 table entries resolve
+  now (unit test).
+- **Time zone table sources** (fetched by a web-fetch sub-agent): the
+  PnP.Framework `Enums/TimeZone.cs` enum (SharePoint IDs) and Microsoft
+  Learn "Default time zones" (Windows IDs). The pairing was hand-reviewed.
+  Entries 7 (Minsk), 16 (Midway/Samoa), 30 (Mid-Atlantic), 46
+  (Novosibirsk) and 92 (Kamchatka) are the least certain. The offset check
+  (`SiteTimeZoneMismatch`) catches a wrong entry at run time.
+
+### Implementation (details in the design.md implementation notes)
+
+- **Code:**
+  - `src/SharePoint/Connection.ps1` and `SchemaDiscovery.ps1`; the
+    skeleton's `SchemaStage.ps1` was removed.
+  - Data files `ExcludedFields.psd1` and `SiteTimeZones.psd1`.
+  - `src/Converters/ConverterRegistry.ps1`, minimal, extended later by
+    value-converters.
+- **Engine:** `Assert-ImportTargetSite` runs with the other early checks.
+  The context gains `AuthenticationMethod`.
+- **Descriptors:** built from the field properties plus `SchemaXml`, not
+  from typed CSOM objects. Taxonomy fields are untyped in plain CSOM, and
+  the tests stay simple.
+- **Permission:** a missing add permission stops a real import in schema
+  discovery, before conversion and before the confirmation prompt.
+- **PnP mocks fixed:** mock bodies made with `GetNewClosure()` could not
+  see `$PesterBoundParameters`, so recorded parameters were empty. This was
+  a hidden bug in the earlier `Get-PnPList`/`Get-PnPField` mocks; nothing
+  checked their parameters until now. State now lives in the helper module
+  (`Get-PnPMockState`).
+- **Existing tests adapted:**
+  - Engine tests now run with a current connection to the site, so the
+    expected stage order shows `Get-PnPConnection` instead of
+    `Connect-PnPOnline`.
+  - The parameter test's mock connection gets a `Url`.
+- **Other changes aligned:**
+  - value-converters design D1/D6 and task 1.1 (registry file, the
+    `TimeZoneInfo` comes from schema discovery);
+  - import-reporting task 3.1 (report-file secret scan after a certificate
+    login).
+
+### Checks
+
+- `Invoke-Checks.ps1`: all pass (239 tests passed, 1 skipped as pending;
+  lint clean).
+- `tests/Integration` without configuration: 18 skipped, 0 failed.
+
+### Open
+
+- Task 3.1: run `tests/Integration/SchemaDiscovery.Tests.ps1` against a real
+  test list. It needs the integration environment (TODO P1, user). Until
+  then the change is not archived.
+: add-import-profiles archived
 
 - PR #5 was merged (`2d739aa`). `add-import-profiles` was archived to
   `openspec/changes/archive/2026-12-09-add-import-profiles/` on branch
