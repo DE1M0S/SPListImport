@@ -17,20 +17,11 @@ None open.
 - [ ] **Implement the V1 changes in dependency order.** Archive each change
       before any change that depends on it is archived (see each tasks.md).
       Suggested order:
-      1. `add-module-skeleton-and-import-command` (module, manifest, cmdlet shell):
-         **implemented on `feat/module-skeleton` (12/12 tasks); archive after
-         review.** Stage functions are stubs that throw
-         `SPListImport.StageNotImplemented`; each stage change replaces its stub.
-         `tests/Unit/EndToEnd.Tests.ps1` is skipped until all V1 stages exist.
-      2. `add-source-adapter-architecture` (**implemented on
-         `feat/source-adapters`, 10/10 tasks; archive after the skeleton**:
-         record model, value normalization, registry, read stage, read
-         statistics; contract in `docs/architecture/source-adapters.md`)
-         → `add-tabular-source-adapters` (**implemented on
-         `feat/source-adapters`, all tasks; archive after the architecture
-         change**: XLSX via EPPlus, CSV/TSV via a quote-aware line parser;
-         design D1/D2/D5 amended; user docs in `docs/sources/tabular.md`).
-         Both are on PR #3, stacked on PR #2.
+      1. ~~skeleton~~, ~~source adapter architecture~~, ~~tabular
+         adapters~~: archived 2026-12-09 (see Done). Stage functions after the
+         read stage are still stubs that throw `SPListImport.StageNotImplemented`;
+         each stage change replaces its stub. `tests/Unit/EndToEnd.Tests.ps1`
+         is skipped until all V1 stages exist.
       3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`
@@ -75,6 +66,16 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Archived the first three V1 changes** after PR #2 and
+      PR #3 were merged (`323a141`, `3e99861`). Each created a new main spec:
+      - `add-module-skeleton-and-import-command`:
+        `openspec/specs/import-command/`;
+        `openspec/changes/archive/2026-12-09-add-module-skeleton-and-import-command/`.
+      - `add-source-adapter-architecture`: `openspec/specs/source-adapters/`;
+        `openspec/changes/archive/2026-12-09-add-source-adapter-architecture/`.
+      - `add-tabular-source-adapters`: `openspec/specs/tabular-sources/`;
+        `openspec/changes/archive/2026-12-09-add-tabular-source-adapters/`.
 
 - [x] **2026-12-09: Implemented the source adapters** (PR #3, stacked on
       PR #2). `add-source-adapter-architecture` (commit `9afb134`) and

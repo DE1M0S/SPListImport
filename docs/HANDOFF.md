@@ -30,6 +30,21 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 5): First three changes archived
+
+- **Done:**
+  - PR #2 and PR #3 are merged.
+  - The skeleton, source-adapter architecture and tabular adapter changes
+    are archived.
+  - The first living specs exist in `openspec/specs/`: `import-command`,
+    `source-adapters` and `tabular-sources`.
+- **State of the tree:** branch `chore/archive-v1-foundation`, pushed, with a
+  PR against `main`. The user merges.
+- **Next session should:**
+  1. Check whether that PR is merged.
+  2. Implement `add-import-profiles` (TODO P1 step 3) with
+     `/openspec-apply-change`.
+
 ### 2026-12-09 (part 4): Skeleton, report decisions, source adapters
 
 - **Done:**

@@ -1,7 +1,7 @@
 # Tabular sources: XLSX, CSV, TSV
 
-Formats supported in V1. Normative behavior: the `tabular-sources` spec
-(change `add-tabular-source-adapters`). How adapters fit in:
+Formats supported in V1. Normative behavior: the
+[`tabular-sources` spec](../../openspec/specs/tabular-sources/spec.md). How adapters fit in:
 [`docs/architecture/source-adapters.md`](../architecture/source-adapters.md).
 
 | Extension | Format | Read as |
