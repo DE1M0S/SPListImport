@@ -22,8 +22,7 @@ None open.
          read stage are still stubs that throw `SPListImport.StageNotImplemented`;
          each stage change replaces its stub. `tests/Unit/EndToEnd.Tests.ps1`
          is skipped until all V1 stages exist.
-      3. ~~`add-import-profiles`~~: implemented on `feat/import-profiles` (see Done);
-         archive after merge.
+      3. ~~`add-import-profiles`~~: archived 2026-12-09 (see Done).
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`
       6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
@@ -67,6 +66,11 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Archived `add-import-profiles`** after PR #5 was merged
+      (`2d739aa`). New main spec `openspec/specs/import-profiles/`
+      (11 requirements). Archive:
+      `openspec/changes/archive/2026-12-09-add-import-profiles/`.
 
 - [x] **2026-12-09: Implemented `add-import-profiles`** (10/10 tasks;
       archive after merge).

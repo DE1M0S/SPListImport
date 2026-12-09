@@ -30,6 +30,15 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 7): Import profiles archived
+
+- **Done:** `add-import-profiles` is archived, and the living spec
+  `import-profiles` now exists.
+- **State of the tree:** branch `chore/archive-import-profiles`, pushed, with
+  a PR against `main`.
+- **Next session should:** after the merge, implement
+  `add-sharepoint-connection-and-schema-discovery` (TODO P1 step 4).
+
 ### 2026-12-09 (part 6): Import profiles implemented
 
 - **Done:**

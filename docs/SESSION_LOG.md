@@ -7,7 +7,16 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
-## 2026-12-09 (part 6): add-import-profiles implemented
+## 2026-12-09 (part 7): add-import-profiles archived
+
+- PR #5 was merged (`2d739aa`). `add-import-profiles` was archived to
+  `openspec/changes/archive/2026-12-09-add-import-profiles/` on branch
+  `chore/archive-import-profiles`.
+- **Spec sync:** ADDED-only delta, so a new main spec
+  `openspec/specs/import-profiles/` (11 requirements, 14 scenarios, counts
+  match the delta). `openspec validate --specs --strict`: 4/4 pass.
+- `docs/profiles.md` now links to the living spec.
+: add-import-profiles implemented
 
 **Context:** the user merged PR #4. Work moved to branch
 `feat/import-profiles`, and `/openspec-apply-change add-import-profiles` was

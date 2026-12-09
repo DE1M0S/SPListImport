@@ -2,7 +2,8 @@
 
 An import profile holds the settings of a recurring import, such as the same
 weekly export into the same list, so they need not be typed again. It is a
-UTF-8 JSON file. Normative behavior: the `import-profiles` spec. Structure:
+UTF-8 JSON file. Normative behavior: the
+[`import-profiles` spec](../openspec/specs/import-profiles/spec.md). Structure:
 [`schemas/import-profile.schema.json`](../schemas/import-profile.schema.json)
 (JSON Schema 2020-12).
 
