@@ -29,7 +29,8 @@ None open.
          → `add-tabular-source-adapters` (**implemented on
          `feat/source-adapters`, all tasks; archive after the architecture
          change**: XLSX via EPPlus, CSV/TSV via a quote-aware line parser;
-         design D1/D2/D5 amended; user docs in `docs/sources/tabular.md`)
+         design D1/D2/D5 amended; user docs in `docs/sources/tabular.md`).
+         Both are on PR #3, stacked on PR #2.
       3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`
@@ -74,6 +75,20 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Implemented the source adapters** (PR #3, stacked on
+      PR #2). `add-source-adapter-architecture` (commit `9afb134`) and
+      `add-tabular-source-adapters` (commit `d7beecf`). Implementation
+      findings that changed the design:
+      - EPPlus 4.5.3.2 reloads saved dates as `double`, so dates are detected
+        by number format.
+      - `TextFieldParser` skips blank lines, which breaks line locators. It
+        was replaced by a quote-aware line parser.
+      - EPPlus cannot write error cells, so fixtures patch the sheet XML.
+      Details: SESSION_LOG part 4.
+
+- [x] **2026-12-09: Implemented `add-module-skeleton-and-import-command`**
+      (PR #2, commits `32cd693`, `4411e5d`; not yet archived).
 
 - [x] **2026-12-09: Explored logging and report formats** (with the user).
       Decisions: plain PowerShell streams, no PSFramework (D6 of

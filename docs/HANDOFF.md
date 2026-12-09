@@ -30,6 +30,27 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 4): Skeleton, report decisions, source adapters
+
+- **Done:**
+  - PR #1 merged.
+  - `add-module-skeleton-and-import-command` is implemented (PR #2), with
+    the logging and report decisions: plain streams, JSON and CSV always,
+    `-XlsxReport`.
+  - `add-source-adapter-architecture` and `add-tabular-source-adapters` are
+    implemented (PR #3, stacked on #2).
+  - Tabular design D1/D2/D5 were amended to match EPPlus and parser facts.
+- **State of the tree:** branch `feat/source-adapters`, pushed. PR #3 targets
+  `feat/module-skeleton`, and PR #2 targets `main`. Both are open; the user
+  merges. All checks pass.
+- **Open:** none of the three changes is archived yet. No integration test
+  environment exists.
+- **Next session should:**
+  1. Check whether #2 and #3 are merged. Merge #2 first; GitHub then
+     retargets #3 to `main`.
+  2. Archive, in this order: skeleton → architecture → tabular.
+  3. Continue with `add-import-profiles` (TODO P1 step 3).
+
 ### 2026-12-09 (part 3): Decisions confirmed, V2/V3 swapped, PR opened
 
 - **Done:** the user answered all open questions (see the table in

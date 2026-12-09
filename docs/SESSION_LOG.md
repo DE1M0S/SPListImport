@@ -7,6 +7,93 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-09 (part 4): PR #1 merged; skeleton, logging decisions, source adapters
+
+**Context:** the user allowed `gh pr merge` (local permission rule in the
+git-ignored `.claude/settings.local.json`), then asked for the next items and
+said "go".
+
+### Done
+
+1. **PR #1 merged** (`eca8faa`), and the branch was deleted.
+2. **`add-module-skeleton-and-import-command`** (branch
+   `feat/module-skeleton`, PR #2, commit `32cd693`):
+   - Manifest pins PnP.PowerShell 3.5.0 and ImportExcel 7.8.10 as
+     `RequiredModules`. The module exports only `Import-SPListData`.
+   - Parameter sets: `Url`, and `Connection` (a `PnPConnection` object).
+   - Options precedence is defaults ← profile ← bound parameters, frozen
+     read-only.
+   - The engine runs the stages in order. Unimplemented stages throw
+     `SPListImport.StageNotImplemented`.
+   - Run-level errors are ErrorRecords with `SPListImport.<Name>` IDs.
+   - PnP mocks are in `tests/Unit/TestHelpers/PnPMocks.psm1`.
+3. **Logging and report formats explored** (commit `4411e5d`). The user
+   chose:
+   - "a": plain PowerShell streams, no PSFramework.
+   - "on request": XLSX reports only when asked.
+   - "xlsxreport": the switch is named `-XlsxReport` and replaces
+     `-ReportFormat`.
+   - JSON and CSV reports are always written.
+4. **`add-source-adapter-architecture`** (branch `feat/source-adapters`,
+   commit `9afb134`):
+   - Record model, value normalization with read-issue codes, and the
+     adapter registry.
+   - Read stage and read statistics.
+   - Contract: `docs/architecture/source-adapters.md`.
+5. **`add-tabular-source-adapters`** (commit `d7beecf`, PR #3 stacked on PR
+   #2):
+   - XLSX: EPPlus on a read-only, shared FileStream.
+   - CSV/TSV: a hand-written quote-aware parser.
+   - Shared header handling.
+   - 15 text fixtures and an XLSX fixture helper.
+   - User docs: `docs/sources/tabular.md`.
+
+### Design deviations found during implementation (design.md amended)
+
+- **D1 (dates):** the design assumed EPPlus would return dates as `DateTime`.
+  Probes showed that EPPlus 4.5.3.2 returns a saved and reopened date as a
+  `double`.
+  - Now: built-in number-format IDs 14-22, 27-36, 45-47 and 50-58, or custom
+    formats containing `d`/`y`/`h`/`s` or a lone `m` outside quotes and
+    brackets, are read as dates.
+  - The value is converted with `FromOADate`. Workbooks using the 1904 date
+    system get +1462 days.
+  - `[h]:mm` elapsed-time formats stay numbers.
+- **D2 (CSV parser):** `TextFieldParser` was rejected because it skips blank
+  lines silently. Its `LineNumber` would then be wrong, and empty rows could
+  not be counted.
+- **D5 (fixtures):** EPPlus cannot write error cells, so the fixture helper
+  patches `t="e"` into the sheet XML.
+- **Spec reading:** extra CSV values cause the issue `read-extra-values` even
+  when the extra values are empty (literal reading of the spec).
+
+### Other fixes
+
+- `Invoke-Checks.ps1` now prepends `.modules/` to `PSModulePath`.
+- Pester mock bodies run in the test scope, so they use
+  `$PesterBoundParameters` and `& (Get-Module SPListImport) { ... }`.
+- `.gitattributes`:
+  - `-text` for the BOM, UTF-16 and Windows-1252 fixtures.
+  - `-whitespace` for fixtures whose whitespace is the test input
+    (`git diff --check` flagged them).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all pass (126 tests passed; 1 skipped,
+  the pending end-to-end test).
+- `openspec validate --strict` passes for all 16 changes.
+- `git diff --check --cached`: clean.
+- The negative test of the pin check was run once: it failed as expected,
+  and the manifest was restored.
+
+### Not done / open
+
+- No integration tests yet (no test tenant). No changes were archived: the
+  archive order is skeleton → architecture → tabular, after the PRs are
+  merged.
+
+---
+
 ## 2026-12-09 (part 3): Open decisions answered; V2/V3 swapped; PR
 
 **Context:** after the four commits on `chore/project-conventions`, the user
