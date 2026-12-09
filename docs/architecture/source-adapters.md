@@ -1,8 +1,8 @@
 # Source adapters
 
-How SPListImport reads data. Normative behavior is in the `source-adapters`
-spec (change `add-source-adapter-architecture`, later
-`openspec/specs/source-adapters/`). This page explains the code.
+How SPListImport reads data. Normative behavior is in the
+[`source-adapters` spec](../../openspec/specs/source-adapters/spec.md).
+This page explains the code.
 
 ```text
  source file --> [adapter: Read-<Format>Source] --> neutral records --> engine

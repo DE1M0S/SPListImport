@@ -7,6 +7,35 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-09 (part 5): First three changes archived; living specs created
+
+**Context:** the user merged PR #2 (`323a141`) and PR #3 (`3e99861`). The
+local branches `feat/module-skeleton` and `feat/source-adapters` were
+deleted. The work is on branch `chore/archive-v1-foundation`.
+
+- **Archived** `add-module-skeleton-and-import-command`,
+  `add-source-adapter-architecture` and `add-tabular-source-adapters`, in
+  that order, to `openspec/changes/archive/2026-12-09-<name>/`. All
+  artifacts were done and all tasks were complete (12/12, 10/10, 14/14).
+- **Spec sync:** each delta had only ADDED requirements, and
+  `openspec/specs/` was empty, so the sync created three new main specs:
+  `import-command`, `source-adapters` and `tabular-sources`.
+  - Each spec has the title `# <capability> Specification`, the delta's
+    Purpose copied word for word, and the ADDED blocks under
+    `## Requirements`.
+  - Requirement and scenario counts match the deltas: 10/12, 12/14 and
+    10/15.
+  - The merge was done inline, following the archive skill. The CLI's
+    deterministic merge is in maintenance mode.
+- `docs/sources/tabular.md` and `docs/architecture/source-adapters.md` now
+  link to the living specs instead of the change names. Provenance comments
+  in the code keep the change names.
+- **Checks:** `openspec validate --specs --strict`: 3/3 pass.
+  `Invoke-Checks.ps1`: all pass (16 OpenSpec items: 13 active changes and 3
+  specs).
+
+---
+
 ## 2026-12-09 (part 4): PR #1 merged; skeleton, logging decisions, source adapters
 
 **Context:** the user allowed `gh pr merge` (local permission rule in the
