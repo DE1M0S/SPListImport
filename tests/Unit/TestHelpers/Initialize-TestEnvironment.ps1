@@ -20,3 +20,5 @@ try {
 }
 Import-Module (Join-Path $script:RepoRoot 'src/SPListImport.psd1') -Force
 Import-Module (Join-Path $PSScriptRoot 'PnPMocks.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'XlsxFixture.psm1') -Force
+$script:FixtureRoot = Join-Path $script:RepoRoot 'tests/Fixtures'

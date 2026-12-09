@@ -86,7 +86,7 @@ not PowerShell-specific types). Never host PnP.PowerShell from C#.
 
 ## Repository structure
 
-Planned layout (see change `add-module-skeleton-and-import-command`; `src/` and `tests/` do not exist yet):
+Layout (entries marked "(planned)" do not exist yet):
 
 ```text
 AGENTS.md                 canonical AI/human context (this file)
@@ -98,6 +98,7 @@ docs/
   HANDOFF.md              read first: orientation + "Current State" log
   SESSION_LOG.md          full-detail chronological session log
   SESSION_CLOSE.md        end-of-session checklist
+  architecture/           how the parts fit (e.g. source-adapters.md)
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
@@ -106,9 +107,13 @@ build/
   dependencies.psd1       pinned PowerShell module versions
   Install-Dependencies.ps1  installs pins into .modules/
   Invoke-Checks.ps1       default verification checklist
-src/                      (planned) PowerShell modules: Core/, Sources/,
+src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
+                          Import-SPListData only); internal .ps1 files dot-sourced
+                          from Core/ (engine, options, profile), Sources/ (source
+                          adapters + registry; replaces req-de.md's Readers/),
                           Converters/, SharePoint/, Reporting/
-tests/Unit/               (planned) Pester unit tests, no SharePoint access
+tests/Unit/               Pester unit tests, no SharePoint access; PnP mocks in
+                          tests/Unit/TestHelpers/
 tests/Integration/        (planned) Pester tests against a dedicated test list
 profiles/                 (planned) example import profiles (no secrets)
 schemas/                  (planned) JSON Schemas, e.g. import-profile.schema.json (hand-authored)

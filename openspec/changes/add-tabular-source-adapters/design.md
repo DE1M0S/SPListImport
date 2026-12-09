@@ -13,8 +13,8 @@ not committed):
 - `Import-Excel` returns `[DateTime]` for date-formatted cells and `[double]`
   for numbers. It discards worksheet row numbers, and it turns an empty row
   between data rows into an object whose properties are all null.
-- `Open-ExcelPackage` with `$ws.Cells[...]` gives `Value` typed by EPPlus
-  (dates come back as `DateTime` based on the number format), plus
+- `Open-ExcelPackage` with `$ws.Cells[...]` gives `Value` typed by EPPlus,
+  plus
   `Style.Numberformat.Format`, `Text` and `$ws.Dimension`.
 - `Export-Excel` turns the string `"0042"` into the number 42 unless
   `-NoNumberConversion` is used (this matters for test fixtures).
@@ -49,25 +49,45 @@ header handling (`-HeaderName`, `-StartRow`) also does not report duplicate
 or empty headers.
 
 Value mapping: `string` → string (then D5 of the architecture change for
-empty → null), `double` → `[decimal]`, `bool` → bool, `DateTime` → date-time
-(Kind `Unspecified`), `ExcelErrorValue` → read issue, anything else → read
-issue "unsupported cell value type". Numbers formatted as text in Excel are
-strings in the file and stay strings.
+empty → null), `double` → `[decimal]`, `bool` → bool, `ExcelErrorValue` →
+read issue `read-excel-error`, a formula with no cached value → read issue
+`read-formula-without-result`, anything else → read issue
+`read-value-unsupported`. Numbers formatted as text in Excel are strings in
+the file and stay strings. The workbook is opened on a `FileStream` with
+`FileAccess.Read` and `FileShare.ReadWrite` and is never saved.
 
-### D2: CSV/TSV via `TextFieldParser` on a strict `StreamReader`
+**Dates (amended 2026-12-09 during implementation).** A probe of a saved and
+reopened workbook showed that EPPlus 4.5.3.2 returns date cells as `double`
+(OLE automation dates), not `DateTime`. So a numeric cell is a date-time when
+its number format is a date or time format: built-in format IDs 14-22, 27-36,
+45-47 and 50-58, or a custom format with `d`, `y`, `h` or `s` (or a lone `m`)
+outside quoted text, escapes and `[...]` sections. Elapsed-time formats
+(`[h]:mm`) stay numbers. The value is converted with `DateTime.FromOADate`
+(plus 1462 days for workbooks using the 1904 date system), Kind
+`Unspecified`.
 
-`TextFieldParser` handles quotes and multi-line fields and exposes
-`LineNumber`, so the start line of each record can be recorded before
-`ReadFields()`. The parser gets a `StreamReader` created with
-`UTF8Encoding($false, $true)` (throws on invalid bytes) or the
-encoding the option names, and BOM detection is on. Rejected:
+### D2: CSV/TSV via a small quote-aware parser on a strict `StreamReader`
+
+**Amended 2026-12-09 during implementation.** The parser reads physical lines
+from a `StreamReader` created with `UTF8Encoding($false, $true)` (throws on
+invalid bytes, BOM detection on) or with the encoding the option names. It
+splits each line on the delimiter outside quotes; a field that starts with a
+quote may contain the delimiter, doubled quotes and line breaks (the record
+then continues on the next line). Lines without any quote take a fast path
+(`String.Split`). Each record carries the physical line it starts on. A quote
+that is still open at the end of the file becomes the read issue
+`read-unterminated-quote`.
+
+Originally this decision chose `TextFieldParser`. It was dropped because it
+skips blank lines silently: its `LineNumber` before `ReadFields()` then points
+at a skipped blank line, so locators after blank lines would be wrong, and
+empty rows between data rows could not be counted. Still rejected:
 `Import-Csv`. It has no line numbers, fails with a generic "member already
 present" message on duplicate headers, renames empty headers to `H1…`, and
-replaces invalid UTF-8 with U+FFFD without saying so. A hand-written parser
-was also rejected, because `TextFieldParser` is part of .NET and well tested.
+replaces invalid UTF-8 with U+FFFD without saying so.
 
-`HasFieldsEnclosedInQuotes = $true` and `TrimWhiteSpace = $false` (trimming is
-done uniformly by the architecture's normalization).
+No trimming in the parser; empty and whitespace-only values become null in
+the architecture's normalization.
 
 ### D3: Delimiter detection only between comma and semicolon
 
@@ -93,7 +113,10 @@ touch their bytes. XLSX fixtures are **generated at test time** with
 `Export-Excel -NoNumberConversion` plus direct EPPlus cell writes (for error
 values and number formats) into Pester's `TestDrive:`. No binary files go
 into the repo, and the fixture definitions can be reviewed in the test code.
-Do not use `-AutoSize` (it needs `libgdiplus` on Linux).
+Do not use `-AutoSize` (it needs `libgdiplus` on Linux). EPPlus 4.5 cannot
+write error cells (it stores them as text), so the fixture helper
+(`tests/Unit/TestHelpers/XlsxFixture.psm1`) patches them into the sheet XML as
+`<c t="e"><v>#DIV/0!</v></c>`, which EPPlus then reads as `ExcelErrorValue`.
 
 ## Risks / Trade-offs
 

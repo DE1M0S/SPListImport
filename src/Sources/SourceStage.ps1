@@ -1,16 +1,7 @@
-# Read stage: source checks and reading records.
+# Read stage of the engine (stage 1).
 #
 # Assert-ImportSource runs before anything else touches the source or
 # SharePoint (import-command: "Early failure before connecting").
-# Read-ImportSource is a stub until add-source-adapter-architecture and
-# add-tabular-source-adapters implement the adapters.
-
-# V1 formats by file extension (tabular-sources). V2 adds json, V3 xml.
-$script:SourceFormatByExtension = @{
-    '.xlsx' = 'xlsx'
-    '.csv'  = 'csv'
-    '.tsv'  = 'tsv'
-}
 
 function Assert-ImportSource {
     <#
@@ -31,30 +22,32 @@ function Assert-ImportSource {
                 -Message "The source file '$path' was not found.")
     }
 
-    $format = $Options.source.format
-    if (-not $format) {
-        $extension = [System.IO.Path]::GetExtension($resolved).ToLowerInvariant()
-        $format = $script:SourceFormatByExtension[$extension]
-        if (-not $format) {
-            throw (New-ImportError -Name 'UnsupportedFormat' -Category InvalidArgument -TargetObject $path `
-                    -Message "The source format of '$path' cannot be derived from the extension '$extension'. Supported: $(($script:SourceFormatByExtension.Values | Sort-Object) -join ', '). Use -Format to set it.")
-        }
-    } elseif ($format -notin $script:SourceFormatByExtension.Values) {
-        throw (New-ImportError -Name 'UnsupportedFormat' -Category InvalidArgument -TargetObject $format `
-                -Message "The source format '$format' is not supported. Supported: $(($script:SourceFormatByExtension.Values | Sort-Object) -join ', ').")
-    }
-
-    $format
+    Resolve-ImportSourceFormat -Path $resolved -Format $Options.source.format
 }
 
 function Read-ImportSource {
-    # Stage 1: read the source into neutral records.
+    <#
+    .SYNOPSIS
+        Stage 1: reads all records through the source adapter, marks empty
+        records (status Empty, never validated or written) and stores the read
+        statistics in the context.
+    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
         [hashtable] $Context
     )
 
-    throw (New-ImportError -Name 'StageNotImplemented' -Category NotImplemented -TargetObject $Context.Format `
-            -Message 'Reading sources is not implemented yet (change add-tabular-source-adapters).')
+    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Context.Options.source.path)
+    $records = @(Read-ImportSourceRecord -Path $path -Format $Context.Format -Options $Context.Options.source)
+
+    foreach ($record in $records) {
+        if (Test-SourceRecordEmpty -Record $record) { $record.Status = 'Empty' }
+        $Context.Records.Add($record)
+    }
+
+    $statistic = Get-SourceReadStatistic -Record $records
+    $Context.ReadStatistic = $statistic
+    Write-Information -MessageData ("Read {0} record(s) from '{1}': {2} empty, {3} with read issues, {4} candidate(s)." -f
+        $statistic.Read, (Split-Path -Leaf $path), $statistic.Empty, $statistic.WithIssues, $statistic.Candidates)
 }
