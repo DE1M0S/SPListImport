@@ -131,6 +131,63 @@ The list's `EffectiveBasePermissions` is loaded, and the result of
 `Has([Microsoft.SharePoint.Client.PermissionKind]::AddListItems)` decides
 the warning (dry run) or the error (real import, before the first write).
 
+### Implementation notes (2026-12-09)
+
+- **Files:** dot-sourced `.ps1` files like every other stage (module skeleton
+  D1), not separate `.psm1` modules:
+  - `src/SharePoint/Connection.ps1` and `src/SharePoint/SchemaDiscovery.ps1`
+    (they replace the skeleton's `SchemaStage.ps1`);
+  - data files `ExcludedFields.psd1` and `SiteTimeZones.psd1`.
+- **D3, profile secret guard:** no separate guard here. Since
+  `import-profiles` was implemented, `Read-ImportProfile` rejects every
+  secret-like key and every authentication setting before anything else runs
+  (stricter than D3: not even a client ID or tenant). The connection tests
+  check this end to end: rejected before any PnP call, key named, value
+  absent.
+- **D5, descriptor source:** common properties (`Title`, `InternalName`,
+  `TypeAsString`, `Required`, `ReadOnlyField`, `Hidden`, `DefaultValue`,
+  `EnforceUniqueValues`, `Indexed`) come from the field object.
+  Type-specific ones come from its `SchemaXml`: `CHOICES`, `FillInChoice`,
+  `MaxLength`, `Min`/`Max`, `Percentage`, `Format`, `Mult`, `List`,
+  `ShowField`, `WebId`, `UserSelectionMode`/`Scope`, `RichText`, and the
+  taxonomy `Customization` properties. Reasons:
+  - Every field has `SchemaXml`, typed or not. Taxonomy fields have no CSOM
+    type in plain CSOM.
+  - Unit tests can build fields as plain objects.
+  - It reduces the "PnP field object shapes change" risk.
+  - `Get-PnPField` is called with the list ID.
+- **D5, time zone (correction):** `RegionalSettings.TimeZone` has only `Id`
+  (SharePoint's own number), `Description` and `Information`. It has **no
+  Windows ID** (checked against the CSOM types in PnP.PowerShell 3.5.0).
+  User decision: a mapping table from SharePoint ID to Windows ID
+  (`SiteTimeZones.psd1`, 92 entries). It was built from the PnP.Framework
+  `TimeZone` enum and Microsoft Learn's "Default time zones" list.
+  - Safety check: the mapped zone's base UTC offset must equal `-Bias`, or
+    the run stops (`SiteTimeZoneMismatch`). An unknown ID stops it too
+    (`SiteTimeZoneUnknown`).
+  - Some systems' tzdata has no legacy IANA aliases (`Asia/Calcutta` and 6
+    others are missing in the Nix dev shell), so a small alias table falls
+    back to the canonical names.
+  - Schema discovery hands value conversion a `TimeZoneInfo`, so
+    `add-value-converters` D6 needs no Windows-to-IANA mapping of its own.
+- **D7, registry:** `add-value-converters` has not been implemented yet, so
+  this change adds the minimal registry it needs
+  (`src/Converters/ConverterRegistry.ps1`: register, unregister, test).
+  `add-value-converters` builds on it. Until then every writable field is
+  listed as unsupported in the dry run.
+- **D8, permission:** checked in schema discovery, right after the list is
+  resolved. A real import stops there, before any record is converted and
+  before the confirmation prompt, not just before the first write.
+- **Field overview:** written to the information stream (tags
+  `SPListImport`, `FieldOverview`) on a dry run. The report (add-import-
+  reporting) can take the descriptors from `$Context.Schema`.
+- **Task 1.6 (user decision):** the output streams and errors are tested
+  here. The report files are covered by add-import-reporting task 3.1.
+- **Task 3.1 (user decision):** the integration test is written
+  (`tests/Integration/SchemaDiscovery.Tests.ps1`, opt-in via environment
+  variables, test list described in `tests/Integration/README.md`). The task
+  stays open until it has run against a real test list.
+
 ## Risks / Trade-offs
 
 - [Customers without an app registration cannot log in at all] → the error

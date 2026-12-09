@@ -52,7 +52,7 @@ Describe 'Import-SPListData parameters' {
 
     It 'uses an existing connection and does not open a new one' {
         Mock -ModuleName SPListImport Get-ImportTargetSchema { throw 'stop here' }
-        $connection = New-PnPMockConnection
+        $connection = New-PnPMockConnection -Url 'https://contoso.sharepoint.com/sites/Projects'
 
         { Import-SPListData -Path 'projects.xlsx' -List 'Projects' -Connection $connection } | Should -Throw '*stop here*'
         Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly

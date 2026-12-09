@@ -60,7 +60,7 @@ None.
   (unknown/unsupported field types are recognized and reported). The §7
   bullets "no automatic list schema changes" and "no passwords or tokens in
   profiles" are covered for the connection and schema side.
-- Code: `src/SharePoint/Connection.psm1`, `src/SharePoint/SchemaDiscovery.psm1`
+- Code: `src/SharePoint/Connection.ps1`, `src/SharePoint/SchemaDiscovery.ps1`
   (req-de.md §4 names `ListReader.psm1`/`FieldResolver.psm1`, and this change
   settles on these two). Unit tests in `tests/Unit/SharePoint/` with PnP
   cmdlets mocked; one opt-in integration test against a test list.

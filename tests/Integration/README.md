@@ -1,0 +1,49 @@
+# Integration tests
+
+Opt-in Pester tests against a real SharePoint Online test list. They never
+run from `build/Invoke-Checks.ps1` and are skipped unless configured. Never
+commit tenant URLs, client IDs or credentials. Configure them in your shell.
+
+```powershell
+$env:SPLISTIMPORT_IT_SITEURL  = 'https://<tenant>.sharepoint.com/sites/<test-site>'
+$env:SPLISTIMPORT_IT_CLIENTID = '<app registration client ID>'
+$env:SPLISTIMPORT_IT_LIST     = 'SPListImport Schema Test'   # optional, this is the default
+# optional, for app-only instead of interactive sign-in:
+$env:SPLISTIMPORT_IT_TENANT     = '<tenant>.onmicrosoft.com'
+$env:SPLISTIMPORT_IT_THUMBPRINT = '<certificate thumbprint>'
+
+Invoke-Pester ./tests/Integration -Output Detailed
+```
+
+Use a **dedicated test site**: the tests only read, but later write tests
+will add items.
+
+## Test list for `SchemaDiscovery.Tests.ps1`
+
+A custom list (not a library) with these fields (internal names), besides
+the defaults (`Title`, `ID`, `Created`, `Modified`, `Author`, `Editor`, ...):
+
+| Internal name | Type | Settings |
+|---|---|---|
+| `ItText` | Single line of text | required, max. length 120 |
+| `ItNote` | Multiple lines of text | rich text off |
+| `ItNumber` | Number | min. 0, max. 100 |
+| `ItCurrency` | Currency | |
+| `ItBoolean` | Yes/No | |
+| `ItDate` | Date and time | date only |
+| `ItChoice` | Choice | `Open`, `Closed`; no fill-in |
+| `ItMultiChoice` | Choice, multiple selections | `A`, `B`, `C` |
+| `ItUser` | Person or group | people only |
+| `ItUserMulti` | Person or group, multiple | people and groups |
+| `ItLookup` | Lookup | to the `Title` of another list |
+| `ItLookupMulti` | Lookup, multiple | same target |
+| `ItUrl` | Hyperlink or picture | hyperlink |
+| `ItTaxonomy` | Managed metadata | any term set |
+| `ItTaxonomyMulti` | Managed metadata, multiple | any term set |
+| `ItCalculated` | Calculated | e.g. `=[ItNumber]*2` |
+
+Create the field with its internal name first, then change the display name
+if you like.
+
+The test checks the descriptors and that the list's fields, field XML and
+content types are the same before and after schema discovery.

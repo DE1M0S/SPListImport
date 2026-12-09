@@ -99,7 +99,7 @@ docs/
   SESSION_LOG.md          full-detail chronological session log
   SESSION_CLOSE.md        end-of-session checklist
   architecture/           how the parts fit (e.g. source-adapters.md)
-  sources/, profiles.md   user docs: source formats, import profile format
+  sources/, profiles.md, sharepoint-connection.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
@@ -113,11 +113,13 @@ src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
                           Import-SPListData only); internal .ps1 files dot-sourced
                           from Core/ (engine, options, profile), Sources/ (source
                           adapters + registry; replaces req-de.md's Readers/),
-                          Converters/, SharePoint/, Reporting/
+                          Converters/ (converter registry), SharePoint/ (connection,
+                          schema discovery, *.psd1 data), Reporting/
 tests/Unit/               Pester unit tests, no SharePoint access; PnP mocks in
                           tests/Unit/TestHelpers/
 tests/Fixtures/           test inputs (tabular sources, profiles valid/invalid)
-tests/Integration/        (planned) Pester tests against a dedicated test list
+tests/Integration/        opt-in Pester tests against a dedicated test list (env vars;
+                          see tests/Integration/README.md; never run by Invoke-Checks)
 profiles/                 example import profiles (no secrets; validated by Invoke-Checks)
 schemas/                  JSON Schemas, e.g. import-profile.schema.json (hand-authored)
 examples/                 (planned) sample input files

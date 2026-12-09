@@ -1,0 +1,147 @@
+# Connecting to SharePoint Online
+
+How `Import-SPListData` signs in, what it needs from your tenant, and which
+list fields it can write. Normative behavior: the `sharepoint-connection`
+and `schema-discovery` specs.
+
+Only **SharePoint Online** is supported (`https://<tenant>.sharepoint.com/...`).
+SharePoint Server and national clouds (`sharepoint.us`, `sharepoint.cn`, ...)
+are rejected before any sign-in. The target must be a list, not a document
+library.
+
+## Ways to connect
+
+The importer uses the first of these that applies:
+
+1. **`-Connection`**: a connection object from `Connect-PnPOnline -ReturnConnection`.
+2. **The current PnP connection**, if you ran `Connect-PnPOnline` to the
+   **same site** beforehand. Nothing is prompted.
+3. **A connection the importer opened earlier in this PowerShell session**
+   for the same site. Two imports in a row sign in once.
+4. **A new sign-in** from parameters:
+
+| Method | Parameters | Use |
+|---|---|---|
+| Interactive (browser) | `-SiteUrl`, `-ClientId` | an admin at a desktop |
+| Device code | `-SiteUrl`, `-ClientId`, `-DeviceLogin` | headless machine, SSH session |
+| App-only, certificate in the store | `-SiteUrl`, `-ClientId`, `-Tenant`, `-CertificateThumbprint` | unattended, Windows |
+| App-only, certificate file | `-SiteUrl`, `-ClientId`, `-Tenant`, `-CertificatePath` [, `-CertificatePassword`] | unattended, any OS |
+
+```powershell
+# Interactive
+Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/pmo `
+    -List Projects -ClientId 00000000-0000-0000-0000-000000000000
+
+# Reuse your own connection
+$connection = Connect-PnPOnline -Url https://contoso.sharepoint.com/sites/pmo -Interactive `
+    -ClientId 00000000-0000-0000-0000-000000000000 -ReturnConnection
+Import-SPListData -Path ./projects.xlsx -List Projects -Connection $connection
+
+# Unattended, certificate file; the password is a secure string
+$password = Read-Host -AsSecureString 'Certificate password'
+Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/pmo -List Projects `
+    -ClientId 00000000-0000-0000-0000-000000000000 -Tenant contoso.onmicrosoft.com `
+    -CertificatePath ./import-app.pfx -CertificatePassword $password
+```
+
+The importer never replaces your current PnP connection. It opens its own
+connections with `-ReturnConnection`.
+
+## The Entra ID app registration
+
+PnP PowerShell no longer has a shared multi-tenant app, so every sign-in
+needs **your tenant's own app registration** and its client ID. Without
+`-ClientId` (and without an existing connection) the import stops before any
+sign-in and says so.
+
+Minimal setup:
+
+1. Microsoft Entra admin center → App registrations → New registration, for
+   example "SPListImport". Single tenant.
+2. **Interactive and device code:**
+   - Authentication → add the platform "Mobile and desktop applications"
+     with redirect URI `http://localhost`.
+   - For device code, enable "Allow public client flows".
+   - API permissions → SharePoint → **Delegated** → `AllSites.Write`, and
+     grant admin consent. The import then runs with the signed-in user's own
+     list permissions.
+3. **App-only (unattended):**
+   - Upload the certificate's public key (Certificates & secrets →
+     Certificates).
+   - API permissions → SharePoint → **Application** → `Sites.Selected`, then
+     grant the app `write` on the target site only. A SharePoint admin does
+     this, for example with `Grant-PnPEntraIDAppSitePermission`.
+   - Client secrets are not supported. SharePoint Online rejects them for
+     app-only access.
+
+`Register-PnPEntraIDApp` (PnP PowerShell) can create such a registration in
+one step.
+
+## What is never stored
+
+- No passwords, client secrets, certificate passwords or tokens are written
+  to profiles, logs, reports or any other file.
+- `-PersistLogin` (PnP's on-disk token cache) is never used, so every new
+  PowerShell session signs in again.
+- `-CertificatePassword` accepts only a secure string, on the command line.
+- Import profiles cannot hold any authentication settings (see
+  [profiles.md](profiles.md)).
+
+## Permissions on the list
+
+Before writing, the importer checks whether the signed-in identity may add
+items to the list:
+
+- **Dry run:** a warning, and the dry run completes.
+- **Real import:** the import stops before creating any item.
+
+Errors that stop the run:
+
+| ErrorId | Cause |
+|---|---|
+| `SPListImport.SiteNotSupported` | not a SharePoint Online URL |
+| `SPListImport.ClientIdRequired` | no client ID and no existing connection |
+| `SPListImport.TenantRequired` | certificate sign-in without `-Tenant` |
+| `SPListImport.ListNotFound` | no list with that title, URL or ID on the site |
+| `SPListImport.ListIsLibrary` | the target is a document library |
+| `SPListImport.ListAccessDenied` | the list cannot be read with this connection |
+| `SPListImport.AddPermissionMissing` | real import, but the identity cannot add items |
+| `SPListImport.SiteTimeZoneUnknown` / `SiteTimeZoneMismatch` | the site's time zone cannot be mapped (please report it) |
+
+## Which fields are written
+
+The importer reads the list's fields once per run and never changes the list
+schema (no new fields, content types, views or settings). A source column
+without a matching field is reported as unmapped.
+
+A field is a **writable target** unless the first matching rule excludes it:
+
+1. `read-only`: the field is read-only.
+2. `hidden`: the field is hidden.
+3. `system-field`: `ID`, `Created`, `Modified`, `Author`, `Editor`, `ContentType`.
+4. `computed-type`: type `Computed`, `Calculated`, `Counter`, `File`,
+   `Attachments`, `ContentTypeId` or `Guid`.
+
+The lists are in `src/SharePoint/ExcludedFields.psd1`. A writable field whose
+type has no converter is **unsupported**: its values cannot be imported, and
+the dry run lists it.
+
+Every dry run shows the field overview:
+
+```text
+Fields of list 'Projects': 12 total, 7 writable.
+  Title [Title] Text, required - writable
+  Days Open [DaysOpen] Calculated, optional - excluded: computed-type (Calculated)
+  Project Site [Site] Location, optional - writable, unsupported type
+  ...
+Unsupported writable fields (no converter for the type; values for them cannot be imported): 1
+  Project Site [Site] Location
+```
+
+## Site time zone
+
+Date and time values without an offset are read as the site's local time.
+SharePoint reports the site's time zone only by its own number. The importer
+maps that number to a time zone (`src/SharePoint/SiteTimeZones.psd1`). As a
+safety check, the mapped zone's UTC offset must match the offset SharePoint
+reports.
