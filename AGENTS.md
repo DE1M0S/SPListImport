@@ -33,7 +33,7 @@ To read the original, run `git show 7337795:req-de.md`.
 
 SPListImport is an open-source tool (MIT) for importing structured tabular
 data into **existing SharePoint Online lists**: XLSX, CSV and TSV in V1,
-XML in V2, JSON in V3 ("structured data to SharePoint lists"). Its core
+JSON in V2, XML in V3 ("structured data to SharePoint lists"). Its core
 principle is a **schema-driven import**. The target list's field schema
 (read via PnP.PowerShell) decides how each source value is mapped,
 converted and validated. There is no hard-coded field mapping.

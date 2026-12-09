@@ -1,7 +1,8 @@
 # Tasks
 
-Prerequisites: `add-source-adapter-architecture` is archived, and the V1
-multi-value converters accept list values. Re-check this task list against
+Prerequisites: `add-source-adapter-architecture` and
+`add-json-source-adapter` are archived (shared nested-content policy and list
+handling in converters). Re-check this task list against
 the then-current specs before starting (it was written in 2026-12, before V1
 was implemented).
 
@@ -20,7 +21,7 @@ was implemented).
 ## 3. Registration and documentation
 
 - [ ] 3.1 Register `.xml` in the source registry. Verify with a Pester test
-- [ ] 3.2 Add an end-to-end dry-run test that sends an XML fixture with list values through mapping and conversion into a mocked MultiChoice field. Verify it produces the same converted value as the equivalent CSV `"Red;Blue"` (source-independent conversion)
+- [ ] 3.2 Add an end-to-end dry-run test that sends an XML fixture with list values through mapping and conversion into a mocked MultiChoice field. Verify it produces the same converted value as the equivalent CSV `"Red;Blue"` and JSON `["Red","Blue"]` records (source-independent conversion)
 - [ ] 3.3 Document the XML options and the flat-field policy in `docs/sources/xml.md`. Verify the examples match the fixtures
 
 ## 4. Integration check

@@ -2,11 +2,12 @@
 
 ## Why
 
-V3 adds JSON, the usual format for exports from web applications, REST APIs
+V2 adds JSON, the usual format for exports from web applications, REST APIs
 saved to a file, and scripts. It is also the stepping stone to the planned
-REST/JSON-endpoint source. JSON is hierarchical like XML, so it follows the
-flat-field policy established by `add-xml-source-adapter` (V2). Both
-formats then behave the same.
+REST/JSON-endpoint source. JSON is the first hierarchical source, so this
+change sets the policy for how tree-shaped data becomes flat list records.
+`add-xml-source-adapter` (V3) adopts the same policy, so both formats behave
+the same.
 
 ## What Changes
 
@@ -18,7 +19,7 @@ formats then behave the same.
   fields. JSON strings, numbers, booleans and null map to the neutral kinds,
   and arrays of scalars become list values.
 - **Nested content** (objects, and arrays that contain objects or arrays) is
-  skipped and summarized as a warning, exactly like nested XML in V2.
+  skipped and summarized as a warning, which XML (V3) will mirror.
 - **No date inference:** ISO-8601-looking strings stay strings. PowerShell's
   `ConvertFrom-Json` converts them to `DateTime` by default; we don't.
 - Duplicate property names inside a record are a read issue.
@@ -43,13 +44,16 @@ None.
 
 ## Impact
 
-- Goes beyond req-de.md (FR-01 lists only XLSX/CSV). This is the V3 scope
+- Goes beyond req-de.md (FR-01 lists only XLSX/CSV). This is the V2 scope
   decision of 2026-12-09.
 - Code: `src/Sources/JsonSource.psm1`, a registry entry, tests and fixtures.
   It uses .NET `System.Text.Json`, with no new dependency.
-- Import profiles: the `recordPath` option is reused from V2 with
-  dot-separated JSON syntax.
-- Depends on `add-source-adapter-architecture` (archived). It should follow
-  `add-xml-source-adapter`, so the shared nested-content policy and the list
-  handling in converters already exist.
+- Import profiles get a `recordPath` option (dot-separated for JSON; XML in
+  V3 reuses the key with slash-separated syntax).
+- First real producer of list values, so the multi-value converters
+  (MultiChoice, UserMulti, LookupMulti, TaxonomyMulti) must accept lists as
+  well as delimited strings. That is already required by `source-adapters`
+  "Source-independent conversion".
+- Depends on `add-source-adapter-architecture` (archived) and on the V1
+  converters being able to take list values.
 - **Safety guarantees: none affected** (read-only).

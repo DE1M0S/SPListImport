@@ -4,8 +4,8 @@
 
 This change builds on the `source-adapters` contract, which includes list
 values in the neutral model (architecture change D1) and the adapter
-functions `Get-…SourceInfo` / `Read-…Source` (D3). XML is the first
-hierarchical source. The motivation is in proposal.md.
+functions `Get-…SourceInfo` / `Read-…Source` (D3). XML follows the
+flat-field policy that JSON (V2, `add-json-source-adapter`) established. The motivation is in proposal.md.
 
 ## Goals / Non-Goals
 
@@ -13,7 +13,7 @@ hierarchical source. The motivation is in proposal.md.
 
 - Typical "list of records" XML exports import without configuration, or
   with only a record path.
-- A flat-field policy that V3 (JSON) can mirror exactly, so both
+- The same flat-field policy as JSON (V2), so both
   hierarchical formats behave the same way.
 - Safe handling of untrusted files.
 
@@ -69,7 +69,7 @@ without changing this one.
 ## Risks / Trade-offs
 
 - [Real exports often wrap single values in nested elements
-  (`<owner><mail>…`)] → in V2 those are skipped with a warning, so the user
+  (`<owner><mail>…`)] → as in JSON, those are skipped with a warning, so the user
   sees what was dropped. Nested paths are the most likely next change.
 - [Whitespace in text content (pretty-printed XML)] → the architecture's
   trimming (empty/whitespace → null, trim names) applies. Inner whitespace of

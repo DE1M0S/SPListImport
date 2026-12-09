@@ -1,8 +1,7 @@
 # Tasks
 
-Prerequisites: `add-source-adapter-architecture` is archived, and
-`add-xml-source-adapter` is archived (shared nested-content policy and list
-handling in converters). Re-check this task list against the then-current
+Prerequisites: `add-source-adapter-architecture` is archived, and the V1
+multi-value converters accept list values. Re-check this task list against the then-current
 specs before starting (it was written in 2026-12, before V1 was implemented).
 
 ## 1. Reader
@@ -20,7 +19,7 @@ specs before starting (it was written in 2026-12, before V1 was implemented).
 ## 3. Registration and documentation
 
 - [ ] 3.1 Register `.json` in the source registry. Verify with a Pester test
-- [ ] 3.2 Add an end-to-end dry-run test with mocked SharePoint fields. Verify that a JSON record and the equivalent CSV and XML records convert to identical values (source-independent conversion)
+- [ ] 3.2 Add an end-to-end dry-run test with mocked SharePoint fields. Verify that a JSON record with list values and the equivalent CSV record (`"Red;Blue"`) convert to identical values (source-independent conversion)
 - [ ] 3.3 Document the JSON options, value mapping and limits (memory, no NDJSON) in `docs/sources/json.md`. Verify the examples match the fixtures
 
 ## 4. Integration check

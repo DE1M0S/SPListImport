@@ -11,8 +11,8 @@ possible later C# port). The motivation is in proposal.md, Why.
 
 **Goals:**
 
-- One adapter contract that fits tabular (V1) and hierarchical (V2 XML,
-  V3 JSON) sources without changing the record model later.
+- One adapter contract that fits tabular (V1) and hierarchical (V2 JSON,
+  V3 XML) sources without changing the record model later.
 - A record model that can be described without PowerShell types, so a C#
   port and the import-profile format can share it.
 - Adding a source format means adding an adapter module and one registry
@@ -46,7 +46,7 @@ to know every library's types, which breaks the boundary.
 
 Lists exist in the model from the start, although V1 adapters never produce
 them (CSV `"Red;Blue"` stays a string and is split by the MultiChoice
-converter). XML repeated elements and JSON arrays need them, and adding a
+converter). JSON arrays and XML repeated elements need them, and adding a
 kind later would break every converter's input contract.
 
 ### D2: Record shape

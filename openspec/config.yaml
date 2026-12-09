@@ -5,7 +5,7 @@ schema: spec-driven
 # disagree, AGENTS.md wins.
 context: |
   Project: SPListImport is an open-source (MIT) PowerShell 7 / PnP.PowerShell tool
-  that imports structured data (V1: XLSX/CSV/TSV; V2: XML; V3: JSON) into
+  that imports structured data (V1: XLSX/CSV/TSV; V2: JSON; V3: XML) into
   existing SharePoint Online lists. It is
   schema-driven: the target list's field schema (TypeAsString, Required,
   ReadOnlyField, Choices, Lookup*, AllowMultipleValues, ...) decides mapping,

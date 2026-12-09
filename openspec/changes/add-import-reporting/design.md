@@ -133,6 +133,13 @@ None. This is the first report format (`reportVersion` 1).
 
 ## Open Questions
 
+- **Logging and report formats are not settled (user, 2026-12-09: "we need
+  to explore this").** The choice of plain PowerShell streams over PSFramework,
+  JSON as canonical and always written, CSV always written and XLSX on request
+  is this design's proposal, not a confirmed decision. Run an
+  `/openspec-explore` session before implementing. If the outcome differs,
+  update the spec requirements on logging streams and report formats with
+  `/openspec-update-change`.
 - Should the tool clean up old reports (retention)? This is deferred. Users
   manage the report directory, and the default `reports/` is git-ignored in
   this repository.

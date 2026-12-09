@@ -4,7 +4,7 @@
 
 `req-de.md` describes an Excel importer (§1, FR-01, §4 `Readers/`). The
 product is now scoped more widely, as a generic *structured data to
-SharePoint list* importer: XLSX/CSV/TSV in V1, XML in V2, JSON in V3, and
+SharePoint list* importer: XLSX/CSV/TSV in V1, JSON in V2, XML in V3, and
 possibly REST or SQL sources later. If the import engine, mapping or
 converters know which file format a value came from, every new format
 means touching the core. We need one source-independent contract now,
@@ -33,8 +33,8 @@ before the first reader is written.
   records the deviation.
 
 Concrete formats are **out of scope** for this change:
-`add-tabular-source-adapters` (V1), `add-xml-source-adapter` (V2) and
-`add-json-source-adapter` (V3) build on it. Also out of scope: REST/SQL
+`add-tabular-source-adapters` (V1), `add-json-source-adapter` (V2) and
+`add-xml-source-adapter` (V3) build on it. Also out of scope: REST/SQL
 sources, field paths into nested data, transformations beyond mapping and
 type conversion (no computed columns, joins or formula language), and
 update/upsert.

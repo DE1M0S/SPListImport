@@ -2,9 +2,10 @@
 
 ## Context
 
-This change builds on `source-adapters` (V1) and mirrors the flat-field
-policy of `xml-source` (V2): nested content is skipped with a warning,
-repeated values become lists, and the field set is the union over records.
+This change builds on `source-adapters` (V1). JSON is the first
+hierarchical source, so it establishes the flat-field policy that `xml-source`
+(V3) mirrors: nested content is skipped with a warning, multiple values become
+lists, and the field set is the union over records.
 
 Probe on 2026-12-09 with pwsh 7.6.9 (scratch script, not committed):
 
@@ -52,7 +53,7 @@ architecture's duplicate-field-name rule at the field-set level.
 
 ### D3: Record path = dot-separated property names
 
-This mirrors XML's slash path (V2 D5) in JSON-native notation. There are no
+XML (V3) will use the same key with a slash-separated element path. There are no
 wildcards, filters or array indexes. Property names that contain dots cannot
 be addressed. This is an accepted limitation until a full path syntax is
 designed together with nested field paths.
@@ -67,7 +68,7 @@ can be used directly with tools like `jq`.
 
 The document is in memory (D1), so `Get-JsonSourceInfo` iterates the record
 array once for the field union and the nested-content warnings, with no
-second file read (unlike XML V2 D2).
+second file read (XML in V3 needs two streaming passes instead).
 
 ## Risks / Trade-offs
 

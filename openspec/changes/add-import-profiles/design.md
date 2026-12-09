@@ -53,7 +53,7 @@ Probe on 2026-12-09 with pwsh 7.6.9 (scratch script, not committed):
 ```
 
 Grouping source options keeps them apart from target options as formats grow
-(V2 `recordPath`, V3). `siteUrl`, `listName`, `mapping` and
+(`recordPath` for JSON in V2 and XML in V3). `siteUrl`, `listName`, `mapping` and
 `options.batchSize` / `options.continueOnError` keep their §6 names, so a §6
 profile needs only three edits: add `schemaVersion`, move `worksheet` into
 `source`, and remove `dryRun`. Rejected: a fully flat layout (name clashes
