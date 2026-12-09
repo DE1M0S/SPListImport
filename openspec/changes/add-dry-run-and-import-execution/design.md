@@ -2,6 +2,30 @@
 
 ## Context
 
+**Offline spike, 2026-12-09** (PnP.PowerShell 3.5.0 metadata plus a reading
+of the pnp/powershell `dev` and pnp/pnpcore sources; no tenant was used):
+
+- `Invoke-PnPBatch` parameters: `-Batch`, `-Details`, `-StopOnException`,
+  `-Force`. Output types: `BatchResult` (`ErrorMessage`, `ResponseCode`,
+  `Request`) for failed requests, and with `-Details` additionally one
+  `Model.BatchRequest` (`HttpStatusCode`, `ResponseJson`) per queued request.
+  Errors are written as **output objects**, not thrown and not written to the
+  error stream. The error list comes first, then the details.
+- Order: verified. PnP Core numbers requests in queue order (`SortedList`
+  keyed by an incrementing `Order`), so the n-th detail object belongs to the
+  n-th `Add-PnPListItem` call.
+- By default (no `-StopOnException`) the batch continues after a failed
+  request and the errors are collected. With `-StopOnException` the remaining
+  requests are skipped. (Taken from a source summary; not verified verbatim.)
+- PnP Core splits SharePoint REST batches at 100 requests
+  (`MaxRequestsInSharePointRestBatch = 100`), so a `batchSize` above 100 is
+  sent as several HTTP `$batch` calls. A failure of one HTTP call can
+  therefore affect only part of a logical batch, which supports the
+  `Unknown` status design.
+- Batched `Add-PnPListItem` calls PnP Core `ListItemCollection.AddBatch`.
+  **Not verified:** whether its REST response (`ResponseJson`) contains the
+  new item's `Id`. Task 1.1 (against a test tenant) must settle this.
+
 The cmdlet, stage order and `-Execute` gate come from
 `add-module-skeleton-and-import-command`. Statuses and issues are shared
 across changes (`Empty`, `Invalid`, `Valid`, `Created`, `Failed`, `Unknown`).

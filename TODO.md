@@ -33,10 +33,10 @@ work it out again.
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
-- [ ] **Spike first:** what `Invoke-PnPBatch -Details` returns per request in
-      PnP.PowerShell 3.5.0 (item IDs?). This is task 1.1 of
-      `add-dry-run-and-import-execution`. The answer decides how often
-      `Unknown` outcomes occur. `[todo-only]`
+- [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
+      contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
+      `add-dry-run-and-import-execution` and needs the integration test list.
+      The offline part is done (see Done). `[todo-only]`
 - [ ] **Spike:** the JsonSchema.Net API on pwsh 7.4 vs. 7.6 (see the
       `add-import-profiles` design). Fallback: raise the minimum pwsh version or
       use `Test-Json`. `[todo-only]`
@@ -70,6 +70,14 @@ work it out again.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Offline spike on `Invoke-PnPBatch`.** Results are in the
+      `add-dry-run-and-import-execution` design (Context): `-Details` returns
+      one `{HttpStatusCode, ResponseJson}` per request in queue order (order
+      verified in the PnP Core source). Errors are output objects
+      (`BatchResult`), not exceptions. By default the batch continues after a
+      failure. PnP splits at 100 requests per HTTP `$batch`. Still open: is the
+      item `Id` in `ResponseJson` (needs a tenant).
 
 - [x] **2026-12-09: Open decisions answered by the user** (interactive Q&A):
       OpenSpec threshold as written in CONTRIBUTING.md; no auto-commit tooling;

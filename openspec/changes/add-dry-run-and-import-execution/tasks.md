@@ -5,7 +5,7 @@ gate, PnP mocks) is implemented.
 
 ## 1. Spike
 
-- [ ] 1.1 Against the dedicated test list (integration environment), run a 3-request batch with one request that fails on purpose (value too long for a Text field), using `Invoke-PnPBatch -Details`. Record in `docs/SESSION_LOG.md` what is returned per request (success flag, item ID, error). Verify by attaching the captured output, with tenant URLs redacted
+- [ ] 1.1 Against the dedicated test list (integration environment), run a 3-request batch with one request that fails on purpose (value too long for a Text field), using `Invoke-PnPBatch -Details`. Record in `docs/SESSION_LOG.md` what is returned per request (success flag, item ID, error). The offline part of this spike is already in design.md (Context); the open point is whether `ResponseJson` contains the new item's `Id`. Verify by attaching the captured output, with tenant URLs redacted
 
 ## 2. Dry run
 
