@@ -8,7 +8,7 @@
 
 **SPListImport** is an open-source (MIT) PowerShell 7 / PnP.PowerShell tool
 for importing structured data into existing **SharePoint Online lists**:
-XLSX/CSV/TSV in V1, XML in V2, JSON in V3. It is *schema-driven*: the target list's field types decide mapping, conversion
+XLSX/CSV/TSV in V1, JSON in V2, XML in V3. It is *schema-driven*: the target list's field types decide mapping, conversion
 and validation. It is insert-only, with dry run as the default.
 
 ## Where to start reading
@@ -30,10 +30,26 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 3): Decisions confirmed, V2/V3 swapped, PR opened
+
+- **Done:** the user answered all open questions (see the table in
+  SESSION_LOG part 3). The answers confirm the sub-agents' cross-change
+  decisions. **V2 is now JSON and V3 is XML**, updated in all changes and
+  docs. The OpenSpec threshold and "no auto-commit tooling" are confirmed in
+  CONTRIBUTING.md.
+- **Open:** logging and report formats must be explored before
+  `add-import-reporting` is implemented (TODO P0).
+- **State of the tree:** branch `chore/project-conventions`, pushed, PR open
+  against `main`. The user merges.
+- **Next session should:** check whether the PR is merged (then `git switch
+  main && git pull`, and delete the branch). Explore logging and report
+  formats. Then run the `Invoke-PnPBatch -Details` spike and implement
+  `add-module-skeleton-and-import-command`.
+
 ### 2026-12-09 (part 2): Scope widened; all requirements are now OpenSpec changes; req-de.md deleted
 
 - **Done:** scope is now "structured data to SharePoint lists" (V1
-  XLSX/CSV/TSV, V2 XML, V3 JSON). 16 change proposals cover all of req-de.md
+  XLSX/CSV/TSV, V2 JSON, V3 XML). 16 change proposals cover all of req-de.md
   plus the new sources. All pass `--strict`, and no tasks are done yet (no
   product code). Four cross-change inconsistencies were fixed. req-de.md was
   deleted (user rule: delete once fully covered), and its references were

@@ -55,7 +55,7 @@ the same three commands, then put the modules on your path:
 
 ### Auto-commits
 
-No tool in this repository auto-commits as of 2026-12-09. If you turn on
+No tool in this repository auto-commits (confirmed by the user on 2026-12-09). If you turn on
 an IDE feature or extension that auto-commits (autosave commits, AI
 agents that commit for you), **record it here**. Either way, a clean
 `git status` does not prove that nothing changed. Before a handoff, check
@@ -63,8 +63,7 @@ agents that commit for you), **record it here**. Either way, a clean
 
 ## When is an OpenSpec change required?
 
-The line proposed for this project (confirm or adjust it, then record the
-decision in `docs/SESSION_LOG.md`):
+The line for this project (confirmed by the user on 2026-12-09):
 
 **Needs an OpenSpec change** (`/openspec-propose` → `/openspec-apply-change` → `/openspec-archive-change`):
 

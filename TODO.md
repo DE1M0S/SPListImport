@@ -10,16 +10,14 @@ work it out again.
 
 ## P0: open decisions (2026-12-09)
 
-- [ ] **Review the 16 proposed OpenSpec changes** in `openspec/changes/`
-      (all pass `openspec validate --strict`; 0 tasks done). The cross-change
-      decisions to confirm are listed in `docs/SESSION_LOG.md` (2026-12-09,
-      part 2) under "Decisions to review". `[todo-only]`
-- [ ] **Confirm the OpenSpec threshold** in `CONTRIBUTING.md` (what needs
-      a proposal vs. TODO-only). Record the decision in SESSION_LOG. `[todo-only]`
-- [ ] **Push and merge `chore/project-conventions`** into `main` (committed
-      2026-12-09, not pushed). `[todo-only]`
-- [ ] **Auto-commit tooling**: confirm whether any editor or extension
-      auto-commits. If one does, record it in `CONTRIBUTING.md` § Auto-commits. `[todo-only]`
+- [ ] **Explore logging and report formats** (user, 2026-12-09: "we need to
+      explore this"). Questions: plain PowerShell streams vs. PSFramework
+      (structured log providers); JSON as canonical and always-written report;
+      CSV always; XLSX opt-in vs. default. Affects `add-import-reporting` (see
+      its design.md Open Questions). Run `/openspec-explore`, then update the
+      change. `[spec]`
+- [ ] **Push and merge `chore/project-conventions`** into `main` (PR opened
+      2026-12-09; the user reviews and merges). `[todo-only]`
 
 ## P1: V1 implementation
 
@@ -53,9 +51,10 @@ work it out again.
 - [ ] **Phase 3 (after V1 is usable):** `add-mapping-assistance` (fuzzy
       suggestions, interactive mapping, preview, save profile) and
       `add-import-resume`. `[spec]`
-- [ ] **V2: XML source**: change `add-xml-source-adapter`. Flat records only;
-      nested content is skipped with a warning. `[spec]`
-- [ ] **V3: JSON source**: change `add-json-source-adapter`. Mirrors the XML
+- [ ] **V2: JSON source**: change `add-json-source-adapter`. Flat records only;
+      nested content is skipped with a warning. It sets the policy for
+      hierarchical sources. `[spec]`
+- [ ] **V3: XML source**: change `add-xml-source-adapter`. Mirrors the JSON
       flat-field policy. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
@@ -72,6 +71,18 @@ work it out again.
 
 ## Done
 
+- [x] **2026-12-09: Open decisions answered by the user** (interactive Q&A):
+      OpenSpec threshold as written in CONTRIBUTING.md; no auto-commit tooling;
+      push the branch and open a PR; **V2 = JSON, V3 = XML** (swapped in all
+      changes and docs); no `dryRun` in profiles (`-Execute` only); no
+      authentication settings in profiles; users not yet in the site are added
+      during a real import and reported; date-times without an offset use the
+      site's time zone; reports contain no source values by default, while the
+      failed-records CSV does; `*.sharepoint.com` only, own app registration,
+      no ACS secrets, no `-PersistLogin`; diacritic folding (`ü`→`u`) for
+      automatic mapping, `ü`→`ue` only in fuzzy suggestions. Logging and report
+      formats: open, to be explored (P0).
+
 - [x] **2026-12-09: Work committed on `chore/project-conventions`.** Four
       commits: `chore:` dev environment + OpenSpec setup, `chore:` generated
       skills + package-lock, `spec:` 16 changes + req-de.md removal, `docs:`
@@ -79,7 +90,7 @@ work it out again.
 
 - [x] **2026-12-09: All of req-de.md turned into OpenSpec changes; req-de.md deleted.**
       There are 16 changes in `openspec/changes/`. Four are source adapters
-      (architecture and tabular for V1, XML for V2, JSON for V3). Twelve come
+      (architecture and tabular for V1, JSON for V2, XML for V3). Twelve come
       from req-de.md: connection/schema, column-mapping, mapping-assistance,
       value-converters, field-resolvers, record-validation,
       module/import-command, dry-run/execution, import-safety, import-resume,
@@ -90,7 +101,8 @@ work it out again.
       fixed; see SESSION_LOG. User decision: delete req-de.md once fully
       covered. The original can be read with `git show 7337795:req-de.md`.
 - [x] **2026-12-09: Scope widened from Excel to structured data.** V1 covers
-      XLSX/CSV/TSV, V2 XML, V3 JSON (user decision). The name SPListImport
+      XLSX/CSV/TSV, V2 JSON, V3 XML (user decision; first read as V2 XML / V3 JSON,
+      then corrected by the user the same day). The name SPListImport
       stays. A source-adapter abstraction with a neutral record model keeps
       source formats and SharePoint field converters strictly separate.
 - [x] **2026-12-09: Project conventions and dev environment set up.**

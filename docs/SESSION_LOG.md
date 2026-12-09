@@ -7,6 +7,50 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-09 (part 3): Open decisions answered; V2/V3 swapped; PR
+
+**Context:** after the four commits on `chore/project-conventions`, the user
+asked for the open questions interactively (in German). They were asked in
+three rounds of multiple choice.
+
+### Answers (user decisions)
+
+| Question | Answer |
+|---|---|
+| OpenSpec threshold in CONTRIBUTING.md | keep as written (now marked confirmed) |
+| Auto-commit tooling | none (now marked confirmed) |
+| Branch | push and open a PR against `main`; the user reviews and merges |
+| V2/V3 order | **swapped: V2 = JSON, V3 = XML** (my literal reading "V2 XML, V3 JSON" was wrong) |
+| `dryRun` in profiles | no; `-Execute` on the command line only |
+| Auth settings in profiles | none, not even a client ID, tenant or thumbprint |
+| Users not yet in the site | allowed in a real import and reported (`user-will-be-added`); never in a dry run |
+| Date-time without offset | the site's regional time zone |
+| Source values in reports | none by default (`-IncludeValuesInReport` opt-in); the failed-records CSV always has them |
+| Authentication scope | `*.sharepoint.com` only, own app registration, no ACS secrets, no `-PersistLogin` |
+| Umlauts in auto-mapping | fold to the base letter (`ü`→`u`); `ü`→`ue` only for fuzzy suggestions |
+| Logging / report formats | **"we need to explore this"**: left open, TODO P0; noted in `add-import-reporting` design.md Open Questions |
+
+### V2/V3 swap: what changed
+
+- `add-json-source-adapter` is now V2. It is the first hierarchical source,
+  sets the flat-field policy, introduces `recordPath` (dot-separated) and is
+  the first producer of list values. Its prerequisite on the XML change was
+  removed.
+- `add-xml-source-adapter` is now V3. It adopts the JSON policy, reuses
+  `recordPath` with slash syntax, and depends on `add-json-source-adapter`
+  being archived.
+- Ordering references were updated in `add-source-adapter-architecture`
+  (proposal, design), the `add-import-profiles` design, AGENTS.md,
+  `openspec/config.yaml`, HANDOFF and TODO. The specs themselves did not
+  depend on the order, so no requirement text changed.
+
+### Checks run
+
+- `openspec validate --all --strict` and `build/Invoke-Checks.ps1`: see the
+  HANDOFF entry for this part.
+
+---
+
 ## 2026-12-09 (part 2): Scope widened, req-de.md turned into 16 OpenSpec changes, req-de.md deleted
 
 **User requests (in German, translated):**
@@ -16,8 +60,8 @@ and why, user corrections, and the checks run with their results.
    source-adapter abstraction that keeps sources and field converters strictly
    separate. The name SPListImport stays.
 2. "V1 only Excel/CSV/TSV, then V2 and V3 XML and JSON. Open corresponding
-   CRs." Interpreted as **V2 = XML, V3 = JSON** (literal order). The user did
-   not object, but did not confirm explicitly either.
+   CRs." Interpreted as **V2 = XML, V3 = JSON** (literal order). **Corrected
+   in part 3: V2 = JSON, V3 = XML.**
 3. "Once all requirements from req-de.md have been absorbed into OpenSpec
    CRs, delete it."
 4. "Yes" to creating the remaining CRs from req-de.md.
@@ -42,8 +86,8 @@ after `openspec init`.
   |---|---|---|
   | add-source-adapter-architecture | source-adapters | FR-01 (generalized), FR-09 locator, §4 `Sources/`, §10.2/3/7/8 |
   | add-tabular-source-adapters | tabular-sources | FR-01 (+TSV) |
-  | add-xml-source-adapter (V2) | xml-source | beyond req-de |
-  | add-json-source-adapter (V3) | json-source | beyond req-de |
+  | add-xml-source-adapter (V2 → V3 in part 3) | xml-source | beyond req-de |
+  | add-json-source-adapter (V3 → V2 in part 3) | json-source | beyond req-de |
   | add-sharepoint-connection-and-schema-discovery | sharepoint-connection, schema-discovery | FR-02, FR-03, FR-05 (unknown types) |
   | add-column-mapping | column-mapping | FR-04 1–3 |
   | add-mapping-assistance | mapping-assistance | FR-04 4, Phase 3 fuzzy/interactive/preview |
