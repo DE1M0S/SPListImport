@@ -1,0 +1,68 @@
+# HANDOFF: start here
+
+> **Session protocol.** Every session starts by reading this file and ends
+> by following [`SESSION_CLOSE.md`](SESSION_CLOSE.md). No session remembers
+> the previous one. This repository is the only memory.
+
+## What this repo is
+
+**SPListImport** is an open-source (MIT) PowerShell 7 / PnP.PowerShell tool
+for importing structured data into existing **SharePoint Online lists**:
+XLSX/CSV/TSV in V1, XML in V2, JSON in V3. It is *schema-driven*: the target list's field types decide mapping, conversion
+and validation. It is insert-only, with dry run as the default.
+
+## Where to start reading
+
+1. [`../AGENTS.md`](../AGENTS.md): domain, stack, repo structure,
+   generated vs. hand-authored files, language policy (everything in English).
+2. **Current State** below, then [`../TODO.md`](../TODO.md) for the backlog.
+3. [`../CONTRIBUTING.md`](../CONTRIBUTING.md): branches, commits, the
+   "done" checklist, when an OpenSpec change is required.
+4. Requirements: the 16 active changes in [`../openspec/changes/`](../openspec/changes/)
+   (`npx openspec list`). Living specs go to `../openspec/specs/` as changes
+   are archived. The original German requirements (`req-de.md`) were deleted
+   once fully covered. Read them with `git show 7337795:req-de.md`.
+5. [`SESSION_LOG.md`](SESSION_LOG.md): full detail behind any entry below.
+
+Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && pwsh ./build/Invoke-Checks.ps1`
+
+## Current State
+
+Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
+
+### 2026-12-09 (part 2): Scope widened; all requirements are now OpenSpec changes; req-de.md deleted
+
+- **Done:** scope is now "structured data to SharePoint lists" (V1
+  XLSX/CSV/TSV, V2 XML, V3 JSON). 16 change proposals cover all of req-de.md
+  plus the new sources. All pass `--strict`, and no tasks are done yet (no
+  product code). Four cross-change inconsistencies were fixed. req-de.md was
+  deleted (user rule: delete once fully covered), and its references were
+  updated.
+- **State of the tree:** still **uncommitted on `main`** (setup + proposals +
+  deletion).
+- **Open, needs the user:** review the cross-change decisions (SESSION_LOG
+  part 2, "Decisions to review"); confirm the OpenSpec threshold; commit
+  strategy; auto-commit tooling.
+- **Next session should:** settle the P0 items and commit on a branch, run
+  the `Invoke-PnPBatch -Details` spike, then implement in the order in
+  TODO.md P1, starting with `add-module-skeleton-and-import-command`
+  (`/openspec-apply-change`).
+
+### 2026-12-09: Conventions and dev environment set up (no product code yet)
+
+- **Done:** AGENTS.md/CLAUDE.md context; the memory files and close-out
+  checklist; CONTRIBUTING.md (feature branches, Conventional Commits,
+  verification checklist, OpenSpec threshold); OpenSpec 2.3.0 pinned and
+  initialized (project-scoped skills); Nix flake (pwsh 7.6.9, Node 22.23.5);
+  PS modules pinned in `build/dependencies.psd1` → `.modules/`;
+  `build/Invoke-Checks.ps1` passes.
+- **State of the tree:** everything is **uncommitted on `main`**, waiting for
+  the user to review.
+- **Deferred:** PSFramework adoption (later decided against in part 2); the
+  profile JSON Schema (now a change in part 2); CI (TODO P1). Repowise was evaluated and not adopted, because it
+  has no PowerShell support.
+- **Open, needs the user:** confirm the OpenSpec threshold in
+  CONTRIBUTING.md; commit strategy; whether any tool auto-commits; where
+  `req-de.md` should live (superseded in part 2: deleted).
+- **Next session should:** resolve the P0 items, then propose the baseline
+  specs from `req-de.md` (`/openspec-propose`).
