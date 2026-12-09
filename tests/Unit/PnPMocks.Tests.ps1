@@ -36,5 +36,6 @@ Describe 'PnPMocks test helper' {
     It 'returns a connection object that is not connected to any site' {
         $connection = New-PnPMockConnection
         $connection.Url | Should -BeNullOrEmpty
+        (New-PnPMockConnection -Url 'https://contoso.sharepoint.com/sites/pmo').Url | Should -Be 'https://contoso.sharepoint.com/sites/pmo'
     }
 }

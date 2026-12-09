@@ -15,7 +15,9 @@
 #   Records     list of records (set by the read stage)
 #   ReadStatistic  read / empty / with issues / candidates (set by the read stage)
 #   Connection  PnP connection (set by the schema discovery stage)
-#   Schema      target list schema (set by the schema discovery stage)
+#   AuthenticationMethod  how the connection was obtained (name only, never secrets)
+#   Schema      target list schema: List, Fields (descriptors), TimeZone,
+#               CanAddItems (set by the schema discovery stage)
 #   ReportPath  path of the main report (set by the report stage)
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
@@ -40,12 +42,14 @@ function Invoke-ImportEngine {
         Records    = [System.Collections.Generic.List[object]]::new()
         ReadStatistic = $null
         Connection = $null
+        AuthenticationMethod = $null
         Schema     = $null
         ReportPath = $null
     }
 
     # Checks that need no SharePoint access come first.
     $context.Format = Assert-ImportSource -Options $Options
+    Assert-ImportTargetSite -Options $Options
 
     Read-ImportSource -Context $context
     $context.Connection = Connect-ImportTarget -Context $context

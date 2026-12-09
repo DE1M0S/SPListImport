@@ -30,6 +30,28 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 8): SharePoint connection and schema discovery
+
+- **Done:**
+  - `add-sharepoint-connection-and-schema-discovery` is at 13/14 tasks.
+  - Connection resolution and reuse, list resolution, add-permission check,
+    and plain field descriptors with exclusion rules.
+  - Dry-run field overview and the site time zone mapping table (user
+    decision: SharePoint has no Windows ID).
+  - `docs/sharepoint-connection.md`.
+- **Open:**
+  - Task 3.1, the integration test, is written but has not run; it needs
+    the test tenant and list (`tests/Integration/README.md`). Do not
+    archive the change before it has run.
+  - The time zone table has a few less certain entries (SESSION_LOG part 8).
+- **State of the tree:** branch `feat/sharepoint-schema-discovery`, pushed,
+  with a PR against `main`. The user merges.
+- **Next session should:**
+  1. After the merge, continue with `add-column-mapping` (TODO P1 step 5).
+     It uses the descriptors from `$Context.Schema.Fields`.
+  2. Once the test tenant exists, run the integration test and archive this
+     change.
+
 ### 2026-12-09 (part 7): Import profiles archived
 
 - **Done:** `add-import-profiles` is archived, and the living spec

@@ -18,7 +18,7 @@ are simulated with test doubles here.
 
 ## 3. Privacy, secrets and abort safety
 
-- [ ] 3.1 Implement value opt-in (D5) and options sanitizing (authentication method name only). Verify with Pester tests that a report built from records containing e-mail addresses contains none of them by default, and contains them only in issue `sourceValue` when opted in; and that a client secret in the input options never appears in any rendered file (search all output files)
+- [ ] 3.1 Implement value opt-in (D5) and options sanitizing (authentication method name only). Verify with Pester tests that a report built from records containing e-mail addresses contains none of them by default, and contains them only in issue `sourceValue` when opted in; and that a client secret in the input options never appears in any rendered file (search all output files). Also run this search after a mocked certificate login with a secure-string certificate password: neither the password nor a token string may appear in any report file (the report half of sharepoint-connection "No persisted secrets or tokens"; the log half is tested in `tests/Unit/SharePoint/Connection.Tests.ps1`)
 - [ ] 3.2 Implement the execute-mode journal (D2) and rendering from a journal after an abort. Verify with Pester tests: a simulated abort after 3 batches renders `Aborted` with the reason, the created item IDs and the not-processed count; a leftover journal renders an `Aborted` report; the journal is deleted after a successful render
 - [ ] 3.3 Verify with a Pester test that `Unknown` records are never counted as `Failed` or `Created` and that the summary warning is present
 

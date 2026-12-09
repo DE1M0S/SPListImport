@@ -6,7 +6,7 @@ tests until that change is implemented.
 
 ## 1. Registry and contract
 
-- [ ] 1.1 Implement `src/Converters/ConverterRegistry.psm1` (TypeAsString → converter, registration API, unsupported-type lookup) and the issue/result helpers (design D1). Verify with Pester tests: a registered type resolves, an unknown type is reported as unsupported, and a test-only converter registered at runtime is used without engine changes
+- [ ] 1.1 Extend `src/Converters/ConverterRegistry.ps1` (the minimal registry from add-sharepoint-connection-and-schema-discovery: `Register-`/`Unregister-`/`Test-ImportValueConverter`) with converter lookup for the engine and the issue/result helpers (design D1). Verify with Pester tests: a registered type resolves, an unknown type is reported as unsupported, and a test-only converter registered at runtime is used without engine changes
 - [ ] 1.2 Implement the shared rules (null → omit without issue, single-value fields reject multi-item lists, one-item list → scalar, multi-value splitting with `multiValueDelimiter`, trimming, duplicate removal with a warning). Verify with Pester tests for each rule, including list vs. delimited string giving identical output
 
 ## 2. Text-like converters

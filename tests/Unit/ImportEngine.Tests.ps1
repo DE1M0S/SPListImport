@@ -18,7 +18,8 @@ BeforeAll {
 
 Describe 'Import engine' {
     BeforeEach {
-        Register-PnPMock
+        # The session is already signed in to the site (Connect-PnPOnline beforehand).
+        Register-PnPMock -CurrentConnection (New-PnPMockConnection -Url $siteUrl)
         $script:source = Join-Path $TestDrive 'projects.xlsx'
         Set-Content -Path $source -Value 'fixture'
         Set-PlannedStatus -Status (@('Valid') * 3)
@@ -68,7 +69,7 @@ Describe 'Import engine' {
         It 'runs read, schema discovery, mapping, conversion, validation and report on a dry run' {
             Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' | Out-Null
             Get-StageCall | Should -Be @(
-                'Read-ImportSource', 'Connect-PnPOnline', 'Get-ImportTargetSchema', 'Invoke-ImportMapping',
+                'Read-ImportSource', 'Get-PnPConnection', 'Get-ImportTargetSchema', 'Invoke-ImportMapping',
                 'ConvertTo-ImportValue', 'Test-ImportRecord', 'Write-ImportReport')
         }
 

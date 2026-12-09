@@ -23,7 +23,10 @@ None open.
          each stage change replaces its stub. `tests/Unit/EndToEnd.Tests.ps1`
          is skipped until all V1 stages exist.
       3. ~~`add-import-profiles`~~: archived 2026-12-09 (see Done).
-      4. `add-sharepoint-connection-and-schema-discovery`
+      4. `add-sharepoint-connection-and-schema-discovery`: implemented on
+         `feat/sharepoint-schema-discovery` except task 3.1 (the integration
+         test is written but has not run: needs the test tenant). Archive
+         after it has run.
       5. `add-column-mapping`
       6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
@@ -36,9 +39,17 @@ None open.
 - [ ] **Spike:** the JsonSchema.Net API on pwsh 7.4 vs. 7.6 (see the
       `add-import-profiles` design). Fallback: raise the minimum pwsh version or
       use `Test-Json`. `[todo-only]`
-- [ ] **Integration test environment**: a dedicated SharePoint Online test site
-      and list, and an app registration for unattended tests (credentials kept
-      outside the repo). `[todo-only]`
+- [ ] **Integration test environment** (needs the user): a dedicated
+      SharePoint Online test site, the test list described in
+      `tests/Integration/README.md`, and an app registration (credentials kept
+      outside the repo). The first run closes task 3.1 of
+      `add-sharepoint-connection-and-schema-discovery` and also checks, against
+      a real tenant:
+      - `Get-PnPWeb -Includes RegionalSettings.TimeZone`;
+      - `Get-PnPList -Includes EffectiveBasePermissions`;
+      - the SchemaXml attribute names;
+      - the time zone table entry of the test site.
+      `[todo-only]`
 - [ ] **CI**: run `build/Invoke-Checks.ps1` in GitHub Actions on PRs to `main`
       (Nix or setup-pwsh). `[todo-only]`
 
@@ -66,6 +77,19 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Implemented `add-sharepoint-connection-and-schema-discovery`**
+      (13/14 tasks; 3.1 waits for a test tenant).
+      - Connection resolution: passed connection → current connection →
+        session cache → new sign-in (interactive, device code, certificate
+        thumbprint or file). Never `-PersistLogin`.
+      - Plain field descriptors from SchemaXml, exclusion rules, a minimal
+        converter registry, and the field overview in the dry run.
+      - Add-permission check; read-only cmdlets only.
+      - Site time zone via a mapping table (SharePoint has no Windows ID),
+        with an offset check and an IANA alias fallback.
+      - `docs/sharepoint-connection.md`. Details in the design.md
+        implementation notes.
 
 - [x] **2026-12-09: Archived `add-import-profiles`** after PR #5 was merged
       (`2d739aa`). New main spec `openspec/specs/import-profiles/`

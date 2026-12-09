@@ -39,7 +39,7 @@ ConvertTo-<Type>FieldValue -Value <neutral> -Field <field schema> -Context <sett
   -> @{ Value = <SharePoint-ready value or $null>; Issues = @(<issue>...) }
 ```
 
-`src/Converters/ConverterRegistry.psm1` maps `TypeAsString` to a converter
+`src/Converters/ConverterRegistry.ps1` maps `TypeAsString` to a converter
 function name. `Integer` reuses the Number converter with a whole-number
 check, and `Note` reuses the Text converter with the rich-text and line-break
 rules switched. Resolvers (`add-field-resolvers`) register in the same
@@ -108,9 +108,11 @@ where the script runs.
 The converter receives the site's `TimeZoneInfo` (from `schema-discovery`
 via the context), converts with `TimeZoneInfo.ConvertTimeToUtc`, and writes
 UTC ISO 8601. For invalid and ambiguous local times it checks
-`IsInvalidTime`/`IsAmbiguousTime` before converting. The Windows time zone
-ID from SharePoint regional settings maps to an IANA ID through
-`TimeZoneInfo.TryConvertWindowsIdToIanaId` on Linux and macOS.
+`IsInvalidTime`/`IsAmbiguousTime` before converting. (Updated 2026-12-09:
+schema discovery already supplies the resolved `TimeZoneInfo` in
+`$Context.Schema.TimeZone.TimeZoneInfo`. SharePoint gives no Windows ID, so
+schema discovery maps its time zone number through a table and checks the
+offset. No Windows-to-IANA step is needed here.)
 
 Date-only fields: the calendar date components as written (offset ignored,
 time must be 00:00 in the value's own notation) are written as midnight
