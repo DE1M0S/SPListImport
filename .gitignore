@@ -1,0 +1,28 @@
+# Generated dependencies (see AGENTS.md, generated vs. hand-authored)
+node_modules/
+.modules/
+
+# Nix
+result
+result-*
+.direnv/
+
+# Import run output: may contain personal data, never commit
+reports/
+logs/
+*.import-report.*
+
+# Local secrets / machine-specific config
+.env
+*.local.json
+*.local.psd1
+*.pfx
+*.pem
+
+# Scratch
+scratch/
+*.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db

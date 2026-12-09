@@ -1,0 +1,17 @@
+{
+  "name": "splistimport-devtools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Development tooling only (OpenSpec CLI). SPListImport itself is a PowerShell module and has no Node.js runtime dependency.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "openspec": "openspec",
+    "spec:validate": "openspec validate --all --strict"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  }
+}

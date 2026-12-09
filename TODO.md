@@ -1,0 +1,126 @@
+# TODO — SPListImport backlog
+
+Prioritized: P0 = next up, P1 = soon, P2 = later. Each item says whether
+it needs an OpenSpec change (`[spec]`) or not (`[todo-only]`). See
+`CONTRIBUTING.md` § "When is an OpenSpec change required?".
+
+Finished items move to `## Done` and are never deleted. Record enough
+detail (root cause, numbers, what was tried and rejected) that nobody has to
+work it out again.
+
+## P0: open decisions (2026-12-09)
+
+- [ ] **Explore logging and report formats** (user, 2026-12-09: "we need to
+      explore this"). Questions: plain PowerShell streams vs. PSFramework
+      (structured log providers); JSON as canonical and always-written report;
+      CSV always; XLSX opt-in vs. default. Affects `add-import-reporting` (see
+      its design.md Open Questions). Run `/openspec-explore`, then update the
+      change. `[spec]`
+- [ ] **Push and merge `chore/project-conventions`** into `main` (PR opened
+      2026-12-09; the user reviews and merges). `[todo-only]`
+
+## P1: V1 implementation
+
+- [ ] **Implement the V1 changes in dependency order.** Archive each change
+      before any change that depends on it is archived (see each tasks.md).
+      Suggested order:
+      1. `add-module-skeleton-and-import-command` (module, manifest, cmdlet shell)
+      2. `add-source-adapter-architecture` → `add-tabular-source-adapters`
+      3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
+      4. `add-sharepoint-connection-and-schema-discovery`
+      5. `add-column-mapping`
+      6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
+      7. `add-dry-run-and-import-execution`, `add-import-reporting`
+      8. `add-import-safety-guarantees` (includes the integration snapshot test)
+      `[spec]`
+- [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
+      contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
+      `add-dry-run-and-import-execution` and needs the integration test list.
+      The offline part is done (see Done). `[todo-only]`
+- [ ] **Spike:** the JsonSchema.Net API on pwsh 7.4 vs. 7.6 (see the
+      `add-import-profiles` design). Fallback: raise the minimum pwsh version or
+      use `Test-Json`. `[todo-only]`
+- [ ] **Integration test environment**: a dedicated SharePoint Online test site
+      and list, and an app registration for unattended tests (credentials kept
+      outside the repo). `[todo-only]`
+- [ ] **CI**: run `build/Invoke-Checks.ps1` in GitHub Actions on PRs to `main`
+      (Nix or setup-pwsh). `[todo-only]`
+
+## P2: later versions
+
+- [ ] **Phase 3 (after V1 is usable):** `add-mapping-assistance` (fuzzy
+      suggestions, interactive mapping, preview, save profile) and
+      `add-import-resume`. `[spec]`
+- [ ] **V2: JSON source**: change `add-json-source-adapter`. Flat records only;
+      nested content is skipped with a warning. It sets the policy for
+      hierarchical sources. `[spec]`
+- [ ] **V3: XML source**: change `add-xml-source-adapter`. Mirrors the JSON
+      flat-field policy. `[spec]`
+- [ ] **Later (no CR yet):** `[spec]`
+      - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
+        engine, and C#/Avalonia per req-de.md §2.3 is one option)
+      - nested field paths for XML/JSON (one shared path syntax)
+      - REST/JSON endpoint source, SQL query source
+      - update/upsert (needs a key-field concept; it breaks the V1 insert-only
+        guarantee, so it needs its own safety review)
+      - national clouds for `sharepoint-connection`
+      - a user-configurable fuzzy-similarity threshold
+      - report retention/cleanup
+      - non-secret connection settings in a later profile `schemaVersion`
+      - `.txt` → TSV as a default
+
+## Done
+
+- [x] **2026-12-09: Offline spike on `Invoke-PnPBatch`.** Results are in the
+      `add-dry-run-and-import-execution` design (Context): `-Details` returns
+      one `{HttpStatusCode, ResponseJson}` per request in queue order (order
+      verified in the PnP Core source). Errors are output objects
+      (`BatchResult`), not exceptions. By default the batch continues after a
+      failure. PnP splits at 100 requests per HTTP `$batch`. Still open: is the
+      item `Id` in `ResponseJson` (needs a tenant).
+
+- [x] **2026-12-09: Open decisions answered by the user** (interactive Q&A):
+      OpenSpec threshold as written in CONTRIBUTING.md; no auto-commit tooling;
+      push the branch and open a PR; **V2 = JSON, V3 = XML** (swapped in all
+      changes and docs); no `dryRun` in profiles (`-Execute` only); no
+      authentication settings in profiles; users not yet in the site are added
+      during a real import and reported; date-times without an offset use the
+      site's time zone; reports contain no source values by default, while the
+      failed-records CSV does; `*.sharepoint.com` only, own app registration,
+      no ACS secrets, no `-PersistLogin`; diacritic folding (`ü`→`u`) for
+      automatic mapping, `ü`→`ue` only in fuzzy suggestions. Logging and report
+      formats: open, to be explored (P0).
+
+- [x] **2026-12-09: Work committed on `chore/project-conventions`.** Four
+      commits: `chore:` dev environment + OpenSpec setup, `chore:` generated
+      skills + package-lock, `spec:` 16 changes + req-de.md removal, `docs:`
+      context/workflow/memory files. Not pushed.
+
+- [x] **2026-12-09: All of req-de.md turned into OpenSpec changes; req-de.md deleted.**
+      There are 16 changes in `openspec/changes/`. Four are source adapters
+      (architecture and tabular for V1, JSON for V2, XML for V3). Twelve come
+      from req-de.md: connection/schema, column-mapping, mapping-assistance,
+      value-converters, field-resolvers, record-validation,
+      module/import-command, dry-run/execution, import-safety, import-resume,
+      import-reporting and import-profiles. Coverage check: every req-de.md
+      section and FR id is cited by at least one proposal. §2 (stack) lives in
+      AGENTS.md and §8 (phases) here. §8 Phase 4 (GUI) was only an optional
+      idea and is listed under "Later". Four cross-change inconsistencies were
+      fixed; see SESSION_LOG. User decision: delete req-de.md once fully
+      covered. The original can be read with `git show 7337795:req-de.md`.
+- [x] **2026-12-09: Scope widened from Excel to structured data.** V1 covers
+      XLSX/CSV/TSV, V2 JSON, V3 XML (user decision; first read as V2 XML / V3 JSON,
+      then corrected by the user the same day). The name SPListImport
+      stays. A source-adapter abstraction with a neutral record model keeps
+      source formats and SharePoint field converters strictly separate.
+- [x] **2026-12-09: Project conventions and dev environment set up.**
+      Added AGENTS.md (canonical context) and CLAUDE.md (imports it); the
+      memory files (docs/HANDOFF.md, docs/SESSION_LOG.md, TODO.md) and the
+      docs/SESSION_CLOSE.md checklist; CONTRIBUTING.md; OpenSpec 2.3.0 pinned
+      in package.json and initialized with `--tools claude --scope project`;
+      a Nix flake (nixpkgs f13cc22, 2026-12-06 → pwsh 7.6.9, Node 22.23.5);
+      PS module pins in build/dependencies.psd1 (PnP.PowerShell 3.5.0,
+      ImportExcel 7.8.10, Pester 6.3.0, PSScriptAnalyzer 1.25.0) installed
+      into .modules/. `build/Invoke-Checks.ps1` passes. Repowise was evaluated
+      and not adopted, because it has no PowerShell support. Details in
+      SESSION_LOG.md.

@@ -1,0 +1,279 @@
+# Session log
+
+Full-detail chronological log, **newest entry first**. One dated heading
+per session or continuation. Record decisions, the alternatives rejected
+and why, user corrections, and the checks run with their results.
+`docs/HANDOFF.md` § Current State is a compressed pointer into this file.
+
+---
+
+## 2026-12-09 (part 3): Open decisions answered; V2/V3 swapped; PR
+
+**Context:** after the four commits on `chore/project-conventions`, the user
+asked for the open questions interactively (in German). They were asked in
+three rounds of multiple choice.
+
+### Answers (user decisions)
+
+| Question | Answer |
+|---|---|
+| OpenSpec threshold in CONTRIBUTING.md | keep as written (now marked confirmed) |
+| Auto-commit tooling | none (now marked confirmed) |
+| Branch | push and open a PR against `main`; the user reviews and merges |
+| V2/V3 order | **swapped: V2 = JSON, V3 = XML** (my literal reading "V2 XML, V3 JSON" was wrong) |
+| `dryRun` in profiles | no; `-Execute` on the command line only |
+| Auth settings in profiles | none, not even a client ID, tenant or thumbprint |
+| Users not yet in the site | allowed in a real import and reported (`user-will-be-added`); never in a dry run |
+| Date-time without offset | the site's regional time zone |
+| Source values in reports | none by default (`-IncludeValuesInReport` opt-in); the failed-records CSV always has them |
+| Authentication scope | `*.sharepoint.com` only, own app registration, no ACS secrets, no `-PersistLogin` |
+| Umlauts in auto-mapping | fold to the base letter (`ü`→`u`); `ü`→`ue` only for fuzzy suggestions |
+| Logging / report formats | **"we need to explore this"**: left open, TODO P0; noted in `add-import-reporting` design.md Open Questions |
+
+### V2/V3 swap: what changed
+
+- `add-json-source-adapter` is now V2. It is the first hierarchical source,
+  sets the flat-field policy, introduces `recordPath` (dot-separated) and is
+  the first producer of list values. Its prerequisite on the XML change was
+  removed.
+- `add-xml-source-adapter` is now V3. It adopts the JSON policy, reuses
+  `recordPath` with slash syntax, and depends on `add-json-source-adapter`
+  being archived.
+- Ordering references were updated in `add-source-adapter-architecture`
+  (proposal, design), the `add-import-profiles` design, AGENTS.md,
+  `openspec/config.yaml`, HANDOFF and TODO. The specs themselves did not
+  depend on the order, so no requirement text changed.
+
+### Checks run
+
+- `openspec validate --all --strict` and `build/Invoke-Checks.ps1`: see the
+  HANDOFF entry for this part.
+
+---
+
+## 2026-12-09 (part 2): Scope widened, req-de.md turned into 16 OpenSpec changes, req-de.md deleted
+
+**User requests (in German, translated):**
+
+1. "The name should no longer be limited to Excel. We are conceptually
+   building a generic structured-data-to-SharePoint-list importer", with a
+   source-adapter abstraction that keeps sources and field converters strictly
+   separate. The name SPListImport stays.
+2. "V1 only Excel/CSV/TSV, then V2 and V3 XML and JSON. Open corresponding
+   CRs." Interpreted as **V2 = XML, V3 = JSON** (literal order). **Corrected
+   in part 3: V2 = JSON, V3 = XML.**
+3. "Once all requirements from req-de.md have been absorbed into OpenSpec
+   CRs, delete it."
+4. "Yes" to creating the remaining CRs from req-de.md.
+
+**Note:** the user typed `/opsx:explore` (the OpenSpec 1.x name). In 2.x the
+skill is `/openspec-explore`. The skills only became loadable in the session
+after `openspec init`.
+
+### What was done
+
+- Explore discussion (no files) about where the adapter/converter boundary
+  lies. The key insight: format-specific decoding (Excel date serials,
+  encodings, delimiters) belongs to adapters, so converters only see neutral
+  values. Hierarchical sources (XML/JSON) need a record selector, and a nested
+  field path syntax is deferred.
+- Created 16 changes. They were written in this session (the 4 source changes)
+  and by 4 parallel sub-agents (the 12 req-de.md changes), all from one shared
+  decision brief. Every change has proposal, specs, design and tasks, and all
+  pass `openspec validate --strict`.
+
+  | Change | Capabilities | req-de.md |
+  |---|---|---|
+  | add-source-adapter-architecture | source-adapters | FR-01 (generalized), FR-09 locator, §4 `Sources/`, §10.2/3/7/8 |
+  | add-tabular-source-adapters | tabular-sources | FR-01 (+TSV) |
+  | add-xml-source-adapter (V2 → V3 in part 3) | xml-source | beyond req-de |
+  | add-json-source-adapter (V3 → V2 in part 3) | json-source | beyond req-de |
+  | add-sharepoint-connection-and-schema-discovery | sharepoint-connection, schema-discovery | FR-02, FR-03, FR-05 (unknown types) |
+  | add-column-mapping | column-mapping | FR-04 1–3 |
+  | add-mapping-assistance | mapping-assistance | FR-04 4, Phase 3 fuzzy/interactive/preview |
+  | add-value-converters | value-conversion | FR-05 basic types, §5, §9 formats |
+  | add-field-resolvers | field-resolvers | FR-05 User/Lookup/Taxonomy, §5.1 |
+  | add-record-validation | record-validation | FR-06, §10.4, §10.6 |
+  | add-module-skeleton-and-import-command | import-command | §4, §11 |
+  | add-dry-run-and-import-execution | dry-run, import-execution | FR-07, FR-08, §7 last paragraph |
+  | add-import-safety-guarantees | import-safety | §1.2, §7, §9 (existing items unchanged), §10.4–6 |
+  | add-import-resume | import-resume | Phase 3 resume; performance design-only |
+  | add-import-reporting | import-reporting | FR-09, §2.2 (PSFramework rejected) |
+  | add-import-profiles | import-profiles | §6, Phase 3 JSON profiles |
+
+- Probes with the pinned versions (scratch scripts, deleted) that grounded
+  the designs:
+  - EPPlus 4.5.3.2 (bundled with ImportExcel 7.8.10) returns `DateTime` for
+    date-formatted cells.
+  - `Import-Excel` drops row numbers and returns empty rows as all-null objects.
+  - `Export-Excel` turns `"0042"` into 42 unless `-NoNumberConversion` is set.
+  - `TextFieldParser` is available in pwsh 7.6.
+  - `ConvertFrom-Json` turns ISO date strings into `DateTime`.
+  - `JsonDocument` keeps duplicate keys and the exact digits of numbers.
+  - Sub-agents found that `Test-Json` reports only the first error, while the
+    bundled JsonSchema.Net 7.0.0 reports all errors with pointers.
+- **Cross-change reconciliation.** Four inconsistencies were found after the
+  sub-agents finished, and fixed:
+  1. `column-mapping` design used an `Information` severity, but reporting
+     defines only `Error`/`Warning`. Optional unmapped targets are now
+     table rows, not issues.
+  2. `duplicateCheckFields` (introduced by record-validation) was missing
+     from the `import-profiles` spec and the design example. Added.
+  3. `value-conversion` needs the site's regional time zone, but
+     `schema-discovery` did not provide it. Added the requirement "Site
+     regional time zone", plus the descriptor properties field-resolvers and
+     value-conversion need (`RichText`, `ShowAsPercentage`, `Indexed`,
+     `LookupWebId`, `AnchorId`).
+  4. The `import-command` parameter table lacked the parameters other changes
+     introduce (authentication, report, mapping assistance, resume,
+     `-DuplicateCheckFields`, …). Added. `-ReportPath` was renamed to
+     `-ReportDirectory` to match import-reporting.
+- **req-de.md deleted** after a coverage check: each section and FR id
+  is cited by at least one proposal. §2 and §8 are not spec material and live
+  in AGENTS.md and TODO.md. Phase 4 (GUI) was only an optional idea, now in
+  TODO "Later". References were updated in AGENTS.md, README.md,
+  openspec/config.yaml (`context:` and proposal rule) and .gitattributes (the
+  `-text` line was removed). AGENTS.md and config.yaml explain how to read the
+  original: `git show 7337795:req-de.md`. Change proposals keep citing
+  "req-de.md §x / FR-xx" as historical references.
+- AGENTS.md: scope wording changed (structured data, V1/V2/V3),
+  `src/Sources/` replaces `Readers/`, and `schemas/` was added as hand-authored.
+
+### Decisions to review (made by this session or sub-agents, not confirmed by the user)
+
+- Command: `Import-SPListData` (module `SPListImport`) replaces req-de §4
+  `Import-List.ps1`. A real import needs `-Execute` plus confirmation.
+  Profiles can never enable it: there is **no `dryRun` key**, a deviation from
+  the req-de §6 example.
+- Record statuses: `Empty`, `Invalid`, `Valid`, `Created`, `Failed`, `Unknown`.
+  A batch with an undetermined outcome yields `Unknown`, never "failed".
+- Profiles contain **no authentication settings at all** (no client ID or
+  thumbprint). Secret-like key names are rejected. Profiles are versioned
+  (`schemaVersion` 1) and come with a JSON Schema in `schemas/`.
+- Authentication: SharePoint Online `*.sharepoint.com` only. Every login
+  method needs an Entra ID app registration (client ID). No ACS client secrets
+  and no `-PersistLogin`.
+- Mapping: exact matches ignore case. Normalization folds diacritics
+  (`ü`→`u`). Mapping targets must be internal names. Precedence is
+  parameter > interactive > profile. A `null` mapping value ignores the source
+  field.
+- Users: a directory user not yet in the site is added during a real import
+  (reported warning `user-will-be-added`). This is the one side effect beyond
+  list items, and it never happens in a dry run.
+- Date-times without an offset are interpreted in the **site's regional time
+  zone**.
+- Reports: JSON is canonical and mandatory. Records and issues CSVs are
+  always written, XLSX on request. Reports contain no source values by default.
+  The failed-records CSV *does* contain the original values, so they can be
+  re-imported. Logging uses plain PowerShell streams, not PSFramework.
+- CSV delimiter: comma or semicolon is detected from the header line, and an
+  ambiguous line is an error. UTF-8 is strict by default.
+- XML/JSON (V2/V3): flat records only. Nested content is skipped with a
+  warning. `@attr` names XML attributes.
+
+### Checks run
+
+- `npx openspec validate --all --strict`: 16 passed, 0 failed (before and
+  after the reconciliation edits).
+- `build/Invoke-Checks.ps1`: see the HANDOFF entry for the final run.
+
+### Open / deferred
+
+- TODO P0: review the decisions above, confirm the OpenSpec threshold, commit,
+  and answer the auto-commit question.
+- Spikes: `Invoke-PnPBatch -Details` in PnP 3.5.0; JsonSchema.Net on pwsh 7.4.
+- Committed afterwards (user said yes) on branch `chore/project-conventions`
+  in four separate commits (dev env, generated output, spec, docs), plus this
+  bookkeeping commit. Not pushed or merged.
+
+---
+
+## 2026-12-09: Project conventions and dev environment setup
+
+**Goal (user request):** set up repository conventions before any project
+content: an English-only language policy, a three-file persistent memory plus
+a close-out checklist, a spec-driven change workflow, an AI context file, a
+feature-branch workflow, the generated vs. source distinction, a reproducible
+dev environment, and an optional Repowise suggestion.
+
+**Starting state:** `main` with two commits (`Initial commit`: LICENSE MIT
+and README; `Add files via upload`: `req-de.md`, the German requirements
+v0.1 with CRLF line endings, uploaded via the GitHub web UI).
+
+### Decisions
+
+- **Stack:** PowerShell 7 + PnP.PowerShell + ImportExcel + Pester, as
+  `req-de.md` §2 specifies. The user was not asked because the requirements
+  already decide it. The C#/.NET port (§2.3) is noted as a future option only.
+- **Context file:** `AGENTS.md` is canonical because it is read by many AI
+  tools. `CLAUDE.md` imports it with `@AGENTS.md`. `openspec/config.yaml`
+  `context:` repeats the essentials, because OpenSpec injects it into every
+  artifact. Rejected: CLAUDE.md as the sole file (tool-specific), and
+  duplicating everything in three places (they would drift). The rule is that
+  AGENTS.md wins any conflict.
+- **Language policy exception:** `req-de.md` stays in German as a preserved
+  source quotation. It is not translated in place. English requirements will
+  live in `openspec/specs/`. Whether to move it to `docs/source/` is open (TODO P0).
+- **OpenSpec 2.3.0**, pinned exactly in `package.json` (no caret) with
+  `package-lock.json`. It was the latest at setup (published 2026-12-02).
+  Initialized with `openspec init --tools claude --scope project --no-copilot-cloud --language English`.
+  `--scope project` is required: since 2.1.0, skills install globally
+  (`~/.agents/skills`) by default, and that would not travel with the repo.
+  Result: skills in `.agents/skills/`, symlinked from `.claude/skills/`.
+  Both are treated as generated (`npx openspec update`). The core profile
+  gives propose/explore/apply/update/sync/archive. Six more workflows
+  (new, continue, ff, bulk-archive, verify, onboard) are available through
+  `openspec config profile`; not enabled.
+  - 2.x notes relevant to future bumps: 2.0 replaced the `/opsx:*` command
+    files with skills. 2.1.1 makes `validate --strict` warn on a MODIFIED
+    requirement that grows past 500 characters. 2.3.0 adds lifecycle hooks and
+    puts deterministic spec merging in archive into maintenance mode. 1.x had
+    already made `--strict` fail on missing WHEN/THEN and on requirements over 500 characters.
+  - Side effect: `openspec init` registers the project in the user-level
+    `~/.local/share/openspec/projects.json` (outside the repo).
+- **Dev environment:** a Nix flake (the user's machine has Nix) pins pwsh and
+  Node through `flake.lock` (nixpkgs `f13cc2263db2`, 2026-12-06, giving
+  PowerShell 7.6.9 and Node 22.23.5; OpenSpec needs Node ≥ 22.20).
+  PowerShell modules are pinned separately in `build/dependencies.psd1` and
+  installed with `Save-PSResource` into the repo-local `.modules/`
+  (git-ignored). Why separate: SharePoint admins are often on Windows without
+  Nix, and nixpkgs does not package PSGallery modules. Rejected: a
+  devcontainer (heavier, and interactive PnP auth from a container is
+  awkward); installing modules into the user scope (not isolated or reproducible).
+- **Module pins** (latest on PSGallery on 2026-12-09): PnP.PowerShell 3.5.0,
+  ImportExcel 7.8.10, Pester 6.3.0, PSScriptAnalyzer 1.25.0. PSFramework
+  (optional in req-de.md §2.2) is **not** pinned yet; the decision is deferred (TODO P1).
+- **Verification script:** `build/Invoke-Checks.ps1` runs the module-pin
+  check, PSScriptAnalyzer, Pester unit tests (skipped while none exist),
+  `openspec validate --all --strict` and `git diff --check HEAD`.
+  Integration tests are deliberately excluded because they need a tenant.
+- **OpenSpec threshold:** a proposed line is written in CONTRIBUTING.md
+  (behavior, formats, public interface, safety, architecture → spec; docs,
+  examples, fixtures, tests for specified behavior, behavior-preserving
+  fixes and refactors → TODO only). **This still needs the user's confirmation.**
+- **Branch prefixes:** feat, fix, refactor, test, docs, content (examples,
+  sample profiles, fixtures), chore. Commit types add `spec:`.
+- **Repowise:** evaluated as the user asked, and not set up. Its
+  LANGUAGE_SUPPORT.md lists no PowerShell (`.ps1`/`.psm1`) support in any tier.
+  Only language-agnostic git-history features (hotspots, co-change) would
+  work. It may become relevant if a C# port happens (C# is "Full" tier). Only
+  local CLI/MCP use would ever be in scope; it would be advisory and never a gate.
+- **`.gitattributes`:** LF for text files, with `req-de.md` marked `-text`
+  so its original CRLF bytes are preserved and never show as modified.
+
+### Checks run
+
+- `nix develop path:. -c pwsh --version` → 7.6.9; `node --version` → v22.23.5.
+- `build/Install-Dependencies.ps1` installed all four modules into `.modules/`.
+- `build/Invoke-Checks.ps1` passes: modules present, PSScriptAnalyzer clean on
+  `build/`, unit tests skipped (none yet), OpenSpec "No items found to
+  validate" (exit 0), no whitespace errors.
+- First run of Invoke-Checks reported a false failure: the
+  `Install-Dependencies.ps1 -Check` success path did not set an exit code, and
+  command output leaked into the check's return value. Fixed with an explicit
+  `exit 0` and by piping tool output to `Out-Host`.
+
+### Open / deferred
+
+See TODO.md § P0. Everything is **uncommitted on `main`**. The user is to
+review it and decide on branch and commits.

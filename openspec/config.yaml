@@ -1,0 +1,47 @@
+schema: spec-driven
+
+# Hand-authored. AGENTS.md at the repo root is the canonical project context;
+# this block repeats only what every OpenSpec artifact needs. If they
+# disagree, AGENTS.md wins.
+context: |
+  Project: SPListImport is an open-source (MIT) PowerShell 7 / PnP.PowerShell tool
+  that imports structured data (V1: XLSX/CSV/TSV; V2: JSON; V3: XML) into
+  existing SharePoint Online lists. It is
+  schema-driven: the target list's field schema (TypeAsString, Required,
+  ReadOnlyField, Choices, Lookup*, AllowMultipleValues, ...) decides mapping,
+  conversion and validation. There is no hard-coded field mapping.
+  Pipeline stages are separate modules: read -> schema discovery -> mapping ->
+  conversion (one converter/resolver per field type) -> validation -> write
+  (Add-PnPListItem, batched) -> report.
+  V1 safety guarantees: insert only (no update/delete/schema change); dry run
+  is the default; validation happens before any write; every record's outcome
+  is traceable; no secrets in profiles/logs/reports.
+  Data models and import profiles must stay implementation-independent (a
+  later C#/.NET port is possible).
+  Original requirements: req-de.md (German, v0.1), deleted on 2026-12-09 after
+  all of it was turned into changes; read it with `git show 7337795:req-de.md`.
+  Existing changes cite its section/FR ids (e.g. FR-05, section 7).
+  Language: all artifacts are written in English. Keep OpenSpec structural
+  headings and SHALL/MUST keywords in English. Only direct quotations of a
+  source may keep their original language.
+  Session protocol: sessions start by reading docs/HANDOFF.md and end with
+  docs/SESSION_CLOSE.md (TODO.md -> docs/SESSION_LOG.md -> docs/HANDOFF.md).
+
+rules:
+  proposal:
+    - Name the capabilities (and, where relevant, historical req-de.md FR ids) the change implements or deviates from
+    - State explicitly what is out of scope
+    - State the impact on the V1 safety guarantees (insert-only, dry-run default, validation-first), or "none"
+  specs:
+    - Every requirement has at least one scenario with WHEN and THEN
+    - Use fictional data only (contoso.sharepoint.com, example.com addresses)
+  tasks:
+    - Include Pester unit tests for every new converter, resolver or validation rule
+    - Mock PnP cmdlets in unit tests; real SharePoint only in tests/Integration
+    - End with running build/Invoke-Checks.ps1 and updating TODO.md
+
+operations:
+  archive:
+    guidance:
+      - Before archiving, confirm build/Invoke-Checks.ps1 passes
+      - After archiving, move the matching TODO.md item to Done with a one-line summary and the archive path

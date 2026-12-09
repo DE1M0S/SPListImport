@@ -1,0 +1,10 @@
+# Normalize text files to LF in the repository.
+* text=auto eol=lf
+
+# PowerShell files are fine with LF on all platforms (pwsh 7).
+*.ps1  text eol=lf
+*.psm1 text eol=lf
+*.psd1 text eol=lf
+
+# Binary sample inputs
+*.xlsx binary
