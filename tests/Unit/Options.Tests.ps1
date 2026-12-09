@@ -1,0 +1,96 @@
+BeforeAll {
+    . (Join-Path $PSScriptRoot 'TestHelpers/Initialize-TestEnvironment.ps1')
+}
+
+Describe 'Options precedence (defaults <- profile <- bound parameters)' {
+    It 'lets a bound parameter override the profile' {
+        InModuleScope SPListImport {
+            $importProfile = @{ source = @{ worksheet = 'Import' } }
+            $options = Get-ImportOption -BoundParameters @{ Worksheet = 'Data' } -ImportProfile $importProfile
+            $options.source.worksheet | Should -Be 'Data'
+        }
+    }
+
+    It 'uses the profile value when no parameter is bound' {
+        InModuleScope SPListImport {
+            $options = Get-ImportOption -BoundParameters @{} -ImportProfile @{ source = @{ worksheet = 'Import' } }
+            $options.source.worksheet | Should -Be 'Import'
+        }
+    }
+
+    It 'uses the built-in defaults when neither sets a value' {
+        InModuleScope SPListImport {
+            $options = Get-ImportOption -BoundParameters @{}
+            $options.options.batchSize | Should -Be 100
+            $options.options.continueOnError | Should -BeTrue
+            $options.options.culture | Should -Be 'invariant'
+            $options.options.multiValueDelimiter | Should -Be ';'
+            $options.run.execute | Should -BeFalse
+            $options.run.reportDirectory | Should -Be './reports'
+            $options.run.xlsxReport | Should -BeFalse
+        }
+    }
+
+    It 'lets an explicit $false parameter override a profile $true' {
+        InModuleScope SPListImport {
+            $importProfile = @{ options = @{ continueOnError = $true } }
+            $options = Get-ImportOption -BoundParameters @{ ContinueOnError = $false } -ImportProfile $importProfile
+            $options.options.continueOnError | Should -BeFalse
+        }
+    }
+
+    It 'merges the mapping key by key' {
+        InModuleScope SPListImport {
+            $importProfile = @{ mapping = @{ 'Project name' = 'Title'; 'Owner' = 'ProjectOwner'; 'Notes' = 'Comments' } }
+            $bound = @{ Mapping = @{ 'Owner' = 'Manager'; 'Notes' = $null; 'Budget' = 'Budget0' } }
+            $options = Get-ImportOption -BoundParameters $bound -ImportProfile $importProfile
+
+            $options.mapping['Project name'] | Should -Be 'Title'
+            $options.mapping['Owner'] | Should -Be 'Manager'
+            $options.mapping.ContainsKey('Notes') | Should -BeTrue
+            $options.mapping['Notes'] | Should -BeNullOrEmpty
+            $options.mapping['Budget'] | Should -Be 'Budget0'
+        }
+    }
+
+    It 'converts switch parameters to booleans' {
+        InModuleScope SPListImport {
+            $options = Get-ImportOption -BoundParameters @{ Execute = [switch]$true }
+            $options.run.execute | Should -BeOfType ([bool])
+            $options.run.execute | Should -BeTrue
+        }
+    }
+
+    It 'never reads run or connection settings from a profile' {
+        InModuleScope SPListImport {
+            $importProfile = @{
+                execute    = $true
+                run        = @{ execute = $true }
+                connection = @{ clientId = 'from-profile' }
+                options    = @{ dryRun = $false; execute = $true }
+            }
+            $options = Get-ImportOption -BoundParameters @{} -ImportProfile $importProfile
+            $options.run.execute | Should -BeFalse
+            $options.connection.clientId | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'returns a read-only options object' {
+        InModuleScope SPListImport {
+            $options = Get-ImportOption -BoundParameters @{ Worksheet = 'Data' }
+            { $options.source['worksheet'] = 'Other' } | Should -Throw
+            { $options['listName'] = 'Other' } | Should -Throw
+        }
+    }
+}
+
+Describe 'Read-ImportProfile' {
+    It 'resolves a relative source path against the profile directory' {
+        $directory = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'weekly')
+        $profilePath = Join-Path $directory 'profile.json'
+        '{ "schemaVersion": 1, "listName": "Projects", "source": { "path": "export.xlsx" } }' | Set-Content $profilePath
+
+        $importProfile = InModuleScope SPListImport -Parameters @{ P = $profilePath } { Read-ImportProfile -Path $P }
+        $importProfile.source.path | Should -Be (Join-Path $directory.FullName 'export.xlsx')
+    }
+}

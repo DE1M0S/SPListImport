@@ -1,0 +1,29 @@
+@{
+    RootModule           = 'SPListImport.psm1'
+    ModuleVersion        = '0.1.0'
+    GUID                 = 'ff0b23c9-0c43-45f0-9a1c-4b445bf8a73d'
+    Author               = 'SPListImport contributors'
+    Copyright            = '(c) SPListImport contributors. MIT License.'
+    Description          = 'Imports structured data (XLSX, CSV, TSV) into existing SharePoint Online lists, driven by the target list schema.'
+    PowerShellVersion    = '7.4'
+    CompatiblePSEditions = @('Core')
+
+    # Exact pins. Must match build/dependencies.psd1 (checked by
+    # tests/Unit/Manifest.Tests.ps1).
+    RequiredModules      = @(
+        @{ ModuleName = 'PnP.PowerShell'; RequiredVersion = '3.5.0' }
+        @{ ModuleName = 'ImportExcel'; RequiredVersion = '7.8.10' }
+    )
+
+    FunctionsToExport    = @('Import-SPListData')
+    CmdletsToExport      = @()
+    VariablesToExport    = @()
+    AliasesToExport      = @()
+
+    PrivateData          = @{
+        PSData = @{
+            Tags       = @('SharePoint', 'SharePointOnline', 'PnP', 'Import', 'Excel', 'CSV')
+            LicenseUri = 'https://opensource.org/licenses/MIT'
+        }
+    }
+}

@@ -78,10 +78,10 @@ Every run SHALL write a records CSV (one row per record entry: run ID, locator, 
 - **THEN** it is UTF-8 with a byte-order mark and comma-delimited, with a header row
 
 ### Requirement: XLSX report on request
-When the user requests the XLSX format, the run SHALL additionally write a workbook with a summary sheet (metadata and counts), a records sheet and an issues sheet, each with a header row and filters enabled.
+When the user requests the XLSX report (the `-XlsxReport` switch), the run SHALL additionally write a workbook with a summary sheet (metadata and counts), a records sheet and an issues sheet, each with a header row and filters enabled.
 
 #### Scenario: XLSX requested
-- **WHEN** an import is run with the XLSX report format requested
+- **WHEN** an import is run with `-XlsxReport`
 - **THEN** a workbook with the sheets `Summary`, `Records` and `Issues` is written next to the JSON and CSV reports
 
 ### Requirement: No source values by default

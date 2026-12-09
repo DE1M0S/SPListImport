@@ -10,21 +10,18 @@ work it out again.
 
 ## P0: open decisions (2026-12-09)
 
-- [ ] **Explore logging and report formats** (user, 2026-12-09: "we need to
-      explore this"). Questions: plain PowerShell streams vs. PSFramework
-      (structured log providers); JSON as canonical and always-written report;
-      CSV always; XLSX opt-in vs. default. Affects `add-import-reporting` (see
-      its design.md Open Questions). Run `/openspec-explore`, then update the
-      change. `[spec]`
-- [ ] **Push and merge `chore/project-conventions`** into `main` (PR opened
-      2026-12-09; the user reviews and merges). `[todo-only]`
+None open.
 
 ## P1: V1 implementation
 
 - [ ] **Implement the V1 changes in dependency order.** Archive each change
       before any change that depends on it is archived (see each tasks.md).
       Suggested order:
-      1. `add-module-skeleton-and-import-command` (module, manifest, cmdlet shell)
+      1. `add-module-skeleton-and-import-command` (module, manifest, cmdlet shell):
+         **implemented on `feat/module-skeleton` (12/12 tasks); archive after
+         review.** Stage functions are stubs that throw
+         `SPListImport.StageNotImplemented`; each stage change replaces its stub.
+         `tests/Unit/EndToEnd.Tests.ps1` is skipped until all V1 stages exist.
       2. `add-source-adapter-architecture` → `add-tabular-source-adapters`
       3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
       4. `add-sharepoint-connection-and-schema-discovery`
@@ -70,6 +67,17 @@ work it out again.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Explored logging and report formats** (with the user).
+      Decisions: plain PowerShell streams, no PSFramework (D6 of
+      `add-import-reporting`); every run writes the JSON report (canonical,
+      used by resume) and the CSVs; XLSX only on request via the new switch
+      `-XlsxReport`, which replaces `-ReportFormat <string[]>` (D6a). Captured
+      in `add-import-reporting` (design, spec wording, proposal) and
+      `add-module-skeleton-and-import-command` (design D3, code on PR #2).
+
+- [x] **2026-12-09: Merged `chore/project-conventions` into `main`** (PR #1,
+      merge commit `eca8faa`); branch deleted locally and on GitHub.
 
 - [x] **2026-12-09: Offline spike on `Invoke-PnPBatch`.** Results are in the
       `add-dry-run-and-import-execution` design (Context): `-Details` returns

@@ -16,6 +16,12 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 $failed = @()
 
+# Use the repo-local pinned modules, also outside the Nix dev shell.
+$modulesPath = Join-Path $repoRoot '.modules'
+if (($env:PSModulePath -split [IO.Path]::PathSeparator) -notcontains $modulesPath) {
+    $env:PSModulePath = $modulesPath + [IO.Path]::PathSeparator + $env:PSModulePath
+}
+
 function Invoke-Check([string] $Name, [scriptblock] $Body) {
     Write-Host "== $Name" -ForegroundColor Cyan
     try {

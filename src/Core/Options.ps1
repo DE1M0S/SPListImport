@@ -1,0 +1,231 @@
+# The options object (design D4).
+#
+# Precedence: built-in defaults <- import profile <- bound parameters.
+# Only parameters present in $PSBoundParameters override, so an explicitly
+# passed $false wins and an unbound parameter does not. Dictionary options
+# (mapping, lookupKeyFields) are merged key by key.
+#
+# The result is read-only and laid out like the import profile:
+#   siteUrl, listName, source.*, mapping, options.*
+# plus command-line-only sections:
+#   connection.*  (existing connection, authentication; never in profiles)
+#   run.*         (execute, profile path, report, assistance, resume)
+
+# Parameter name -> option path. Profile keys use the same paths
+# (import-profiles), so precedence is computed by path.
+$script:ImportOptionMap = [ordered]@{
+    SiteUrl               = 'siteUrl'
+    List                  = 'listName'
+    Path                  = 'source.path'
+    Format                = 'source.format'
+    Worksheet             = 'source.worksheet'
+    HeaderRow             = 'source.headerRow'
+    Delimiter             = 'source.delimiter'
+    Encoding              = 'source.encoding'
+    RecordPath            = 'source.recordPath'
+    Mapping               = 'mapping'
+    Culture               = 'options.culture'
+    MultiValueDelimiter   = 'options.multiValueDelimiter'
+    DateFormats           = 'options.dateFormats'
+    BatchSize             = 'options.batchSize'
+    ContinueOnError       = 'options.continueOnError'
+    LookupKeyFields       = 'options.lookupKeyFields'
+    DuplicateCheckFields  = 'options.duplicateCheckFields'
+
+    # Command line only: never read from a profile.
+    Connection            = 'connection.connection'
+    ClientId              = 'connection.clientId'
+    Tenant                = 'connection.tenant'
+    CertificatePath       = 'connection.certificatePath'
+    CertificateThumbprint = 'connection.certificateThumbprint'
+    CertificatePassword   = 'connection.certificatePassword'
+    DeviceLogin           = 'connection.deviceLogin'
+    Execute               = 'run.execute'
+    ProfilePath           = 'run.profilePath'
+    ReportDirectory       = 'run.reportDirectory'
+    XlsxReport            = 'run.xlsxReport'
+    IncludeValuesInReport = 'run.includeValuesInReport'
+    InteractiveMapping    = 'run.interactiveMapping'
+    Preview               = 'run.preview'
+    SaveProfile           = 'run.saveProfile'
+    ResumeFrom            = 'run.resumeFrom'
+    IncludeUnknown        = 'run.includeUnknown'
+}
+
+# Option paths that are merged key by key instead of replaced.
+$script:MergedOptionPaths = @('mapping', 'options.lookupKeyFields')
+
+# Sections whose values may come from a profile.
+$script:ProfileSections = @('siteUrl', 'listName', 'source', 'mapping', 'options')
+
+function Get-ImportOptionDefault {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param()
+
+    [ordered]@{
+        siteUrl    = $null
+        listName   = $null
+        source     = [ordered]@{
+            path       = $null
+            format     = $null   # derived from the file extension when not set
+            worksheet  = $null   # first worksheet
+            headerRow  = $null   # first non-empty row
+            delimiter  = $null   # from the format (comma for CSV, tab for TSV)
+            encoding   = $null   # strict UTF-8 (tabular-sources)
+            recordPath = $null   # V2/V3 hierarchical sources only
+        }
+        mapping    = [ordered]@{}
+        options    = [ordered]@{
+            culture              = 'invariant'
+            multiValueDelimiter  = ';'
+            dateFormats          = @()
+            batchSize            = 100
+            continueOnError      = $true
+            lookupKeyFields      = [ordered]@{}
+            duplicateCheckFields = @()
+        }
+        connection = [ordered]@{
+            connection            = $null
+            clientId              = $null
+            tenant                = $null
+            certificatePath       = $null
+            certificateThumbprint = $null
+            certificatePassword   = $null
+            deviceLogin           = $false
+        }
+        run        = [ordered]@{
+            execute               = $false
+            profilePath           = $null
+            reportDirectory       = './reports'
+            xlsxReport            = $false  # JSON and CSV are always written
+            includeValuesInReport = $false
+            interactiveMapping    = $false
+            preview               = $false
+            saveProfile           = $null
+            resumeFrom            = $null
+            includeUnknown        = $false
+        }
+    }
+}
+
+function Set-ImportOptionValue {
+    # Sets or merges one value at a dotted path in a mutable options tree.
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Changes an in-memory dictionary only.')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary] $Tree,
+
+        [Parameter(Mandatory)]
+        [string] $OptionPath,
+
+        [AllowNull()]
+        [object] $Value
+    )
+
+    $parts = $OptionPath.Split('.')
+    $node = $Tree
+    for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+        $node = $node[$parts[$i]]
+    }
+    $leaf = $parts[-1]
+
+    if ($OptionPath -in $script:MergedOptionPaths) {
+        if ($null -eq $Value) { return }
+        if ($Value -isnot [System.Collections.IDictionary]) {
+            throw (New-ImportError -Name 'OptionInvalid' -TargetObject $OptionPath `
+                    -Message "The option '$OptionPath' must be a dictionary of names to values.")
+        }
+        $merged = [ordered]@{}
+        foreach ($key in $node[$leaf].Keys) { $merged[$key] = $node[$leaf][$key] }
+        foreach ($key in $Value.Keys) { $merged[$key] = $Value[$key] }
+        $node[$leaf] = $merged
+        return
+    }
+
+    $node[$leaf] = $Value
+}
+
+function Get-ImportProfileValue {
+    # Returns @{ Found = bool; Value = object } for a dotted path in a profile.
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary] $ImportProfile,
+
+        [Parameter(Mandatory)]
+        [string] $OptionPath
+    )
+
+    $node = $ImportProfile
+    foreach ($part in $OptionPath.Split('.')) {
+        if ($node -isnot [System.Collections.IDictionary] -or -not $node.Contains($part)) {
+            return @{ Found = $false; Value = $null }
+        }
+        $node = $node[$part]
+    }
+    @{ Found = $true; Value = $node }
+}
+
+function ConvertTo-ReadOnlyOption {
+    # Recursively wraps dictionaries as read-only, case-insensitive
+    # dictionaries and copies arrays, so stages cannot change the options.
+    [CmdletBinding()]
+    param(
+        [AllowNull()]
+        [object] $InputObject
+    )
+
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        $copy = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($key in $InputObject.Keys) {
+            $copy[[string]$key] = ConvertTo-ReadOnlyOption -InputObject $InputObject[$key]
+        }
+        return , [System.Collections.ObjectModel.ReadOnlyDictionary[string, object]]::new($copy)
+    }
+    if ($InputObject -is [array]) {
+        $items = foreach ($item in $InputObject) { ConvertTo-ReadOnlyOption -InputObject $item }
+        return , [System.Array]::AsReadOnly([object[]]@($items))
+    }
+    $InputObject
+}
+
+function Get-ImportOption {
+    <#
+    .SYNOPSIS
+        Builds the read-only options object: defaults <- profile <- bound parameters.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary] $BoundParameters,
+
+        [System.Collections.IDictionary] $ImportProfile
+    )
+
+    $tree = Get-ImportOptionDefault
+
+    if ($ImportProfile) {
+        foreach ($parameterName in $script:ImportOptionMap.Keys) {
+            $optionPath = $script:ImportOptionMap[$parameterName]
+            if ($optionPath.Split('.')[0] -notin $script:ProfileSections) { continue }
+            $entry = Get-ImportProfileValue -ImportProfile $ImportProfile -OptionPath $optionPath
+            if ($entry.Found) {
+                Set-ImportOptionValue -Tree $tree -OptionPath $optionPath -Value $entry.Value
+            }
+        }
+    }
+
+    foreach ($parameterName in $script:ImportOptionMap.Keys) {
+        if ($BoundParameters.ContainsKey($parameterName)) {
+            $value = $BoundParameters[$parameterName]
+            if ($value -is [System.Management.Automation.SwitchParameter]) { $value = $value.IsPresent }
+            Set-ImportOptionValue -Tree $tree -OptionPath $script:ImportOptionMap[$parameterName] -Value $value
+        }
+    }
+
+    ConvertTo-ReadOnlyOption -InputObject $tree
+}
