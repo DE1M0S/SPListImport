@@ -22,7 +22,11 @@ None open.
          review.** Stage functions are stubs that throw
          `SPListImport.StageNotImplemented`; each stage change replaces its stub.
          `tests/Unit/EndToEnd.Tests.ps1` is skipped until all V1 stages exist.
-      2. `add-source-adapter-architecture` → `add-tabular-source-adapters`
+      2. `add-source-adapter-architecture` (**implemented on
+         `feat/source-adapters`, 10/10 tasks; archive after the skeleton**:
+         record model, value normalization, registry, read stage, read
+         statistics; contract in `docs/architecture/source-adapters.md`)
+         → `add-tabular-source-adapters`
       3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`

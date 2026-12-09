@@ -61,8 +61,8 @@ function Import-SPListData {
         are resolved against the profile's directory.
 
     .PARAMETER Format
-        Source format: xlsx, csv or tsv. Default: derived from the file
-        extension.
+        Source format, overriding the file extension. V1 formats: xlsx, csv,
+        tsv. Default: derived from the file extension (case-insensitive).
 
     .PARAMETER Worksheet
         XLSX only: name of the worksheet to read. Default: the first worksheet.
@@ -199,7 +199,11 @@ function Import-SPListData {
         [string] $ProfilePath,
 
         # Source options
-        [ValidateSet('xlsx', 'csv', 'tsv')]
+        [ArgumentCompleter({
+                param($commandName, $parameterName, $wordToComplete)
+                $null = $commandName, $parameterName
+                & (Get-Module SPListImport) { Get-ImportSourceFormat } | Where-Object { $_ -like "$wordToComplete*" }
+            })]
         [string] $Format,
 
         [string] $Worksheet,

@@ -13,6 +13,7 @@
 #   Format      resolved source format (xlsx, csv, tsv)
 #   IsDryRun    $true unless -Execute was given and confirmed
 #   Records     list of records (set by the read stage)
+#   ReadStatistic  read / empty / with issues / candidates (set by the read stage)
 #   Connection  PnP connection (set by the schema discovery stage)
 #   Schema      target list schema (set by the schema discovery stage)
 #   ReportPath  path of the main report (set by the report stage)
@@ -37,6 +38,7 @@ function Invoke-ImportEngine {
         Format     = $null
         IsDryRun   = $true
         Records    = [System.Collections.Generic.List[object]]::new()
+        ReadStatistic = $null
         Connection = $null
         Schema     = $null
         ReportPath = $null
