@@ -142,4 +142,4 @@ function Read-ImportSourceRecord {
 # Built-in V1 adapters (add-tabular-source-adapters).
 Register-ImportSourceAdapter -Format 'xlsx' -Extension '.xlsx' -InfoCommand 'Get-XlsxSourceInfo' -ReadCommand 'Read-XlsxSource'
 Register-ImportSourceAdapter -Format 'csv' -Extension '.csv' -InfoCommand 'Get-CsvSourceInfo' -ReadCommand 'Read-CsvSource'
-Register-ImportSourceAdapter -Format 'tsv' -Extension '.tsv' -InfoCommand 'Get-TsvSourceInfo' -ReadCommand 'Read-TsvSource'
+Register-ImportSourceAdapter -Format 'tsv' -Extension '.tsv', '.tab' -InfoCommand 'Get-TsvSourceInfo' -ReadCommand 'Read-TsvSource'

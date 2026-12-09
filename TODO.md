@@ -26,7 +26,10 @@ None open.
          `feat/source-adapters`, 10/10 tasks; archive after the skeleton**:
          record model, value normalization, registry, read stage, read
          statistics; contract in `docs/architecture/source-adapters.md`)
-         → `add-tabular-source-adapters`
+         → `add-tabular-source-adapters` (**implemented on
+         `feat/source-adapters`, all tasks; archive after the architecture
+         change**: XLSX via EPPlus, CSV/TSV via a quote-aware line parser;
+         design D1/D2/D5 amended; user docs in `docs/sources/tabular.md`)
       3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`

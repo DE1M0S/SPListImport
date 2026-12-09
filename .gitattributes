@@ -8,3 +8,14 @@
 
 # Binary sample inputs
 *.xlsx binary
+
+# Encoding test fixtures: git must not touch their bytes (BOM, UTF-16, CRLF).
+tests/Fixtures/tabular/bom-utf8.csv      -text
+tests/Fixtures/tabular/utf16-bom.csv     -text
+tests/Fixtures/tabular/windows-1252.csv  -text
+
+# Fixtures whose whitespace is the test input (trailing spaces in a header,
+# trailing blank lines, CRLF): exclude them from git's whitespace checks.
+tests/Fixtures/tabular/blank-lines.csv       -whitespace
+tests/Fixtures/tabular/duplicate-header.csv  -whitespace
+tests/Fixtures/tabular/windows-1252.csv      -whitespace
