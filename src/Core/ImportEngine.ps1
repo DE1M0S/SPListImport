@@ -1,0 +1,96 @@
+# The import engine (design D5): runs the stages in the specified order.
+#
+#   read -> schema discovery -> mapping -> conversion -> validation
+#        -> write (only with -Execute, after confirmation) -> report
+#
+# Stage contract: every stage takes the run context (a hashtable) and stores
+# its output in it. Records are buffered as one list, so every record is
+# validated before the first write. Each record carries a Status property
+# (Empty, Invalid, Valid, Created, Failed, Unknown) and its issues.
+#
+# Context keys:
+#   Options     read-only options object (Core/Options.ps1)
+#   Format      resolved source format (xlsx, csv, tsv)
+#   IsDryRun    $true unless -Execute was given and confirmed
+#   Records     list of records (set by the read stage)
+#   Connection  PnP connection (set by the schema discovery stage)
+#   Schema      target list schema (set by the schema discovery stage)
+#   ReportPath  path of the main report (set by the report stage)
+
+$script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
+
+function Invoke-ImportEngine {
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
+        Justification = 'Calls ShouldProcess on the calling cmdlet (Import-SPListData), once the number of items to create is known.')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Collections.IDictionary] $Options,
+
+        # The calling cmdlet, for ShouldProcess on the real import.
+        [Parameter(Mandatory)]
+        [System.Management.Automation.PSCmdlet] $Cmdlet
+    )
+
+    $context = @{
+        Options    = $Options
+        Format     = $null
+        IsDryRun   = $true
+        Records    = [System.Collections.Generic.List[object]]::new()
+        Connection = $null
+        Schema     = $null
+        ReportPath = $null
+    }
+
+    # Checks that need no SharePoint access come first.
+    $context.Format = Assert-ImportSource -Options $Options
+
+    Read-ImportSource -Context $context
+    $context.Connection = Connect-ImportTarget -Context $context
+    Get-ImportTargetSchema -Context $context
+    Invoke-ImportMapping -Context $context
+    ConvertTo-ImportValue -Context $context
+    Test-ImportRecord -Context $context
+
+    # Dry run unless -Execute was given on the command line. Profiles cannot
+    # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
+    if ($Options.run.execute) {
+        $validCount = @($context.Records | Where-Object Status -EQ 'Valid').Count
+        $site = if ($Options.connection.connection) { $Options.connection.connection.Url } else { $Options.siteUrl }
+        $target = "list '$($Options.listName)' at $site"
+        if ($Cmdlet.ShouldProcess($target, "Create $validCount list item(s)")) {
+            $context.IsDryRun = $false
+            Write-ImportRecord -Context $context
+        }
+    }
+
+    $context.ReportPath = Write-ImportReport -Context $context
+
+    New-ImportResult -Context $context
+}
+
+function New-ImportResult {
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Creates an in-memory object only.')]
+    param(
+        [Parameter(Mandatory)]
+        [hashtable] $Context
+    )
+
+    $result = [ordered]@{
+        PSTypeName = 'SPListImport.ImportResult'
+        IsDryRun   = $Context.IsDryRun
+        Source     = $Context.Options.source.path
+        Format     = $Context.Format
+        SiteUrl    = if ($Context.Options.connection.connection) { $Context.Options.connection.connection.Url } else { $Context.Options.siteUrl }
+        List       = $Context.Options.listName
+        Total      = $Context.Records.Count
+    }
+    foreach ($status in $script:RecordStatuses) {
+        $result[$status] = @($Context.Records | Where-Object Status -EQ $status).Count
+    }
+    $result.ReportPath = $Context.ReportPath
+
+    [pscustomobject] $result
+}

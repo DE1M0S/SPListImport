@@ -1,0 +1,300 @@
+#Requires -Version 7.4
+# SPListImport module root. Loads the internal stage functions from the
+# subfolders into the module scope and defines the only public command,
+# Import-SPListData. Internal functions are not exported (see the manifest).
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 3.0
+
+foreach ($folder in 'Core', 'Sources', 'Converters', 'SharePoint', 'Reporting') {
+    $folderPath = Join-Path $PSScriptRoot $folder
+    if (-not (Test-Path -LiteralPath $folderPath)) { continue }
+    foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
+        . $file.FullName
+    }
+}
+
+function Import-SPListData {
+    <#
+    .SYNOPSIS
+        Imports records from a structured data file into an existing SharePoint Online list.
+
+    .DESCRIPTION
+        Import-SPListData reads a source file (V1: XLSX, CSV, TSV), reads the
+        target list's field schema, maps source fields to list fields,
+        converts values by field type, validates every record and writes a
+        report.
+
+        By default the command runs as a dry run: nothing is written to
+        SharePoint. Only the -Execute switch starts a real import, and a real
+        import asks for confirmation (suppress it with -Confirm:$false for
+        unattended runs). The import only creates new items. It never
+        updates or deletes items and never changes the list schema.
+
+        Options can come from an import profile (-ProfilePath). A value on the
+        command line overrides the profile, and the profile overrides the
+        built-in default. Authentication settings are command-line only.
+
+        The command returns one result object with the number of records per
+        outcome status (Empty, Invalid, Valid, Created, Failed, Unknown) and
+        the report path. A run that cannot complete ends with a terminating
+        error whose ErrorId starts with 'SPListImport.'.
+
+    .PARAMETER Path
+        Path of the source file. Mandatory unless the profile sets source.path.
+
+    .PARAMETER SiteUrl
+        Absolute https URL of the target site, for example
+        https://contoso.sharepoint.com/sites/Projects. Not allowed together
+        with -Connection.
+
+    .PARAMETER Connection
+        An existing PnP connection (from Connect-PnPOnline -ReturnConnection).
+        The command uses it and does not open a new connection. Not allowed
+        together with -SiteUrl.
+
+    .PARAMETER List
+        Title or URL of the target list. Profile key: listName.
+
+    .PARAMETER ProfilePath
+        Path of a JSON import profile. Relative source paths in the profile
+        are resolved against the profile's directory.
+
+    .PARAMETER Format
+        Source format: xlsx, csv or tsv. Default: derived from the file
+        extension.
+
+    .PARAMETER Worksheet
+        XLSX only: name of the worksheet to read. Default: the first worksheet.
+
+    .PARAMETER HeaderRow
+        Row number (1-based) of the header row. Default: the first non-empty row.
+
+    .PARAMETER Delimiter
+        CSV/TSV field delimiter. Default: comma for CSV, tab for TSV.
+
+    .PARAMETER Encoding
+        CSV/TSV text encoding. Default: strict UTF-8.
+
+    .PARAMETER RecordPath
+        Hierarchical sources only (JSON in V2, XML in V3): path to the records.
+
+    .PARAMETER Mapping
+        Hashtable of source field name to target field internal name, or to
+        $null to exclude a source field. Merged key by key over the profile's
+        mapping.
+
+    .PARAMETER Culture
+        Culture for parsing numbers and dates: 'invariant' or a culture name
+        such as de-DE. Default: invariant.
+
+    .PARAMETER MultiValueDelimiter
+        Delimiter between values of multi-value fields. Default: ';'.
+
+    .PARAMETER DateFormats
+        Additional date format strings to accept when parsing dates.
+
+    .PARAMETER BatchSize
+        Number of items per write batch, 1 to 1000. Default: 100.
+
+    .PARAMETER ContinueOnError
+        Whether a failed record or batch lets the run continue. Default: $true.
+
+    .PARAMETER LookupKeyFields
+        Hashtable of lookup field internal name to the field of the lookup
+        list that source values are matched against. Merged key by key over
+        the profile.
+
+    .PARAMETER DuplicateCheckFields
+        Target field internal names whose combined values must be unique
+        among the source records. Default: none.
+
+    .PARAMETER Execute
+        Run a real import that creates list items. Without it the run is a
+        dry run. Only this switch can start a real import; no profile value
+        can.
+
+    .PARAMETER ReportDirectory
+        Directory for the report files. Default: ./reports.
+
+    .PARAMETER ReportFormat
+        Report file formats to write. See the import-reporting specification.
+
+    .PARAMETER IncludeValuesInReport
+        Include source values in report issues. By default reports contain no
+        source values.
+
+    .PARAMETER ClientId
+        Client ID of the Entra ID app registration used to sign in.
+
+    .PARAMETER Tenant
+        Tenant name or ID, for example contoso.onmicrosoft.com.
+
+    .PARAMETER CertificatePath
+        Path of a PFX certificate for app-only sign-in.
+
+    .PARAMETER CertificateThumbprint
+        Thumbprint of a certificate in the certificate store for app-only sign-in.
+
+    .PARAMETER CertificatePassword
+        Password of the PFX certificate, as a SecureString.
+
+    .PARAMETER DeviceLogin
+        Sign in with the device code flow.
+
+    .PARAMETER InteractiveMapping
+        Review and adjust the mapping interactively (see mapping-assistance).
+
+    .PARAMETER Preview
+        Show a preview of the converted records (see mapping-assistance).
+
+    .PARAMETER SaveProfile
+        Save the effective options as an import profile at this path (see
+        mapping-assistance).
+
+    .PARAMETER ResumeFrom
+        Path of a previous run's report to resume from (see import-resume).
+
+    .PARAMETER IncludeUnknown
+        When resuming, also retry records whose outcome was Unknown (see
+        import-resume).
+
+    .EXAMPLE
+        Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
+
+        Dry run: reads projects.xlsx, checks it against the Projects list and
+        writes a validation report. No item is created.
+
+    .EXAMPLE
+        Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -Execute
+
+        Real import of the same file after reviewing the dry-run report.
+        Asks for confirmation, then creates one item per valid record.
+
+    .EXAMPLE
+        Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false
+
+        Unattended real import with all settings from a profile.
+
+    .OUTPUTS
+        SPListImport.ImportResult
+    #>
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'High', DefaultParameterSetName = 'Url')]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
+        Justification = 'ShouldProcess is called through $PSCmdlet by Invoke-ImportEngine before the write stage.')]
+    [OutputType('SPListImport.ImportResult')]
+    param(
+        [Parameter(Position = 0)]
+        [string] $Path,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $SiteUrl,
+
+        [Parameter(Mandatory, ParameterSetName = 'Connection')]
+        [PnP.PowerShell.Commands.Base.PnPConnection] $Connection,
+
+        [string] $List,
+
+        [string] $ProfilePath,
+
+        # Source options
+        [ValidateSet('xlsx', 'csv', 'tsv')]
+        [string] $Format,
+
+        [string] $Worksheet,
+
+        [ValidateRange(1, [int]::MaxValue)]
+        [int] $HeaderRow,
+
+        [string] $Delimiter,
+
+        [string] $Encoding,
+
+        [string] $RecordPath,
+
+        # Mapping, conversion and validation options
+        [hashtable] $Mapping,
+
+        [string] $Culture,
+
+        [ValidateNotNullOrEmpty()]
+        [string] $MultiValueDelimiter,
+
+        [string[]] $DateFormats,
+
+        [ValidateRange(1, 1000)]
+        [int] $BatchSize,
+
+        [bool] $ContinueOnError,
+
+        [hashtable] $LookupKeyFields,
+
+        [string[]] $DuplicateCheckFields,
+
+        # Run options
+        [switch] $Execute,
+
+        [string] $ReportDirectory,
+
+        [string[]] $ReportFormat,
+
+        [switch] $IncludeValuesInReport,
+
+        # Authentication (command line only, never in profiles)
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $ClientId,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $Tenant,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $CertificatePath,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $CertificateThumbprint,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [securestring] $CertificatePassword,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [switch] $DeviceLogin,
+
+        # Mapping assistance and resume
+        [switch] $InteractiveMapping,
+
+        [switch] $Preview,
+
+        [string] $SaveProfile,
+
+        [string] $ResumeFrom,
+
+        [switch] $IncludeUnknown
+    )
+
+    try {
+        $importProfile = $null
+        if ($PSBoundParameters.ContainsKey('ProfilePath')) {
+            $importProfile = Read-ImportProfile -Path $ProfilePath
+        }
+
+        $options = Get-ImportOption -BoundParameters $PSBoundParameters -ImportProfile $importProfile
+
+        # Required inputs are checked before the source is read.
+        $missing = @()
+        if (-not $options.source.path) { $missing += 'source path (-Path or profile source.path)' }
+        if (-not $options.listName) { $missing += 'target list (-List or profile listName)' }
+        if (-not $options.connection.connection -and -not $options.siteUrl) {
+            $missing += 'target site (-SiteUrl, -Connection or profile siteUrl)'
+        }
+        if ($missing) {
+            throw (New-ImportError -Name 'MissingInput' -Category InvalidArgument `
+                    -Message "Missing required input: $($missing -join '; ').")
+        }
+
+        Invoke-ImportEngine -Options $options -Cmdlet $PSCmdlet
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+}
+
+Export-ModuleMember -Function 'Import-SPListData'
