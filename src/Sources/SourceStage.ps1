@@ -28,7 +28,8 @@ function Assert-ImportSource {
 function Read-ImportSource {
     <#
     .SYNOPSIS
-        Stage 1: reads all records through the source adapter, marks empty
+        Stage 1: reads the field names and all records through the source
+        adapter, marks empty
         records (status Empty, never validated or written) and stores the read
         statistics in the context.
     #>
@@ -39,6 +40,9 @@ function Read-ImportSource {
     )
 
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Context.Options.source.path)
+    # Field names in source order, also for a file with a header and no records.
+    $info = Get-ImportSourceInfo -Path $path -Format $Context.Format -Options $Context.Options.source
+    $Context.SourceFields = @($info.FieldNames)
     $records = @(Read-ImportSourceRecord -Path $path -Format $Context.Format -Options $Context.Options.source)
 
     foreach ($record in $records) {

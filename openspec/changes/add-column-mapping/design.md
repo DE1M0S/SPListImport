@@ -113,3 +113,34 @@ only, as `import-reporting` defines.
 ## Migration Plan
 
 None. This is greenfield code.
+
+### Implementation notes (2026-12-09)
+
+- **Files:** dot-sourced `.ps1` files like every other stage (module skeleton
+  D1), not a separate `.psm1` module: `src/Core/MappingEngine.ps1` (the pure
+  engine, `Invoke-ImportColumnMapping`) and `src/Core/MappingStage.ps1` (the
+  pipeline stage `Invoke-ImportMapping` and the table formatter).
+- **Inputs:** the read stage now stores the source's field names in
+  `Context.SourceFields` (from `Get-<Format>SourceInfo`), so a source column
+  that is empty in every record still takes part in the mapping. The engine
+  falls back to the record field names when the list is empty.
+- **Manual origin:** `Get-ImportOption` records per source field whether the
+  mapping came from the profile or the parameter, in the read-only
+  `run.mappingOrigin`. The table shows `profile` or `parameter` from it.
+- **Two stop points:** errors in the manual mapping (target not found /
+  display name / not writable / unsupported, duplicate target) throw
+  `SPListImport.MappingInvalid` in every run, dry run included, before any
+  conversion. Coverage errors (`required-field-unmapped` without a default)
+  are shown in a dry run, so the whole picture is visible, and throw
+  `SPListImport.MappingIncomplete` only when `-Execute` is set.
+- **Severities:** `mapping-ambiguous` and `mapping-conflict` are warnings: the
+  affected columns are left out, which is what FR-04 requires, and the run
+  goes on. D1 step 5's "unmapped writable targets (info)" are table rows with
+  origin `unmapped`, not issues, as D6 says.
+- **Origins:** besides `internal name`, `display name`, `normalized name`,
+  `profile`, `parameter` and `ignored`, the table uses `ambiguous`,
+  `conflict` and `unmapped`, so every row says why it has or lacks a target.
+  Rows also carry `TargetDisplayName` and `TargetType` for the table.
+- **Determinism:** descriptors are sorted by internal name (ordinal) before
+  matching, and issue groups are sorted the same way; a test shuffles the
+  descriptors and compares the full result.

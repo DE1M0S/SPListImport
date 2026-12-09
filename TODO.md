@@ -27,7 +27,8 @@ None open.
          `feat/sharepoint-schema-discovery` except task 3.1 (the integration
          test is written but has not run: needs the test tenant). Archive
          after it has run.
-      5. `add-column-mapping`
+      5. `add-column-mapping`: implemented on `feat/column-mapping`
+         (11/11 tasks). Archive after the PR is merged.
       6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
@@ -77,6 +78,22 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Implemented `add-column-mapping`** (11/11 tasks;
+      archive after merge).
+      - `src/Core/MappingEngine.ps1`: normalization (`_xHHHH_` decoding,
+        diacritic folding, `ß` → `ss`, letters and digits), the three
+        automatic stages over writable and supported fields, ambiguity and
+        conflict detection (warnings, columns left out), manual mappings to
+        internal names only, duplicate-target and coverage checks.
+      - `src/Core/MappingStage.ps1`: the dry-run mapping table (information
+        stream, tag `FieldMapping`); `SPListImport.MappingInvalid` stops every
+        run on invalid manual mappings before conversion;
+        `SPListImport.MappingIncomplete` stops a real import on coverage errors.
+      - The read stage stores `Context.SourceFields`; the options record
+        `run.mappingOrigin` (profile or parameter).
+      - 45 new tests in `tests/Unit/Core/ColumnMapping.Tests.ps1` (including a
+        determinism test with shuffled descriptors); `docs/mapping.md`.
 
 - [x] **2026-12-09: Implemented `add-sharepoint-connection-and-schema-discovery`**
       (13/14 tasks; 3.1 waits for a test tenant).
