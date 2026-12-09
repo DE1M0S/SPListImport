@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SPListImport import profile",
+  "description": "Reusable settings for a recurring import into an existing SharePoint Online list. No secrets, no authentication settings, no dry-run switch: a real import always needs the -Execute parameter. See docs/profiles.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion"],
+  "properties": {
+    "$schema": {
+      "description": "Path or URL of this schema, for editor support.",
+      "type": "string"
+    },
+    "schemaVersion": {
+      "description": "Profile format version. Supported: 1.",
+      "const": 1
+    },
+    "siteUrl": {
+      "description": "Absolute https URL of the SharePoint site, e.g. https://contoso.sharepoint.com/sites/pmo.",
+      "type": "string",
+      "pattern": "^https://[^\\s/?#]+(?:[/?#]\\S*)?$"
+    },
+    "listName": {
+      "description": "Title or URL of the target list.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "The source file and how to read it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Source file. A relative path is resolved against the directory of the profile file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "description": "Source format (xlsx, csv, tsv). Default: from the file extension.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]+$"
+        },
+        "worksheet": {
+          "description": "XLSX worksheet name. Default: the first worksheet.",
+          "type": "string",
+          "minLength": 1
+        },
+        "headerRow": {
+          "description": "Row (XLSX) or line (CSV/TSV) of the header, counted from 1. Default: the first non-empty row.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "delimiter": {
+          "description": "CSV/TSV delimiter: one character, or tab.",
+          "type": "string",
+          "pattern": "^(?:[^\"\\r\\n]|tab|\\\\t)$"
+        },
+        "encoding": {
+          "description": "CSV/TSV text encoding, e.g. windows-1252. Default: byte-order mark, else strict UTF-8.",
+          "type": "string",
+          "minLength": 1
+        },
+        "recordPath": {
+          "description": "Path to the records in hierarchical sources (JSON, XML).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "mapping": {
+      "description": "Source field name -> target field internal name, or null to exclude the source field.",
+      "type": "object",
+      "additionalProperties": { "type": ["string", "null"], "minLength": 1 }
+    },
+    "options": {
+      "description": "Conversion and execution options.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "culture": {
+          "description": "invariant or a culture name such as de-DE. Default: invariant.",
+          "type": "string",
+          "pattern": "^(?:invariant|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$"
+        },
+        "multiValueDelimiter": {
+          "description": "Separates several values in one source cell. Default: ;",
+          "type": "string",
+          "minLength": 1
+        },
+        "dateFormats": {
+          "description": ".NET date format strings tried before the culture's formats.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "batchSize": {
+          "description": "Items per write batch, 1-1000. Default: 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "continueOnError": {
+          "description": "Continue with the next record or batch after a failure. Default: true.",
+          "type": "boolean"
+        },
+        "lookupKeyFields": {
+          "description": "Lookup field internal name -> field of the lookup list that source values are matched against.",
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "duplicateCheckFields": {
+          "description": "Target field internal names that identify an existing item. Default: none.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

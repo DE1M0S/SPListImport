@@ -99,6 +99,7 @@ docs/
   SESSION_LOG.md          full-detail chronological session log
   SESSION_CLOSE.md        end-of-session checklist
   architecture/           how the parts fit (e.g. source-adapters.md)
+  sources/, profiles.md   user docs: source formats, import profile format
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
@@ -107,6 +108,7 @@ build/
   dependencies.psd1       pinned PowerShell module versions
   Install-Dependencies.ps1  installs pins into .modules/
   Invoke-Checks.ps1       default verification checklist
+  Test-ImportProfiles.ps1 validates profiles/ and profile fixtures (run by Invoke-Checks)
 src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
                           Import-SPListData only); internal .ps1 files dot-sourced
                           from Core/ (engine, options, profile), Sources/ (source
@@ -114,9 +116,10 @@ src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
                           Converters/, SharePoint/, Reporting/
 tests/Unit/               Pester unit tests, no SharePoint access; PnP mocks in
                           tests/Unit/TestHelpers/
+tests/Fixtures/           test inputs (tabular sources, profiles valid/invalid)
 tests/Integration/        (planned) Pester tests against a dedicated test list
-profiles/                 (planned) example import profiles (no secrets)
-schemas/                  (planned) JSON Schemas, e.g. import-profile.schema.json (hand-authored)
+profiles/                 example import profiles (no secrets; validated by Invoke-Checks)
+schemas/                  JSON Schemas, e.g. import-profile.schema.json (hand-authored)
 examples/                 (planned) sample input files
 flake.nix / flake.lock    Nix dev shell
 package.json / package-lock.json  OpenSpec CLI pin
@@ -129,7 +132,7 @@ PSScriptAnalyzerSettings.psd1  lint config
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `TODO.md`, `README.md`, `docs/**` | hand-authored | — |
 | `flake.nix`, `package.json`, `build/**`, `PSScriptAnalyzerSettings.psd1`, `.gitignore`, `.gitattributes` | hand-authored | — |
-| `openspec/config.yaml`, `schemas/**` (planned) | hand-authored | — |
+| `openspec/config.yaml`, `schemas/**`, `profiles/**` | hand-authored | — |
 | `openspec/changes/<name>/**` (active) | authored via the OpenSpec workflow (propose/apply) | — |
 | `openspec/specs/**` | **workflow-maintained**: change only through a change's delta specs plus sync/archive, never edited directly | `/openspec-sync-specs`, `/openspec-archive-change` |
 | `openspec/changes/archive/**` | **frozen history**: never edit | written by archive |

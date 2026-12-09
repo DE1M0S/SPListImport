@@ -65,7 +65,7 @@ such as a future source `encoding` vs. report encoding).
    profile against `schemas/import-profile.schema.json` with list output.
    This covers types, ranges, `additionalProperties: false`, the `https`
    pattern and `schemaVersion: const 1`.
-2. **Rule layer** (PowerShell, `ImportProfile.psm1`): the rules JSON Schema
+2. **Rule layer** (PowerShell, `src/Core/ImportProfile.ps1`): the rules JSON Schema
    cannot express clearly. These are secret-like key names (with a dedicated
    message), `dryRun` (with a dedicated message), culture names
    (`[cultureinfo]::GetCultureInfo` lookup), and the `dateFormats` sanity
@@ -116,6 +116,31 @@ with the same two-layer validator, and expects every file in
 `tests/Fixtures/profiles/invalid/` to fail. It is skipped only when there is
 no profile file, following the "never skip a validator whose input changed"
 rule.
+
+### Implementation notes (2026-12-09)
+
+- The code is in `src/Core/ImportProfile.ps1`, a file dot-sourced into the
+  module like every other stage file (module skeleton D1), not a separate
+  `.psm1`.
+- JsonSchema.Net is loaded with `Add-Type` from `$PSHOME`, and the schema is
+  built with `JsonSchema.FromText`. `FromFile` registers the schema URI
+  globally, so a second module import in the same session would collide.
+- The library's raw messages contain values (`0 should be at least 1`).
+  Messages are therefore built from the failing keyword and the schema node
+  (`Must be at least 1.`), which keeps D3's no-values rule. A missing
+  required key is reported at its own pointer (`/schemaVersion`).
+- `anyOf` is avoided in the schema. List output reports the errors of
+  failing `anyOf` branches even when the whole profile is valid. The mapping
+  value uses `"type": ["string", "null"]` instead.
+- ICU accepts names such as `de_DE`, so `culture` also has a schema pattern.
+  The rule layer then looks the name up with `predefinedOnly`.
+- Two additions within the spec:
+  - Secret-like key names are matched after removing non-alphanumerics, so
+    `client_secret` and `Api-Key` match too.
+  - A top-level `worksheet` (the req-de.md §6 layout) gets a hint to use
+    `source.worksheet`.
+- The file is read as strict UTF-8 (BOM allowed). Invalid bytes are a
+  profile error, not silently replaced characters.
 
 ## Risks / Trade-offs
 

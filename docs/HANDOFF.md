@@ -30,6 +30,22 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 6): Import profiles implemented
+
+- **Done:**
+  - `add-import-profiles` is complete (10/10 tasks): schema, two-layer
+    validator, example profile, `docs/profiles.md`, and the profile check in
+    `Invoke-Checks`.
+  - Implementation notes are in that change's design.md.
+- **State of the tree:** branch `feat/import-profiles`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. After the merge, archive `add-import-profiles`. It creates the living
+     spec `import-profiles`.
+  2. Continue with `add-sharepoint-connection-and-schema-discovery` (TODO P1
+     step 4). Unit tests use the PnP mocks; real tenant tests need the
+     integration environment from the user.
+
 ### 2026-12-09 (part 5): First three changes archived
 
 - **Done:**

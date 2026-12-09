@@ -22,7 +22,8 @@ None open.
          read stage are still stubs that throw `SPListImport.StageNotImplemented`;
          each stage change replaces its stub. `tests/Unit/EndToEnd.Tests.ps1`
          is skipped until all V1 stages exist.
-      3. `add-import-profiles` (schema, plus the profile check in `Invoke-Checks.ps1`)
+      3. ~~`add-import-profiles`~~: implemented on `feat/import-profiles` (see Done);
+         archive after merge.
       4. `add-sharepoint-connection-and-schema-discovery`
       5. `add-column-mapping`
       6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
@@ -66,6 +67,18 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Implemented `add-import-profiles`** (10/10 tasks;
+      archive after merge).
+      - `schemas/import-profile.schema.json` and a two-layer validator in
+        `src/Core/ImportProfile.ps1`: JsonSchema.Net list output plus rules
+        for secrets, dryRun, schemaVersion, culture and date formats.
+      - All errors are reported at once with JSON pointers and without
+        values.
+      - `profiles/example.json`, `docs/profiles.md`, and the check
+        `build/Test-ImportProfiles.ps1` in `Invoke-Checks`.
+      - Implementation notes are in design.md: FromText instead of
+        FromFile, no `anyOf`, value-free messages.
 
 - [x] **2026-12-09: Archived the first three V1 changes** after PR #2 and
       PR #3 were merged (`323a141`, `3e99861`). Each created a new main spec:

@@ -62,7 +62,7 @@ None.
   **§8 Phase 3** "JSON import profiles", the profile parts of **§7** ("no
   passwords or tokens in profiles") and **§2.3 / §10.8** (an
   implementation-independent format).
-- Code: `src/Core/ImportProfile.psm1`, `schemas/import-profile.schema.json`,
+- Code: `src/Core/ImportProfile.ps1`, `schemas/import-profile.schema.json`,
   `profiles/example.json`, `tests/Unit/Core/`. `build/Invoke-Checks.ps1`
   gains a profile-validation check.
 - Other changes rely on the option names and defaults defined here.

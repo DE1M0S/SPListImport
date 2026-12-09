@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../schemas/import-profile.schema.json",
+  "schemaVersion": 1,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": {
+    "path": "data/projects.csv",
+    "format": "csv",
+    "worksheet": "Import",
+    "headerRow": 2,
+    "delimiter": ";",
+    "encoding": "windows-1252",
+    "recordPath": "items"
+  },
+  "mapping": {
+    "Project Name": "Title",
+    "Due Date": "DueDate"
+  },
+  "options": {
+    "culture": "de-DE",
+    "multiValueDelimiter": "|",
+    "dateFormats": ["dd.MM.yyyy", "yyyy-MM-dd"],
+    "batchSize": 1000,
+    "continueOnError": false,
+    "lookupKeyFields": { "Customer": "CustomerNumber" },
+    "duplicateCheckFields": ["Title", "DueDate"]
+  }
+}

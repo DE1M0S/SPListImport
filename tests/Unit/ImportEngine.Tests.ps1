@@ -86,7 +86,7 @@ Describe 'Import engine' {
     }
 
     Context 'dry run unless -Execute' {
-        It 'never writes without -Execute, whatever the profile contains' {
+        It 'rejects a profile that tries to start a real import, and writes nothing' {
             $profilePath = Join-Path $TestDrive 'profile.json'
             @{
                 schemaVersion = 1; siteUrl = $siteUrl; listName = 'Projects'; source = @{ path = $source }
@@ -95,11 +95,21 @@ Describe 'Import engine' {
                 options = @{ dryRun = $false; execute = $true; continueOnError = $true }
             } | ConvertTo-Json -Depth 5 | Set-Content $profilePath
 
-            $result = Import-SPListData -ProfilePath $profilePath
+            { Import-SPListData -ProfilePath $profilePath } | Should -Throw -ErrorId 'SPListImport.ProfileInvalid,Import-SPListData'
 
-            $result.IsDryRun | Should -BeTrue
             Should -Invoke -ModuleName SPListImport Write-ImportRecord -Times 0 -Exactly
             Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 0 -Exactly
+        }
+
+        It 'never takes execute from profile data, even past validation' {
+            # Second safeguard: the options builder reads no run.* value from a profile.
+            $options = InModuleScope SPListImport {
+                Get-ImportOption -BoundParameters @{} -ImportProfile @{
+                    schemaVersion = 1; dryRun = $false; execute = $true
+                    run = @{ execute = $true }; options = @{ dryRun = $false; execute = $true }
+                }
+            }
+            $options.run.execute | Should -BeFalse
         }
 
         It 'does not write with -Execute -WhatIf' {

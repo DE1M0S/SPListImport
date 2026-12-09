@@ -58,6 +58,13 @@ try {
         $result.FailedCount -eq 0
     }
 
+    Invoke-Check 'Import profiles (schema and rules)' {
+        # Separate process: loads the module without touching this session.
+        $pwsh = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        & $pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Test-ImportProfiles.ps1') | Out-Host
+        $LASTEXITCODE -eq 0
+    }
+
     Invoke-Check 'OpenSpec validate --all --strict' {
         npx --no-install openspec validate --all --strict | Out-Host
         $LASTEXITCODE -eq 0
