@@ -117,8 +117,9 @@ function Import-SPListData {
     .PARAMETER ReportDirectory
         Directory for the report files. Default: ./reports.
 
-    .PARAMETER ReportFormat
-        Report file formats to write. See the import-reporting specification.
+    .PARAMETER XlsxReport
+        Also write the report as an XLSX workbook (Summary, Records and Issues
+        sheets). The JSON and CSV reports are always written.
 
     .PARAMETER IncludeValuesInReport
         Include source values in report issues. By default reports contain no
@@ -236,7 +237,7 @@ function Import-SPListData {
 
         [string] $ReportDirectory,
 
-        [string[]] $ReportFormat,
+        [switch] $XlsxReport,
 
         [switch] $IncludeValuesInReport,
 

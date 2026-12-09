@@ -63,7 +63,7 @@ The noun `SPListData` avoids a clash with any PnP cmdlet name.
 | `-Mapping` | hashtable | source field → internal name (merged over the profile mapping, key by key) |
 | `-Culture`, `-BatchSize`, `-ContinueOnError` | | conversion and write options |
 | `-Execute` | switch | real import (see `add-import-safety-guarantees`) |
-| `-ReportDirectory`, `-ReportFormat`, `-IncludeValuesInReport` | | report output (see `add-import-reporting`); default directory `./reports/` |
+| `-ReportDirectory`, `-XlsxReport`, `-IncludeValuesInReport` | | report output (see `add-import-reporting`); default directory `./reports/` |
 | `-ClientId`, `-Tenant`, `-CertificatePath`, `-CertificateThumbprint`, `-CertificatePassword` (SecureString), `-DeviceLogin` | | authentication (see `add-sharepoint-connection-and-schema-discovery`); command line only, never in profiles |
 | `-MultiValueDelimiter`, `-DateFormats`, `-LookupKeyFields`, `-DuplicateCheckFields` | | conversion/validation options (override profile) |
 | `-InteractiveMapping`, `-Preview`, `-SaveProfile` | | mapping assistance (see `add-mapping-assistance`) |

@@ -68,7 +68,7 @@ None.
 - Interfaces other changes rely on: record statuses `Empty`, `Invalid`,
   `Valid`, `Created`, `Failed`, `Unknown`; the issue shape (severity, code,
   field, message, locator); the run ID; the `-ReportDirectory`,
-  `-ReportFormat` and `-IncludeValuesInReport` parameters of
+  `-XlsxReport` and `-IncludeValuesInReport` parameters of
   `Import-SPListData` (owned by `import-command`).
 - **Safety guarantees:** strengthens traceability (§7). The report is written
   even when a run aborts, and `Unknown` outcomes are listed explicitly rather

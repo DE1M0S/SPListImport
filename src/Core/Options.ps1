@@ -43,7 +43,7 @@ $script:ImportOptionMap = [ordered]@{
     Execute               = 'run.execute'
     ProfilePath           = 'run.profilePath'
     ReportDirectory       = 'run.reportDirectory'
-    ReportFormat          = 'run.reportFormat'
+    XlsxReport            = 'run.xlsxReport'
     IncludeValuesInReport = 'run.includeValuesInReport'
     InteractiveMapping    = 'run.interactiveMapping'
     Preview               = 'run.preview'
@@ -98,7 +98,7 @@ function Get-ImportOptionDefault {
             execute               = $false
             profilePath           = $null
             reportDirectory       = './reports'
-            reportFormat          = $null   # decided by add-import-reporting
+            xlsxReport            = $false  # JSON and CSV are always written
             includeValuesInReport = $false
             interactiveMapping    = $false
             preview               = $false

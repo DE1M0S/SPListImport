@@ -27,6 +27,7 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
             $options.options.multiValueDelimiter | Should -Be ';'
             $options.run.execute | Should -BeFalse
             $options.run.reportDirectory | Should -Be './reports'
+            $options.run.xlsxReport | Should -BeFalse
         }
     }
 

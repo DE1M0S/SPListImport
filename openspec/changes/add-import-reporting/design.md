@@ -106,6 +106,21 @@ The report already is the persistent, structured record of a run, so the
 main benefit of PSFramework (file logging) is redundant. Revisit if
 unattended scheduled runs need rotating log files.
 
+The choice of plain streams was confirmed by the user on 2026-12-09
+(explore session).
+
+### D6a: Report files: JSON and CSV always, XLSX on request via `-XlsxReport`
+
+Every run writes the JSON report (canonical, needed by `import-resume`) and
+the CSV reports. The XLSX workbook is written only when the user passes the
+`-XlsxReport` switch. Confirmed by the user on 2026-12-09 (explore session).
+Reasons: the CSVs already open correctly in Excel (D4); a dry run followed by
+a real run would otherwise produce two workbooks per import; and headless or
+Linux runs never touch XLSX rendering unless asked to. Because JSON and CSV
+are not optional, the only remaining choice is XLSX on or off, so it is a
+switch. Rejected: `-ReportFormat <string[]>` (suggests JSON or CSV could be
+turned off), XLSX by default.
+
 ### D7: Messages and codes
 
 Issue codes are kebab-case and stable across versions, and they are documented
@@ -133,13 +148,7 @@ None. This is the first report format (`reportVersion` 1).
 
 ## Open Questions
 
-- **Logging and report formats are not settled (user, 2026-12-09: "we need
-  to explore this").** The choice of plain PowerShell streams over PSFramework,
-  JSON as canonical and always written, CSV always written and XLSX on request
-  is this design's proposal, not a confirmed decision. Run an
-  `/openspec-explore` session before implementing. If the outcome differs,
-  update the spec requirements on logging streams and report formats with
-  `/openspec-update-change`.
+- Resolved 2026-12-09: logging and report formats (see D6 and D6a).
 - Should the tool clean up old reports (retention)? This is deferred. Users
   manage the report directory, and the default `reports/` is git-ignored in
   this repository.
