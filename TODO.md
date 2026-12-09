@@ -16,11 +16,8 @@ work it out again.
       part 2) under "Decisions to review". `[todo-only]`
 - [ ] **Confirm the OpenSpec threshold** in `CONTRIBUTING.md` (what needs
       a proposal vs. TODO-only). Record the decision in SESSION_LOG. `[todo-only]`
-- [ ] **Commit the work so far** (everything is uncommitted on `main`).
-      Suggested: branch `chore/project-conventions`, with separate commits for
-      (a) conventions/docs, (b) dev environment, (c) generated OpenSpec skills
-      plus lockfiles, (d) `spec:` the 16 change proposals plus the deletion of
-      `req-de.md`. `[todo-only]`
+- [ ] **Push and merge `chore/project-conventions`** into `main` (committed
+      2026-12-09, not pushed). `[todo-only]`
 - [ ] **Auto-commit tooling**: confirm whether any editor or extension
       auto-commits. If one does, record it in `CONTRIBUTING.md` § Auto-commits. `[todo-only]`
 
@@ -74,6 +71,11 @@ work it out again.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-09: Work committed on `chore/project-conventions`.** Four
+      commits: `chore:` dev environment + OpenSpec setup, `chore:` generated
+      skills + package-lock, `spec:` 16 changes + req-de.md removal, `docs:`
+      context/workflow/memory files. Not pushed.
 
 - [x] **2026-12-09: All of req-de.md turned into OpenSpec changes; req-de.md deleted.**
       There are 16 changes in `openspec/changes/`. Four are source adapters

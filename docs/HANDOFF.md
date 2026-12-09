@@ -38,12 +38,13 @@ Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
   product code). Four cross-change inconsistencies were fixed. req-de.md was
   deleted (user rule: delete once fully covered), and its references were
   updated.
-- **State of the tree:** still **uncommitted on `main`** (setup + proposals +
-  deletion).
+- **State of the tree:** committed on branch `chore/project-conventions`
+  (4 commits on top of `7337795`: dev env, generated files, `spec:` proposals
+  plus the req-de.md removal, docs). Not pushed or merged yet.
 - **Open, needs the user:** review the cross-change decisions (SESSION_LOG
   part 2, "Decisions to review"); confirm the OpenSpec threshold; commit
   strategy; auto-commit tooling.
-- **Next session should:** settle the P0 items and commit on a branch, run
+- **Next session should:** settle the P0 items, merge/push the branch, run
   the `Invoke-PnPBatch -Details` spike, then implement in the order in
   TODO.md P1, starting with `add-module-skeleton-and-import-command`
   (`/openspec-apply-change`).

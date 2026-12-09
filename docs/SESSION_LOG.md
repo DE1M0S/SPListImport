@@ -138,7 +138,9 @@ after `openspec init`.
 - TODO P0: review the decisions above, confirm the OpenSpec threshold, commit,
   and answer the auto-commit question.
 - Spikes: `Invoke-PnPBatch -Details` in PnP 3.5.0; JsonSchema.Net on pwsh 7.4.
-- Everything is still **uncommitted on `main`**.
+- Committed afterwards (user said yes) on branch `chore/project-conventions`
+  in four separate commits (dev env, generated output, spec, docs), plus this
+  bookkeeping commit. Not pushed or merged.
 
 ---
 
