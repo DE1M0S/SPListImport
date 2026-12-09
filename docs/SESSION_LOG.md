@@ -7,7 +7,73 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
-## 2026-12-09 (part 5): First three changes archived; living specs created
+## 2026-12-09 (part 6): add-import-profiles implemented
+
+**Context:** the user merged PR #4. Work moved to branch
+`feat/import-profiles`, and `/openspec-apply-change add-import-profiles` was
+run (10/10 tasks).
+
+### Done
+
+- **Schema:** `schemas/import-profile.schema.json` (2020-12, no `$ref`, no
+  `anyOf`).
+- **Validator** in `src/Core/ImportProfile.ps1`:
+  - `Test-ImportProfileContent`, `Test-ImportProfile` and the stricter
+    `Read-ImportProfile`.
+  - `ProfileInvalid` lists every error in its message, and also as
+    `Exception.Data['ProfileErrors']`.
+- **Fixtures:** `tests/Fixtures/profiles/valid` (4 files) and `invalid` (14
+  files).
+- **Tests:** `tests/Unit/Core/ImportProfile.Tests.ps1` covers:
+  - a contract test pinning the JsonSchema.Net 7.0.0 API;
+  - each fixture;
+  - secret values never echoed;
+  - a working directory different from the profile directory;
+  - defaults and the full profile via `Get-ImportOption`;
+  - no PnP call for an invalid profile;
+  - the docs example equals `profiles/example.json`.
+- **Docs and check:** `profiles/example.json`, `docs/profiles.md`,
+  `build/Test-ImportProfiles.ps1` (a separate pwsh process), and a new check
+  in `Invoke-Checks`.
+- **Engine test:** the skeleton's test "never writes without -Execute,
+  whatever the profile contains" is now two tests:
+  - such a profile is rejected (`ProfileInvalid`), and nothing is written;
+  - the options builder ignores `run.*` keys in a raw profile (the second
+    safeguard).
+
+### Findings from probes (pwsh 7.6.9)
+
+- `Test-Json` reports only the first error. JsonSchema.Net 7.0.0 with
+  `OutputFormat.List` returns every error.
+- The raw messages contain values (`0 should be at least 1`), so messages
+  are built from the keyword and the schema node instead.
+- An `additionalProperties: false` error has an empty keyword, so it is
+  recognized by the evaluation path.
+- In list output, failing `anyOf` branches report errors even for a valid
+  instance. The schema therefore avoids `anyOf`.
+- `FromText` is used instead of `FromFile`, which registers the URI
+  globally. A contract test re-imports the module to cover this.
+- ICU accepts `de_DE`. The culture therefore has a schema pattern plus a
+  `GetCultureInfo(name, predefinedOnly)` lookup.
+- `[datetime]::ToString('%')` throws, which is the basis of the
+  `dateFormats` check.
+
+### Decisions within the spec (recorded in design.md implementation notes)
+
+- Secret-like key names are matched after removing non-alphanumerics
+  (`api_key`).
+- A top-level `worksheet` gets a hint to use `source.worksheet`.
+- Profiles are read as strict UTF-8.
+- The code is in a dot-sourced `.ps1`, not `.psm1`; proposal and tasks were
+  corrected.
+
+### Checks
+
+- `Invoke-Checks.ps1`: all pass (168 tests passed, 1 skipped as pending;
+  profile check; lint; OpenSpec).
+- Negative test: setting `batchSize` 0 in `profiles/example.json` made the
+  profile check fail (exit 1). The file was restored byte for byte.
+: First three changes archived; living specs created
 
 **Context:** the user merged PR #2 (`323a141`) and PR #3 (`3e99861`). The
 local branches `feat/module-skeleton` and `feat/source-adapters` were
