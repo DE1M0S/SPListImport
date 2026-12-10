@@ -46,16 +46,17 @@ function New-ImportRunOutput {
 }
 
 function Write-ImportRunSummary {
-    # Console summary of a dry run: counts, then each record's converted
-    # values (Verbose) and issues with locators (Information).
+    # Console summary of a dry run: counts, issues with locators
+    # (Information), and - only with the values opt-in (-IncludeValuesInReport,
+    # import-reporting D5) - each record's converted values (Verbose).
     [CmdletBinding()]
-    param([Parameter(Mandatory)] $Output)
+    param([Parameter(Mandatory)] $Output, [switch] $IncludeValues)
     $counts = $Output.Counts
     Write-Information -MessageData ("Dry run: {0} record(s) read: {1} valid, {2} invalid, {3} empty. Nothing was written." -f
         $counts.Total, $counts.Valid, $counts.Invalid, $counts.Empty) -Tags 'SPListImport', 'DryRun'
     foreach ($record in $Output.Records) {
         if ($record.Status -eq 'Empty') { continue }
-        if ($record.Values) {
+        if ($IncludeValues -and $record.Values) {
             $pairs = foreach ($key in $record.Values.Keys) { "$key = $(ConvertTo-ImportFailedRecordText -Value $record.Values[$key] -Delimiter '; ')" }
             Write-Verbose "$($record.Locator.Display): $($record.Status); $($pairs -join ', ')"
         }

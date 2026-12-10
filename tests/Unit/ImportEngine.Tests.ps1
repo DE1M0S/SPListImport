@@ -46,6 +46,8 @@ Describe 'Import engine' {
         Mock -ModuleName SPListImport New-ImportRunOutput { [pscustomobject]@{ Counts = $null; Records = @() } }
         Mock -ModuleName SPListImport Write-ImportRunSummary {}
         Mock -ModuleName SPListImport Write-ImportFailedRecord { $null }
+        Mock -ModuleName SPListImport Start-ImportJournal { }
+        Mock -ModuleName SPListImport Complete-ImportLeftoverJournal { }
         Mock -ModuleName SPListImport Complete-ImportUserResolution {
             Add-PnPMockCall -Command 'Complete-ImportUserResolution' -Parameter @{ IsDryRun = $Context.IsDryRun }
         }
@@ -193,7 +195,7 @@ Describe 'Import engine' {
             $result.SiteUrl | Should -Be $siteUrl
             $result.List | Should -Be 'Projects'
             $result.Format | Should -Be 'xlsx'
-            $result.ReportPath | Should -Be (Join-Path './reports' 'import-report.json')
+            $result.ReportPath | Should -Be (Join-Path $global:PSDefaultParameterValues['Import-SPListData:ReportDirectory'] 'import-report.json')
         }
 
         It 'returns the result without throwing when some records failed' {

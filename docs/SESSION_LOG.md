@@ -7,6 +7,55 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 7): add-import-reporting implemented
+
+**Context:** the user merged PR #14 (`6e63d99`) and said "all merged; go!".
+Work is on `feat/import-reporting`.
+
+### What was built
+
+- `schemas/import-report.schema.json` (2020-12, `reportVersion` 1; if/then
+  rules: an aborted run needs a reason, `Created` needs an item ID).
+- `src/Reporting/ReportFiles.ps1`: `New-ImportRunId`,
+  `Initialize-ImportRunIdentity`, `New-ImportRunFile` (CreateNew; new suffix
+  only for the run's first file, else `ReportFileExists`), CSV helpers.
+- `src/Reporting/ImportReport.ps1`: model (`New-ImportReportModel`, options
+  allowlist, `sourceValue` opt-in, counts and notes), JSON/CSV/XLSX
+  renderers (EPPlus directly, fixed widths, filters, frozen header), journal
+  (`Start-`/`Add-`/`Stop-ImportJournal`, `Read-ImportJournal`,
+  `Complete-ImportLeftoverJournal`).
+- `src/Reporting/ReportStage.ps1`: `Write-ImportReport` (summary line,
+  "Report file:" lines, deletes the journal after success).
+- Engine: run identity at start, leftover journals rendered before reading,
+  try/catch from reading on (Aborted report, rethrow), journal before the
+  writer; result gains `RunId` and `ReportFiles`. The writer journals each
+  chunk. The failed-records file is now `<runId>.failed.csv`.
+- Tests: `tests/Unit/Reporting/ImportReport.Tests.ps1` (31); EndToEnd test
+  enabled; 592 pass, none skipped. `docs/reports.md` (its example JSON is
+  validated by a test).
+
+### Decisions (recorded in design.md implementation notes)
+
+- Two spec overlaps with import-execution resolved by rewording: the
+  failed-records file is the report's failed CSV and keeps source values (new
+  requirement "Failed-records file holds source values"); the dry run shows
+  converted values only with `-IncludeValuesInReport`.
+- `NotProcessed` status for records without an outcome (aborted, or left
+  `Valid` after a real import); `notes` added to the JSON shape.
+- Failures before reading (source/site checks) write no report.
+
+### Problems found and fixed
+
+- EPPlus 4 indexers `Cells[r, c]` fail from PowerShell; addresses via
+  `ExcelCellBase.GetAddress`.
+- Reading a journal while holding it with `FileShare.None` failed with a
+  second handle; it is read through the locked stream.
+- `-InformationAction SilentlyContinue` does not stop `6>&1` from capturing
+  information records; the test uses `Ignore` to prove the routing.
+- Unit tests that called `Import-SPListData` without `-ReportDirectory`
+  wrote into the repo's `./reports` (git-ignored); the test environment now
+  sets `PSDefaultParameterValues` to the TestDrive.
+
 ## 2026-12-10 (part 6): add-dry-run-and-import-execution implemented
 
 **Context:** the user merged PR #13 (`869077d`) and said "merged; go". Work

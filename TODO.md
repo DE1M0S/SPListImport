@@ -38,9 +38,10 @@ None open.
       7. `add-dry-run-and-import-execution`: implemented on
          `feat/import-execution` except task 1.1 (tenant spike) and 5.1
          (integration test written, not run). Archive after both have run.
-         Next: `add-import-reporting` (replaces the last stub,
-         `Write-ImportReport`; must use `Context.Output`, list
-         `Context.UserAdditions`, and align with the failed-records file)
+         `add-import-reporting`: implemented on `feat/import-reporting`
+         (13/13 tasks; no tenant needed). Archive it once
+         `add-dry-run-and-import-execution` is archived (its dry-run spec was
+         reworded here too). Next: `add-import-safety-guarantees`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
 - [ ] **Run the opt-in integration tests against the test tenant**
@@ -98,6 +99,23 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-import-reporting`** (13/13 tasks).
+      - Report for every run that started reading, also aborted ones:
+        `<runId>.report.json` (schema `schemas/import-report.schema.json`,
+        `reportVersion` 1), `.records.csv`, `.issues.csv`, `.report.xlsx`
+        with `-XlsxReport`; run ID `yyyyMMddTHHmmssZ-xxxx`, files never
+        overwritten. Journal (`.journal.jsonl`) for real imports; leftover
+        journals become Aborted reports on the next run.
+      - Privacy: no values unless `-IncludeValuesInReport` (then issue
+        `sourceValue`, and dry-run values on Verbose); options allowlist, no
+        connection settings.
+      - Specs reworded (flagged in the PR): the failed-records file is the
+        report's failed CSV (`<runId>.failed.csv`) and keeps source values;
+        dry-run converted values only with the opt-in.
+      - `tests/Unit/EndToEnd.Tests.ps1` runs (no longer skipped); unit tests
+        write their reports to TestDrive (`PSDefaultParameterValues`).
+        592 tests pass. Docs: `docs/reports.md`.
 
 - [x] **2026-12-10: Implemented `add-dry-run-and-import-execution`** (10/12
       tasks; the tenant spike 1.1 and the integration test 5.1 need the

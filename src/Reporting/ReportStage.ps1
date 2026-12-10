@@ -1,7 +1,13 @@
-# Report stage. Implemented by add-import-reporting.
+# Report stage (import-reporting): writes the run's report files and prints
+# their paths. Model, renderers and journal: ImportReport.ps1.
 
 function Write-ImportReport {
-    # Stage 7: write the report files. Returns the path of the main report.
+    <#
+    .SYNOPSIS
+        Stage 7: writes the report of the run (completed or aborted), closes
+        and deletes the journal of a real import, and returns the path of the
+        JSON report.
+    #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
@@ -9,6 +15,23 @@ function Write-ImportReport {
         [hashtable] $Context
     )
 
-    throw (New-ImportError -Name 'StageNotImplemented' -Category NotImplemented -TargetObject $Context.Options.run.reportDirectory `
-            -Message 'Reporting is not implemented yet (change add-import-reporting).')
+    $status = if ($Context['RunStatus'] -eq 'Aborted') { 'Aborted' } else { 'Completed' }
+    $model = New-ImportReportModel -Context $Context -Status $status -AbortReason $Context['AbortReason']
+    $written = $false
+    try {
+        $paths = Write-ImportReportFile -Context $Context -Model $model
+        $written = $true
+    } finally {
+        # Keep the journal if the report could not be written: the next run renders it.
+        Stop-ImportJournal -Context $Context -Delete:$written
+    }
+    $Context.ReportFiles = @($paths)
+
+    $counts = $model.counts
+    Write-Information -MessageData ("Report ({0}, {1}): {2} read, {3} empty, {4} invalid, {5} valid, {6} created, {7} failed, {8} unknown, {9} not processed." -f
+        $model.run.mode, $model.run.status, $counts.read, $counts.empty, $counts.invalid, $counts.valid, $counts.created,
+        $counts.failed, $counts.unknown, $counts.notProcessed) -Tags 'SPListImport', 'Report'
+    if ($Context['FailedRecordsPath']) { $paths = @($paths) + $Context.FailedRecordsPath }
+    foreach ($path in $paths) { Write-Information -MessageData "Report file: $path" -Tags 'SPListImport', 'Report' }
+    $paths[0]
 }

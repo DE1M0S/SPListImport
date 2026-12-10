@@ -37,7 +37,7 @@ Describe 'Import execution against a real test list' -Skip:(-not $configured) {
         ) | Set-Content -LiteralPath $source -Encoding utf8
 
         $script:LastContext = $null
-        # Reporting is not implemented yet; capture the context instead.
+        # Capture the run context instead of writing report files (reports are covered by unit tests).
         Mock -ModuleName SPListImport Write-ImportReport { $script:LastContext = $Context; Join-Path $TestDrive 'report.json' }
 
         $arguments = @{

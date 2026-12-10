@@ -30,11 +30,15 @@ In a dry run, every record that passes validation SHALL get the status `Valid`. 
 - **THEN** those 7 records have the status `Valid`, and the `Created` count is 0
 
 ### Requirement: Dry run output
-A dry run SHALL report: the number of source records, valid records and invalid records; the field mapping that was used; the converted value of each mapped field for each record; and all errors and warnings, each with the record's locator.
+A dry run SHALL report: the number of source records, valid records and invalid records; the field mapping that was used; and all errors and warnings, each with the record's locator. The run output handed to reporting SHALL hold the converted value of each mapped field for each record; the console SHALL show these values only when the user opts in to including values (`import-reporting`, "No source values by default").
 
 #### Scenario: Converted values shown
-- **WHEN** a dry run maps source column `Amount` with value `1.234,50` and culture `de-DE` to a Number field
+- **WHEN** a dry run with values opted in maps source column `Amount` with value `1.234,50` and culture `de-DE` to a Number field
 - **THEN** the output shows the mapping `Amount` → the field and the converted value 1234.5 for that record
+
+#### Scenario: Converted values not shown by default
+- **WHEN** the same dry run runs without the values opt-in
+- **THEN** the console shows the counts, the mapping and the issues, but no converted values
 
 ### Requirement: Same result as an executing run
 For the same source, target schema and options, a dry run SHALL assign `Invalid` to exactly the records an executing run would refuse to write, with the same issues.

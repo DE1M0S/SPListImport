@@ -237,6 +237,7 @@ function Write-ImportRecord {
         $records = @($valid[($chunk * $batchSize)..([Math]::Min(($chunk + 1) * $batchSize, $valid.Count) - 1)])
         Write-Progress -Activity 'Creating list items' -Status "Batch $($chunk + 1) of $chunkCount" -PercentComplete ([int] (100 * $chunk / $chunkCount))
         Write-ImportRecordChunk -Records $records -ListId $listId -BatchSize $batchSize -Connection $Context.Connection
+        Add-ImportJournalOutcome -Context $Context -Records $records
 
         $problems = @($records | Where-Object { $_.Status -in 'Failed', 'Unknown' })
         if ($problems.Count -gt 0 -and -not $options.options.continueOnError) {

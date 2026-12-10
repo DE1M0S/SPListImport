@@ -6,7 +6,9 @@
 # Columns: Locator, Status, IssueCodes, IssueMessages, then one column per
 # source field in source order. Lists are joined with multiValueDelimiter.
 # The file contains user data by design: it is written only locally, next to
-# the reports (git-ignored), and never logged.
+# the reports (git-ignored), and never logged. It is the run's
+# <runId>.failed.csv (import-reporting "CSV reports"), the one report file
+# that carries source values without the values opt-in.
 
 $script:FailedRecordColumns = @('Locator', 'Status', 'IssueCodes', 'IssueMessages')
 
@@ -20,27 +22,6 @@ function ConvertTo-ImportFailedRecordText {
         return (@($Value | ForEach-Object { ConvertTo-ImportInvariantText $_ }) -join $Delimiter)
     }
     ConvertTo-ImportInvariantText $Value
-}
-
-function New-ImportReportFile {
-    # Creates a new file (never overwrites): <prefix>-<yyyyMMdd-HHmmss>[-n].<extension>.
-    [CmdletBinding()]
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
-        Justification = 'Creates a new report file next to the reports; never overwrites.')]
-    param([Parameter(Mandatory)] [string] $Directory, [Parameter(Mandatory)] [string] $Prefix, [Parameter(Mandatory)] [string] $Extension)
-    $null = New-Item -ItemType Directory -Path $Directory -Force
-    $stamp = [datetime]::Now.ToString('yyyyMMdd-HHmmss', [cultureinfo]::InvariantCulture)
-    for ($n = 1; $n -lt 1000; $n++) {
-        $suffix = if ($n -eq 1) { '' } else { "-$n" }
-        $path = Join-Path $Directory "$Prefix-$stamp$suffix.$Extension"
-        try {
-            $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
-            return [pscustomobject]@{ Path = (Resolve-Path -LiteralPath $path).ProviderPath; Stream = $stream }
-        } catch [System.IO.IOException] {
-            if (-not (Test-Path -LiteralPath $path)) { throw }
-        }
-    }
-    throw "No free file name for $Prefix in $Directory."
 }
 
 function Write-ImportFailedRecord {
@@ -84,16 +65,6 @@ function Write-ImportFailedRecord {
         }
         [pscustomobject] $row
     }
-    $text = ($rows | ConvertTo-Csv -NoTypeInformation -UseQuotes AsNeeded) -join "`r`n"
-
-    $directory = if ($options.run.reportDirectory) { $options.run.reportDirectory } else { './reports' }
-    $file = New-ImportReportFile -Directory $directory -Prefix 'failed-records' -Extension 'csv'
-    try {
-        [byte[]] $bytes = [System.Text.UTF8Encoding]::new($true).GetPreamble() + [System.Text.Encoding]::UTF8.GetBytes($text + "`r`n")
-        $file.Stream.Write($bytes, 0, $bytes.Length)
-    } finally {
-        $file.Stream.Dispose()
-    }
-    Write-Information -MessageData "Failed records ($($records.Count)): $($file.Path)" -Tags 'SPListImport', 'Report'
-    $file.Path
+    $path = Write-ImportCsvFile -Context $Context -Kind 'failed.csv' -Columns @($script:FailedRecordColumns + @($columnNames.Values)) -Rows @($rows)
+    $path
 }

@@ -152,3 +152,52 @@ None. This is the first report format (`reportVersion` 1).
 - Should the tool clean up old reports (retention)? This is deferred. Users
   manage the report directory, and the default `reports/` is git-ignored in
   this repository.
+
+## Implementation notes (2026-12-10)
+
+- **Files:** `src/Reporting/ReportFiles.ps1` (run ID, exclusive files, CSV
+  writer), `src/Reporting/ImportReport.ps1` (model, renderers, journal) and
+  `src/Reporting/ReportStage.ps1` (`Write-ImportReport`), not
+  `ImportReport.psm1`: the module dot-sources internal `.ps1` files. Tests in
+  `tests/Unit/Reporting/ImportReport.Tests.ps1`.
+- **Overlap with import-execution, resolved by rewording two requirements:**
+  - The failed CSV of "CSV reports" *is* import-execution's failed-records
+    file, now named `<runId>.failed.csv`. It keeps the original source
+    values (import-execution D4: it is the input for correction), so "No
+    source values by default" got a separate requirement "Failed-records
+    file holds source values" as the one exception. Rejected: a second,
+    value-free failed CSV (two files listing the same records), and dropping
+    the values from the failed-records file (it would no longer be
+    re-importable).
+  - The dry-run requirement "Dry run output" said the output shows converted
+    values; reporting forbids values in log output by default. Now the run
+    output (`Context.Output`) holds them, and the console shows them only
+    with `-IncludeValuesInReport` (verbose stream).
+- **Run ID collisions (D3):** only the first file of a run (the journal in a
+  real import, otherwise the JSON report) retries with a new suffix; a
+  collision on a later file throws `SPListImport.ReportFileExists`.
+- **Not processed:** a record without a status (aborted before validation),
+  or still `Valid` after a real import (writing stopped by
+  `continueOnError`, or aborted), is listed as `NotProcessed` and counted in
+  `notProcessed`. Empty records are only counted.
+- **Aborts:** the engine wraps everything from reading to the run output;
+  on an exception it writes the report with `Aborted` and the exception
+  message as the reason, then rethrows. Failures before reading (source and
+  site checks) write no report.
+- **Journal (D2):** first line = the report model before writing (status
+  `Aborted`), then one line per outcome, flushed to disk per chunk. The run
+  holds the file open without sharing write access; the next run renders
+  journals it can open exclusively (skips those of running imports) and
+  deletes them; a journal whose JSON report already exists is just deleted.
+  A torn last line is ignored.
+- **Report notes:** `notes` (an addition to the D1 shape) carries the
+  `Unknown` warning, the dry-run statement and the abort count, so the
+  "report summary warns" requirement holds in every format.
+- **Options in the report** are an allowlist (`source` without the path,
+  `mapping`, `options`, `run` report settings, `authenticationMethod`);
+  the `connection` section is never read.
+- **Information stream:** `-InformationAction SilentlyContinue` hides the
+  messages, but redirection (`6>&1`) still captures them; the test proves
+  the routing with `Ignore`.
+- **End-to-end:** with the last stub gone, `tests/Unit/EndToEnd.Tests.ps1`
+  (V1 flow: dry run, then `-Execute`) is no longer skipped.

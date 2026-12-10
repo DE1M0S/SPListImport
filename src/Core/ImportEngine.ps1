@@ -27,7 +27,11 @@
 #   Output      run output: counts, mapping, records with converted values and
 #               issues (Reporting/RunOutput.ps1), for the report stage
 #   FailedRecordsPath  failed-records CSV of a real import, or $null
-#   ReportPath  path of the main report (set by the report stage)
+#   RunId, RunStartedUtc  run identity (import-reporting D3); RunFiles: files
+#               created for this run
+#   RunStatus, AbortReason  Completed, or Aborted with the reason
+#   Journal     open journal of a real import (import-reporting D2), or $null
+#   ReportPath  path of the JSON report; ReportFiles: all report files
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
 
@@ -58,37 +62,66 @@ function Invoke-ImportEngine {
         UserAdditions = [System.Collections.Generic.List[object]]::new()
         Output     = $null
         FailedRecordsPath = $null
+        RunStartedUtc = [datetime]::UtcNow
+        RunId      = $null
+        RunFiles   = [System.Collections.Generic.List[string]]::new()
+        RunStatus  = 'Completed'
+        AbortReason = $null
+        Journal    = $null
         ReportPath = $null
+        ReportFiles = @()
     }
+    Initialize-ImportRunIdentity -Context $context
 
     # Checks that need no SharePoint access come first.
     $context.Format = Assert-ImportSource -Options $Options
     Assert-ImportTargetSite -Options $Options
 
-    Read-ImportSource -Context $context
-    $context.Connection = Connect-ImportTarget -Context $context
-    Get-ImportTargetSchema -Context $context
-    Invoke-ImportMapping -Context $context
-    ConvertTo-ImportValue -Context $context
-    Test-ImportRecord -Context $context
+    # A crashed earlier run may have left a journal: render its report first.
+    try { Complete-ImportLeftoverJournal -Context $context }
+    catch { Write-Warning "A journal of an earlier run could not be rendered: $($_.Exception.Message)" }
 
-    # Dry run unless -Execute was given on the command line. Profiles cannot
-    # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
-    if ($Options.run.execute) {
-        $validCount = @($context.Records | Where-Object Status -EQ 'Valid').Count
-        $site = if ($Options.connection.connection) { $Options.connection.connection.Url } else { $Options.siteUrl }
-        $target = "list '$($Options.listName)' at $site"
-        if ($Cmdlet.ShouldProcess($target, "Create $validCount list item(s)")) {
-            $context.IsDryRun = $false
-            Complete-ImportUserResolution -Context $context
-            Write-ImportRecord -Context $context
-            $context.FailedRecordsPath = Write-ImportFailedRecord -Context $context
+    # From here on every run writes a report, also when it aborts.
+    try {
+        Read-ImportSource -Context $context
+        $context.Connection = Connect-ImportTarget -Context $context
+        Get-ImportTargetSchema -Context $context
+        Invoke-ImportMapping -Context $context
+        ConvertTo-ImportValue -Context $context
+        Test-ImportRecord -Context $context
+
+        # Dry run unless -Execute was given on the command line. Profiles cannot
+        # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
+        if ($Options.run.execute) {
+            $validCount = @($context.Records | Where-Object Status -EQ 'Valid').Count
+            $site = if ($Options.connection.connection) { $Options.connection.connection.Url } else { $Options.siteUrl }
+            $target = "list '$($Options.listName)' at $site"
+            if ($Cmdlet.ShouldProcess($target, "Create $validCount list item(s)")) {
+                $context.IsDryRun = $false
+                Complete-ImportUserResolution -Context $context
+                Start-ImportJournal -Context $context
+                Write-ImportRecord -Context $context
+                $context.FailedRecordsPath = Write-ImportFailedRecord -Context $context
+            }
         }
-    }
 
-    # The dry run skips the write stage only; everything before it ran.
-    $context.Output = New-ImportRunOutput -Context $context
-    if ($context.IsDryRun) { Write-ImportRunSummary -Output $context.Output }
+        # The dry run skips the write stage only; everything before it ran.
+        $context.Output = New-ImportRunOutput -Context $context
+        if ($context.IsDryRun) {
+            Write-ImportRunSummary -Output $context.Output -IncludeValues:([bool] $Options.run.includeValuesInReport)
+        }
+    } catch {
+        $context.RunStatus = 'Aborted'
+        $context.AbortReason = $_.Exception.Message
+        try {
+            $context.ReportPath = Write-ImportReport -Context $context
+        } catch {
+            Write-Warning "The report of the aborted run $($context.RunId) could not be written: $($_.Exception.Message)"
+        } finally {
+            Stop-ImportJournal -Context $context
+        }
+        throw
+    }
 
     $context.ReportPath = Write-ImportReport -Context $context
 
@@ -106,6 +139,7 @@ function New-ImportResult {
 
     $result = [ordered]@{
         PSTypeName = 'SPListImport.ImportResult'
+        RunId      = $Context['RunId']
         IsDryRun   = $Context.IsDryRun
         Source     = $Context.Options.source.path
         Format     = $Context.Format
@@ -117,6 +151,7 @@ function New-ImportResult {
         $result[$status] = @($Context.Records | Where-Object Status -EQ $status).Count
     }
     $result.ReportPath = $Context.ReportPath
+    $result.ReportFiles = @($Context['ReportFiles'])
     $result.FailedRecordsPath = $Context.FailedRecordsPath
 
     [pscustomobject] $result

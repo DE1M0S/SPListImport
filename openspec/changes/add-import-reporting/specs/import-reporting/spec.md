@@ -67,7 +67,7 @@ Every run SHALL write a JSON report that contains all run metadata, counts, reco
 - **THEN** the file validates against `schemas/import-report.schema.json` for its `reportVersion`
 
 ### Requirement: CSV reports
-Every run SHALL write a records CSV (one row per record entry: run ID, locator, status, item ID, issue codes, first error message), an issues CSV (one row per issue: run ID, locator, severity, code, field, message), and, if any record has status `Failed` or `Unknown`, a CSV that lists only those records.
+Every run SHALL write a records CSV (one row per record entry: run ID, locator, status, item ID, issue codes, first error message), an issues CSV (one row per issue: run ID, locator, severity, code, field, message), and, if any record has status `Failed` or `Unknown`, a CSV that lists only those records. That CSV is the failed-records file of `import-execution`, named with the run ID like the other report files.
 
 #### Scenario: Failed records listed separately
 - **WHEN** a real import ends with 2 `Failed` and 1 `Unknown` record
@@ -85,7 +85,7 @@ When the user requests the XLSX report (the `-XlsxReport` switch), the run SHALL
 - **THEN** a workbook with the sheets `Summary`, `Records` and `Issues` is written next to the JSON and CSV reports
 
 ### Requirement: No source values by default
-By default, reports and log output SHALL NOT contain source field values or converted values. Issue messages SHALL describe the problem without quoting the value. Only when the user opts in to including values SHALL each issue carry the offending field's source value.
+By default, reports and log output SHALL NOT contain source field values or converted values. Issue messages SHALL describe the problem without quoting the value. Only when the user opts in to including values SHALL each issue carry the offending field's source value, and a dry run show the converted values. The failed-records file is the one exception (next requirement).
 
 #### Scenario: Default invalid e-mail
 - **WHEN** a User field value cannot be resolved and values are not opted in
@@ -94,6 +94,13 @@ By default, reports and log output SHALL NOT contain source field values or conv
 #### Scenario: Values opted in
 - **WHEN** the same import runs with values opted in
 - **THEN** the issue additionally carries the source value of that field
+
+### Requirement: Failed-records file holds source values
+The failed-records file of `import-execution` exists to correct and re-import the failed records. It SHALL contain their original source values whether or not values are opted in, and it SHALL be written only after a real import with `Failed` or `Unknown` records.
+
+#### Scenario: Failed-records file
+- **WHEN** a real import ends with a `Failed` record and values are not opted in
+- **THEN** the other report files contain no source values, and the failed-records file contains that record's original source values
 
 ### Requirement: No secrets in reports and logs
 Reports and log output SHALL NOT contain passwords, client secrets, access tokens, certificate private keys or connection strings. The effective options in the report SHALL include the authentication method name only.
