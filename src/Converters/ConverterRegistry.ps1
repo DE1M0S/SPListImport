@@ -2,8 +2,9 @@
 #
 # The engine never switches on field types. It asks this registry for the
 # converter of a field's type, so a new type is one converter plus one
-# registration here. Resolvers (add-field-resolvers) register in the same
-# registry with -RequiresConnection.
+# registration here. Resolvers (field-resolvers) register in the same
+# registry with -RequiresConnection and a bulk -Resolver; their converter is
+# ConvertTo-ImportResolvedFieldValue (contract in ResolverCache.ps1).
 #
 # Converter contract (design D1):
 #   <converter> -Value <neutral, non-null> -Field <field descriptor> -Settings <conversion settings>
@@ -25,12 +26,17 @@ function Register-ImportValueConverter {
         [Parameter(Mandatory)] [object] $Converter,
 
         # The converter needs a SharePoint connection (resolvers).
-        [switch] $RequiresConnection
+        [switch] $RequiresConnection,
+
+        # Bulk resolver command name or scriptblock (resolvers only): called
+        # once per field with the distinct values (field-resolvers D1).
+        [object] $Resolver
     )
     $script:ImportValueConverters[$Type] = [pscustomobject]@{
         Type               = $Type
         Converter          = $Converter
         RequiresConnection = [bool] $RequiresConnection
+        Resolver           = $Resolver
     }
 }
 
@@ -71,5 +77,20 @@ $script:BuiltInValueConverters = [ordered]@{
 }
 foreach ($type in $script:BuiltInValueConverters.Keys) {
     Register-ImportValueConverter -Type $type -Converter $script:BuiltInValueConverters[$type]
+}
+Remove-Variable -Name type
+
+# Built-in resolvers (field-resolvers): they read SharePoint.
+$script:BuiltInValueResolvers = [ordered]@{
+    User                   = 'Resolve-ImportUserValue'
+    UserMulti              = 'Resolve-ImportUserValue'
+    Lookup                 = 'Resolve-ImportLookupValue'
+    LookupMulti            = 'Resolve-ImportLookupValue'
+    TaxonomyFieldType      = 'Resolve-ImportTaxonomyValue'
+    TaxonomyFieldTypeMulti = 'Resolve-ImportTaxonomyValue'
+}
+foreach ($type in $script:BuiltInValueResolvers.Keys) {
+    Register-ImportValueConverter -Type $type -Converter 'ConvertTo-ImportResolvedFieldValue' -RequiresConnection `
+        -Resolver $script:BuiltInValueResolvers[$type]
 }
 Remove-Variable -Name type

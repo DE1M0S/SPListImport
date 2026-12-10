@@ -127,3 +127,57 @@ None. This is greenfield code.
 
 - The exact cap for prefetching lookup lists (5,000) may be tuned after
   performance tests. This does not change behavior, only round trips.
+
+## Implementation notes (2026-12-10)
+
+- **Where resolution runs:** in the conversion stage, not in validation.
+  Resolvers register in the converter registry
+  (`Register-ImportValueConverter -RequiresConnection -Resolver <bulk resolver>`);
+  their converter is the shared `ConvertTo-ImportResolvedFieldValue`. The
+  conversion stage runs before validation and before any write, in dry runs
+  too, so the guarantee of "Resolution before any write" holds unchanged.
+- **Two phases (D1):** `Initialize-ImportResolution` collects the distinct
+  items per resolver field (after multi-value splitting) and calls the bulk
+  resolver once; per-record conversion then reads the cache
+  (`Invoke-ImportResolution`). A converter called without the first phase
+  (for example in a test) resolves through the same cache, so every value is
+  still looked up at most once per field and run. The cache
+  (`New-ImportResolverCache`) lives in the conversion settings.
+- **Pending users (D2):** a picker hit that is not a site user is a
+  `SPListImport.PendingUser` value (login name only) with the warning
+  `user-will-be-added`. `Complete-ImportUserResolution` runs in the engine
+  after the confirmation, right before `Write-ImportRecord`, never in a dry
+  run. It calls `New-PnPUser` once per distinct user of `Valid` records,
+  replaces the pending values by IDs, and lists the additions in
+  `Context.UserAdditions` for the report (import-reporting). A record whose
+  user cannot be added is `Failed` with `user-ensure-failed`.
+- **People picker:** `clientPeoplePickerResolveUser`, principal type users
+  (plus security groups for people-and-groups fields). Only exact matches
+  count (resolved entity, or suggestions whose key or e-mail equals the
+  value); similar-name suggestions are ignored, so an unknown address is
+  `user-not-found`, not `user-ambiguous`.
+- **Group names** match the site group's name ignoring case (SharePoint group
+  names are unique ignoring case). In a people-only field, a group name is
+  `user-identifier-invalid` without loading the groups.
+- **Selection group:** the descriptor holds the group ID
+  (`UserSelectionGroup`); members come from `Get-PnPGroupMember -Group <id>`.
+  A user not yet in the site cannot be a member, so it is
+  `user-not-in-selection-group`.
+- **Lookup key field types:** Text, Number, Integer, Choice and Counter (ID).
+  Run errors: `LookupKeyFieldInvalid` (missing or wrong type) and
+  `LookupListNotFound` (lookup list not in the connected site; lookups into
+  lists of other subsites are a documented V1 limitation). Numeric keys
+  parse source text with the `culture` option, then invariant. The warning
+  for a non-indexed key on a large list is a run warning (`Write-Warning`),
+  once per field, not a record issue.
+- **Term sets (D4):** `Get-PnPTermSet`/`Get-PnPTerm -TermSet` need the term
+  group, so the group is found first (`Get-PnPTermGroup -Includes TermSets`),
+  then `Get-PnPTerm -TermSet -TermGroup -IncludeChildTerms -IncludeDeprecated`
+  loads the tree. Run error `TermSetUnavailable` when the term set is missing
+  or the term store cannot be read. Labels are compared after mapping the
+  full-width `&` and `"` that SharePoint stores. A path matches the end of a
+  term's path, and a single label is a one-segment path, so the anchor needs
+  no special path rules. Terms with the same ID (reused terms) count once.
+- **Integration tests** (tasks 2.5, 3.3, 4.3) are written in
+  `tests/Integration/FieldResolvers.Tests.ps1` but have not run: they need
+  the test tenant. They stay unchecked until they have run.

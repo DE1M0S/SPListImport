@@ -8,6 +8,9 @@ commit tenant URLs, client IDs or credentials. Configure them in your shell.
 $env:SPLISTIMPORT_IT_SITEURL  = 'https://<tenant>.sharepoint.com/sites/<test-site>'
 $env:SPLISTIMPORT_IT_CLIENTID = '<app registration client ID>'
 $env:SPLISTIMPORT_IT_LIST     = 'SPListImport Schema Test'   # optional, this is the default
+# optional, for FieldResolvers.Tests.ps1 (fictional examples; use your test tenant's values):
+$env:SPLISTIMPORT_IT_USER = 'adele.vance@<tenant domain>'      # a user who can be picked in the site
+$env:SPLISTIMPORT_IT_TERM = 'Germany'                          # default label of a term in ItTaxonomy's term set
 # optional, for app-only instead of interactive sign-in:
 $env:SPLISTIMPORT_IT_TENANT     = '<tenant>.onmicrosoft.com'
 $env:SPLISTIMPORT_IT_THUMBPRINT = '<certificate thumbprint>'
@@ -47,3 +50,18 @@ if you like.
 
 The test checks the descriptors and that the list's fields, field XML and
 content types are the same before and after schema discovery.
+
+## `FieldResolvers.Tests.ps1`
+
+Uses the same test list. It needs:
+
+- `ItLookup`'s lookup list with at least one item whose title is unique
+  (ignoring case);
+- `SPLISTIMPORT_IT_USER`: the e-mail address of a user who can be picked in
+  the site (the user tests are skipped without it);
+- `SPLISTIMPORT_IT_TERM`: the default label (or a path such as
+  `Europe > Germany`) of a term of `ItTaxonomy`'s term set that is available
+  for tagging and unique (the term test is skipped without it).
+
+It resolves an existing and an unknown user, one lookup value and one term
+in dry-run mode, and checks that the site's users are unchanged afterwards.

@@ -1,7 +1,8 @@
 # Conversion stage (value-conversion): converts the mapped source values of
 # every record by target field type into $record.Values. Conversion problems
-# become record issues; they never stop the run. Resolvers
-# (add-field-resolvers) run through the same registry.
+# become record issues; they never stop the run. Resolvers (field-resolvers)
+# run through the same registry: their distinct values are resolved in bulk
+# first (Initialize-ImportResolution), so per-record conversion reads a cache.
 
 function ConvertTo-ImportValue {
     # Stage 4: convert source values by target field type.
@@ -14,13 +15,16 @@ function ConvertTo-ImportValue {
     $options = $Context.Options
     $timeZone = if ($Context.Schema -and $Context.Schema.TimeZone) { $Context.Schema.TimeZone.TimeZoneInfo } else { $null }
     $settings = New-ImportConversionSetting -Culture $options.options.culture -DateFormats $options.options.dateFormats `
-        -MultiValueDelimiter $options.options.multiValueDelimiter -TimeZone $timeZone -Connection $Context.Connection
+        -MultiValueDelimiter $options.options.multiValueDelimiter -TimeZone $timeZone -Connection $Context.Connection `
+        -LookupKeyFields $options.options.lookupKeyFields
 
     $fieldsByName = @{}
     foreach ($field in @($Context.Schema.Fields)) { $fieldsByName[$field.InternalName] = $field }
     $targets = @(foreach ($row in @(Get-ImportMappedRow -Mapping $Context.Mapping)) {
             [pscustomobject]@{ SourceField = $row.SourceField; Field = $fieldsByName[$row.TargetInternalName] }
         })
+
+    Initialize-ImportResolution -Records @($Context.Records) -Targets $targets -Settings $settings
 
     $converted = 0
     $withErrors = 0
