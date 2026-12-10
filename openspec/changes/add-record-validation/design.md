@@ -104,3 +104,46 @@ a required field with a default is satisfied. Validation therefore checks
 ## Migration Plan
 
 None. This is greenfield code.
+
+## Implementation notes (2026-12-10)
+
+- **File:** `src/Core/ValidationStage.ps1` (replacing the stub), not
+  `ValidationEngine.psm1`: the module dot-sources internal `.ps1` files, and
+  the stage functions live in one module.
+- **Conversion is not repeated (D1):** conversion and resolution run in the
+  conversion stage just before validation; validation reads `Record.Values`
+  and the issues already on the record. Records with `Status = Empty` are
+  skipped.
+- **Overlap with column-mapping:** the archived `column-mapping` spec stops
+  a run with a non-writable target in every run (`MappingInvalid`) and a
+  real import with an unmapped required field (`MappingIncomplete`), while a
+  dry run continues. Validation keeps both checks as safety nets
+  (`MappedFieldNotWritable`, `RequiredFieldUnmapped`). The requirement
+  "Required fields must be mapped" was reworded before implementation: a
+  dry run does not stop, but every non-empty record gets
+  `required-value-missing` for the unmapped field, so the dry run shows the
+  records as invalid instead of valid.
+- **Required values:** not raised for a field whose value failed to convert
+  (that conversion error is already on the record).
+- **Text length:** a Text field without `MaxLength` uses 255. Choice
+  fill-in: items not among the field's choices, 255 characters.
+- **Comparison keys (D2):** `ConvertTo-ImportComparisonKey` handles both
+  converted values and list item values: trimmed lower-case text, invariant
+  numbers, UTC date-times (`[datetime]` from CSOM and the converters' UTC
+  strings), `LookupId` for lookup and user values, sorted lists. Pending
+  users (not yet in the site) are compared by login name and not queried.
+- **List queries (D3):** `Get-ImportListItemMatch`, CAML `<In>` with 500
+  values per query, `ViewFields` ID + the field (+ the other duplicate
+  fields); lookups and users with `LookupId='TRUE'`, date-times with
+  `IncludeTimeValue` and `StorageTZ`. The schema's list object now carries
+  `ItemCount` for the threshold check.
+- **Duplicate detection (D5):** also skipped against the list (with a
+  warning) when the first field holds several values. A field of
+  `duplicateCheckFields` that is not mapped stops the run
+  (`DuplicateCheckFieldInvalid`). The validation summary line counts the
+  possible duplicates when the option is set.
+- `duplicateCheckFields` already exists in the profile schema and the
+  options (import-profiles); nothing to add there.
+- **Integration test** (task 4.4) is written in
+  `tests/Integration/RecordValidation.Tests.ps1` (new test field `ItCode`)
+  but has not run: it needs the test tenant.
