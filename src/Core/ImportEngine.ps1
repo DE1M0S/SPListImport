@@ -21,6 +21,8 @@
 #   Schema      target list schema: List, Fields (descriptors), TimeZone,
 #               CanAddItems (set by the schema discovery stage)
 #   Mapping     Rows, Issues, HasErrors (set by the mapping stage)
+#   UserAdditions  users added to the site during a real import, before the
+#               first write (field-resolvers; Complete-ImportUserResolution)
 #   ReportPath  path of the main report (set by the report stage)
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
@@ -49,6 +51,7 @@ function Invoke-ImportEngine {
         AuthenticationMethod = $null
         Schema     = $null
         Mapping    = $null
+        UserAdditions = [System.Collections.Generic.List[object]]::new()
         ReportPath = $null
     }
 
@@ -71,6 +74,7 @@ function Invoke-ImportEngine {
         $target = "list '$($Options.listName)' at $site"
         if ($Cmdlet.ShouldProcess($target, "Create $validCount list item(s)")) {
             $context.IsDryRun = $false
+            Complete-ImportUserResolution -Context $context
             Write-ImportRecord -Context $context
         }
     }

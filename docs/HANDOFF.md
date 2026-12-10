@@ -30,6 +30,25 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 4): Field resolvers
+
+- **Done:** `add-field-resolvers` is at 12/15 tasks: resolvers for people,
+  lookup and managed metadata fields with a per-run cache, the real-import
+  user ensure (`Complete-ImportUserResolution`), `docs/resolvers.md`. The
+  pipeline still stops at `Test-ImportRecord` (`StageNotImplemented`).
+- **Open:** tasks 2.5, 3.3, 4.3 (integration tests written in
+  `tests/Integration/FieldResolvers.Tests.ps1`, not run). Archive the change
+  only after they have run, like schema discovery.
+- **State of the tree:** branch `feat/field-resolvers`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. Start `add-record-validation` on a new branch from `main`. It sets
+     `Valid`/`Invalid`; `Complete-ImportUserResolution` relies on `Valid`.
+  2. When the test tenant is available: run `tests/Integration/` and archive
+     `add-sharepoint-connection-and-schema-discovery` and
+     `add-field-resolvers`.
+  3. `add-import-reporting` must list `Context.UserAdditions`.
+
 ### 2026-12-10 (part 3): Value conversion archived
 
 - **Done:** `add-value-converters` is archived; the living spec

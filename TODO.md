@@ -28,11 +28,19 @@ None open.
          test is written but has not run: needs the test tenant). Archive
          after it has run.
       5. ~~`add-column-mapping`~~: archived 2026-12-10 (see Done).
-      6. ~~`add-value-converters`~~: archived 2026-12-10 (see Done). Next:
-         `add-field-resolvers` → `add-record-validation`
+      6. ~~`add-value-converters`~~: archived 2026-12-10 (see Done).
+         `add-field-resolvers`: implemented on `feat/field-resolvers` except
+         tasks 2.5, 3.3 and 4.3 (integration tests written, not run: need the
+         test tenant). Archive after they have run, like step 4.
+         Next: `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
+- [ ] **Run the opt-in integration tests against the test tenant**
+      (`tests/Integration/`, see its README): `SchemaDiscovery.Tests.ps1`
+      (schema discovery task 3.1) and `FieldResolvers.Tests.ps1` (field
+      resolvers tasks 2.5, 3.3, 4.3; needs `SPLISTIMPORT_IT_USER` and
+      `SPLISTIMPORT_IT_TERM`). Then archive both changes. `[todo-only]`
 - [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
       contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
       `add-dry-run-and-import-execution` and needs the integration test list.
@@ -78,6 +86,24 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-field-resolvers`** (12/15 tasks; the
+      three integration tests are written but need the tenant).
+      - Resolvers for User/UserMulti, Lookup/LookupMulti and
+        TaxonomyFieldType/TaxonomyFieldTypeMulti, registered in the converter
+        registry with `-RequiresConnection -Resolver`.
+      - Two-phase resolution with a per-run cache (`ResolverCache.ps1`):
+        one bulk call per field for the distinct values, misses cached.
+      - Users: e-mail/UPN/claims only, site users then the people picker
+        (exact matches only), groups in people-and-groups fields, selection
+        group check, `user-will-be-added`; `Complete-ImportUserResolution`
+        adds them only in a real import, before the first write.
+      - Lookups: `lookupKeyFields` or the display field; prefetch up to 5,000
+        items, CAML `<In>` batches above; run errors for unusable key fields.
+      - Taxonomy: term set via its term group, anchor subtree, labels, paths,
+        GUIDs; ambiguous, deprecated, not-available errors; never creates terms.
+      - 78 tests in `tests/Unit/Converters/FieldResolvers.Tests.ps1`;
+        `docs/resolvers.md`; `tests/Integration/FieldResolvers.Tests.ps1`.
 
 - [x] **2026-12-10: Archived `add-value-converters`** after PR #10 was merged
       (`7a95cc6`). New main spec `openspec/specs/value-conversion/`

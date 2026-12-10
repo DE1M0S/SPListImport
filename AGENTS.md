@@ -99,7 +99,8 @@ docs/
   SESSION_LOG.md          full-detail chronological session log
   SESSION_CLOSE.md        end-of-session checklist
   architecture/           how the parts fit (e.g. source-adapters.md)
-  sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md   user docs
+  sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md,
+                          resolvers.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)

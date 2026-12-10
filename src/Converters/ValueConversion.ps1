@@ -42,7 +42,8 @@ function Get-ImportCulture {
 
 function New-ImportConversionSetting {
     # The settings converters read: culture, date formats, multi-value
-    # delimiter and the site's time zone (schema discovery).
+    # delimiter, the site's time zone (schema discovery), and for resolvers
+    # the connection, lookupKeyFields and the run's resolver cache.
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Creates an in-memory object only.')]
@@ -51,7 +52,8 @@ function New-ImportConversionSetting {
         [AllowNull()] [string[]] $DateFormats = @(),
         [AllowNull()] [string] $MultiValueDelimiter = ';',
         [AllowNull()] [System.TimeZoneInfo] $TimeZone,
-        [AllowNull()] $Connection
+        [AllowNull()] $Connection,
+        [AllowNull()] [System.Collections.IDictionary] $LookupKeyFields
     )
     [pscustomobject]@{
         Culture             = Get-ImportCulture -Name $Culture
@@ -59,6 +61,8 @@ function New-ImportConversionSetting {
         MultiValueDelimiter = if ($MultiValueDelimiter) { $MultiValueDelimiter } else { ';' }
         TimeZone            = $TimeZone
         Connection          = $Connection
+        LookupKeyFields     = if ($LookupKeyFields) { $LookupKeyFields } else { @{} }
+        Cache               = New-ImportResolverCache
     }
 }
 

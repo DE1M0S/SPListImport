@@ -7,6 +7,71 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 4): add-field-resolvers implemented
+
+**Context:** the user merged PR #11 (`cdc0015`) and said "weiter!" ("go
+on!"). Work is on `feat/field-resolvers`.
+
+### What was built
+
+- `src/Converters/ResolverCache.ps1`: per-run cache (`Entries` for value
+  resolutions, hits and misses; `Data` for site users, groups, lookup
+  indexes, term sets), the resolver contract (`-Values -Field -Settings` →
+  one `New-ImportResolution` per value), `Invoke-ImportResolution`,
+  the shared converter `ConvertTo-ImportResolvedFieldValue`, and phase 1
+  `Initialize-ImportResolution` (distinct items per resolver field).
+- `src/Converters/UserResolver.ps1`: identifier check, site users
+  (`Get-PnPUser`), people picker (`Invoke-PnPSPRestMethod`,
+  `clientPeoplePickerResolveUser`), site groups (`Get-PnPGroup`), selection
+  group (`Get-PnPGroupMember`), pending users, and
+  `Complete-ImportUserResolution` (`New-PnPUser`, real import only).
+- `src/Converters/LookupResolver.ps1`: key field from `lookupKeyFields` or
+  the display field; prefetch ≤ 5,000 items; CAML `<In>` batches of 500.
+- `src/Converters/TaxonomyResolver.ps1`: term group lookup, term tree
+  flattening with ancestor chains, anchor filter, label/path/GUID matching.
+- Registry: `-Resolver` parameter and six built-in resolver registrations.
+  Settings: `LookupKeyFields` and `Cache`. Stage: phase 1 before the record
+  loop. Engine: `Complete-ImportUserResolution` after confirmation, before
+  `Write-ImportRecord`; context key `UserAdditions`.
+- Tests: `tests/Unit/Converters/FieldResolvers.Tests.ps1` (78); engine test
+  checks the ensure step's position and that a dry run skips it. The
+  `User` stand-in in `SchemaDiscovery.Tests.ps1` is gone.
+- `tests/Integration/FieldResolvers.Tests.ps1` + README section (new env
+  vars `SPLISTIMPORT_IT_USER`, `SPLISTIMPORT_IT_TERM`); not run.
+- `docs/resolvers.md`; `docs/conversion.md` links to it; AGENTS.md doc list.
+
+### Decisions (recorded in design.md implementation notes)
+
+- Resolution runs in the conversion stage through the registry, not in
+  validation. It is still before any write and in dry runs. Rejected: a
+  separate resolver stage (the registry already gives per-type dispatch).
+- Only exact people-picker matches count, so an unknown address is
+  `user-not-found`, never `user-ambiguous` because of similar suggestions.
+- Group names match ignoring case.
+- Lookup lists must be in the connected site (`LookupListNotFound`
+  otherwise); other subsites are a documented V1 limitation.
+- The non-indexed key warning is a run warning, once per field.
+- Paths match the end of a term's path; a label is a one-segment path.
+- A user who cannot be added makes the record `Failed`
+  (`user-ensure-failed`); `UserAdditions` is for the report change.
+
+### Problems found and fixed
+
+- Pester 6 rejects `BeforeEach` at the file root: the mocks moved into a
+  `Register-ResolverMock` helper called from each `Describe`.
+- `$x = if (...) { @() }` assigns `$null`, not an empty array; fixed with
+  `@(if ...)` and explicit assignments.
+- A function returning `, $array` wrapped in `@(...)` by the caller gave a
+  one-element array of arrays (term records); it now returns the items.
+- `$matches` was used as a variable name (automatic variable); renamed.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 499 passed,
+  0 failed, 1 skipped; OpenSpec validate 16 passed).
+
+---
+
 ## 2026-12-10 (part 3): add-value-converters archived
 
 **Context:** the user merged PR #10 (`7a95cc6`) and said "go". Work is on

@@ -42,6 +42,9 @@ Describe 'Import engine' {
                 $record.Status = if ($record.Planned -in 'Empty', 'Invalid') { $record.Planned } else { 'Valid' }
             }
         }
+        Mock -ModuleName SPListImport Complete-ImportUserResolution {
+            Add-PnPMockCall -Command 'Complete-ImportUserResolution' -Parameter @{ IsDryRun = $Context.IsDryRun }
+        }
         Mock -ModuleName SPListImport Write-ImportRecord {
             $unvalidated = @($Context.Records | Where-Object { $null -eq $_.Status }).Count
             Add-PnPMockCall -Command 'Write-ImportRecord' -Parameter @{ Unvalidated = $unvalidated }
@@ -79,6 +82,9 @@ Describe 'Import engine' {
 
             $calls = Get-StageCall
             $calls.IndexOf('Write-ImportRecord') | Should -BeGreaterThan $calls.IndexOf('Test-ImportRecord')
+            # Users not yet in the site are added after confirmation, right before the first write.
+            $calls.IndexOf('Complete-ImportUserResolution') | Should -Be ($calls.IndexOf('Write-ImportRecord') - 1)
+            (Get-PnPMockCall -Command 'Complete-ImportUserResolution').Parameters.IsDryRun | Should -BeFalse
             $calls.IndexOf('Write-ImportRecord') | Should -BeLessThan $calls.IndexOf('Write-ImportReport')
             (Get-PnPMockCall -Command 'Write-ImportRecord').Parameters.Unvalidated | Should -Be 0
             @(Get-PnPMockCall -Command 'Add-PnPListItem').Count | Should -Be 500

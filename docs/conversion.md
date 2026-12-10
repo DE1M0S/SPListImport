@@ -158,5 +158,5 @@ description, the address is shown. The address must be an absolute `http`,
 | `choice-fill-in` | Warning | Choice, MultiChoice |
 | `url-invalid` | Error | URL |
 
-User, Lookup and Managed Metadata fields need SharePoint lookups; they are
-added by the field resolvers (`add-field-resolvers`).
+Person, lookup and managed metadata fields are resolved against SharePoint;
+their value forms and issue codes are in [resolvers.md](resolvers.md).
