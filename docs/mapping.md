@@ -4,8 +4,7 @@ The column mapping decides which source column fills which SharePoint field.
 It needs no configuration: the importer matches the source columns against
 the target list's schema on its own. A manual mapping is only needed where
 the automatic match is wrong, ambiguous or missing. Normative behavior: the
-`column-mapping` spec (`openspec/changes/add-column-mapping/specs/` until the
-change is archived, then `openspec/specs/column-mapping/`).
+[`column-mapping` spec](../openspec/specs/column-mapping/spec.md).
 
 ## Automatic matching
 
