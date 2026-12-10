@@ -18,7 +18,7 @@ and validation. It is insert-only, with dry run as the default.
 2. **Current State** below, then [`../TODO.md`](../TODO.md) for the backlog.
 3. [`../CONTRIBUTING.md`](../CONTRIBUTING.md): branches, commits, the
    "done" checklist, when an OpenSpec change is required.
-4. Requirements: the 16 active changes in [`../openspec/changes/`](../openspec/changes/)
+4. Requirements: the active changes in [`../openspec/changes/`](../openspec/changes/)
    (`npx openspec list`). Living specs go to `../openspec/specs/` as changes
    are archived. The original German requirements (`req-de.md`) were deleted
    once fully covered. Read them with `git show 7337795:req-de.md`.
@@ -29,6 +29,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 ## Current State
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
+
+### 2026-12-10: Column mapping archived
+
+- **Done:** `add-column-mapping` is archived, and the living spec
+  `column-mapping` now exists. Repaired three broken headings in
+  `SESSION_LOG.md`.
+- **State of the tree:** branch `chore/archive-column-mapping`, pushed, with
+  a PR against `main`. The user merges.
+- **Next session should:** start `add-value-converters` (TODO P1 step 6) on
+  a new branch from `main`. Still open: the integration test of
+  `add-sharepoint-connection-and-schema-discovery` (needs the tenant).
 
 ### 2026-12-09 (part 9): Column mapping
 
@@ -44,8 +55,7 @@ Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
   invalid manual mappings throw `MappingInvalid` in every run; coverage
   errors throw `MappingIncomplete` only with `-Execute`; ambiguous and
   conflict are warnings.
-- **State of the tree:** branch `feat/column-mapping`, pushed, with a PR
-  against `main`. The user merges.
+- **State of the tree:** branch `feat/column-mapping`, merged as PR #8.
 - **Next session should:**
   1. After the merge, archive `add-column-mapping` in its own PR.
   2. Then `add-value-converters` (TODO P1 step 6). It reads

@@ -27,8 +27,7 @@ None open.
          `feat/sharepoint-schema-discovery` except task 3.1 (the integration
          test is written but has not run: needs the test tenant). Archive
          after it has run.
-      5. `add-column-mapping`: implemented on `feat/column-mapping`
-         (11/11 tasks). Archive after the PR is merged.
+      5. ~~`add-column-mapping`~~: archived 2026-12-10 (see Done).
       6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
@@ -78,6 +77,11 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Archived `add-column-mapping`** after PR #8 was merged
+      (`f95c642`). New main spec `openspec/specs/column-mapping/`
+      (9 requirements, 17 scenarios). Archive:
+      `openspec/changes/archive/2026-12-10-add-column-mapping/`.
 
 - [x] **2026-12-09: Implemented `add-column-mapping`** (11/11 tasks;
       archive after merge).

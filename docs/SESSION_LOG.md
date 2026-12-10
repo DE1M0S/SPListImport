@@ -7,6 +7,19 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10: add-column-mapping archived
+
+- PR #8 was merged (`f95c642`). `add-column-mapping` was archived to
+  `openspec/changes/archive/2026-12-10-add-column-mapping/` on branch
+  `chore/archive-column-mapping`.
+- **Spec sync:** ADDED-only delta, so a new main spec
+  `openspec/specs/column-mapping/` (9 requirements, 17 scenarios, counts
+  match the delta). `openspec validate --specs --strict`: 5/5 pass.
+- `docs/mapping.md` now links to the living spec.
+- **Fix:** three headings in this log (parts 5, 6 and 7) had lost their
+  `## 2026-12-09 (part N)` prefix in commit `c667f91` and read only
+  `: <title>`. Restored, with the part numbers from `HANDOFF.md`.
+
 ## 2026-12-09 (part 9): add-column-mapping implemented
 
 **Context:** the user merged PR #7 (`0b47596`). Work is on branch
@@ -142,7 +155,8 @@ are done. No user questions were needed.
 - Task 3.1: run `tests/Integration/SchemaDiscovery.Tests.ps1` against a real
   test list. It needs the integration environment (TODO P1, user). Until
   then the change is not archived.
-: add-import-profiles archived
+
+## 2026-12-09 (part 7): add-import-profiles archived
 
 - PR #5 was merged (`2d739aa`). `add-import-profiles` was archived to
   `openspec/changes/archive/2026-12-09-add-import-profiles/` on branch
@@ -151,7 +165,8 @@ are done. No user questions were needed.
   `openspec/specs/import-profiles/` (11 requirements, 14 scenarios, counts
   match the delta). `openspec validate --specs --strict`: 4/4 pass.
 - `docs/profiles.md` now links to the living spec.
-: add-import-profiles implemented
+
+## 2026-12-09 (part 6): add-import-profiles implemented
 
 **Context:** the user merged PR #4. Work moved to branch
 `feat/import-profiles`, and `/openspec-apply-change add-import-profiles` was
@@ -217,7 +232,8 @@ run (10/10 tasks).
   profile check; lint; OpenSpec).
 - Negative test: setting `batchSize` 0 in `profiles/example.json` made the
   profile check fail (exit 1). The file was restored byte for byte.
-: First three changes archived; living specs created
+
+## 2026-12-09 (part 5): First three changes archived; living specs created
 
 **Context:** the user merged PR #2 (`323a141`) and PR #3 (`3e99861`). The
 local branches `feat/module-skeleton` and `feat/source-adapters` were
