@@ -3,7 +3,12 @@
 # Record
 #   Locator : { Source; Display; Parts }   Source = file name only, never the path
 #   Fields  : ordered dictionary name -> neutral value
-#   Issues  : list of { Severity; Code; Field; Message }   (never contains values)
+#   Issues  : list of { Severity; Code; Field; Message; Value }. Message never
+#             contains a source value. Value (optional) is the offending value,
+#             kept apart so that reports include it only on opt-in
+#             (import-reporting D5).
+#   Values  : $null until the conversion stage sets it: ordered dictionary
+#             target internal name -> SharePoint-ready value (null values left out)
 #   Status  : $null until set (Empty here; Invalid/Valid by validation;
 #             Created/Failed/Unknown by the write stage)
 #
@@ -38,6 +43,7 @@ function New-SourceRecord {
         Locator    = [pscustomobject]@{ Source = $Source; Display = $Display; Parts = $partsCopy }
         Fields     = $Fields
         Issues     = [System.Collections.Generic.List[object]]::new()
+        Values     = $null
         Status     = $null
     }
 }
@@ -61,7 +67,11 @@ function Add-SourceRecordIssue {
         [string] $Field,
 
         [ValidateSet('Error', 'Warning')]
-        [string] $Severity = 'Error'
+        [string] $Severity = 'Error',
+
+        # The offending value; never part of Message (import-reporting D5).
+        [AllowNull()]
+        [object] $Value
     )
 
     $Record.Issues.Add([pscustomobject]@{
@@ -69,6 +79,7 @@ function Add-SourceRecordIssue {
             Code     = $Code
             Field    = $Field
             Message  = $Message
+            Value    = $Value
         })
 }
 

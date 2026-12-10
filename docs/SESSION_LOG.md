@@ -7,6 +7,72 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 2): add-value-converters implemented
+
+**Context:** the user merged PR #9 (`329d388`) and said "Go". Work is on
+branch `feat/value-converters`, applied with `/openspec-apply-change`. All 12
+tasks are done. No user questions were needed.
+
+### What was built
+
+- `src/Converters/ConverterRegistry.ps1`: entries `{ Type, Converter,
+  RequiresConnection }`, `Get-ImportValueConverter`, and the built-in
+  registrations by command name (load-order independent).
+- `src/Converters/ValueConversion.ps1`: `New-ImportConversionIssue`,
+  `New-ImportConversionResult`, `New-ImportConversionSetting`,
+  `ConvertTo-ImportInvariantText`, `Get-ImportValueItem` and the dispatcher
+  `ConvertTo-ImportFieldValue` with the shared rules.
+- One file per converter: Text/Note, Number/Integer/Currency, Boolean,
+  DateTime, Choice/MultiChoice, URL.
+- `ConversionStage.ps1`: replaces the stub. It converts each non-empty record
+  into `Record.Values`, adds issues to the record, and writes a summary on the
+  information stream (tag `Conversion`).
+- `SourceRecord.ps1`: records have `Values`; `Add-SourceRecordIssue` takes an
+  optional `-Value`.
+- Tests: `tests/Unit/Converters/ValueConversion.Tests.ps1` (137 tests): every
+  example of the task list and the spec, plus the stage over 100 records with
+  one bad value. Two existing tests no longer replace built-in converters
+  with stand-ins (SchemaDiscovery now registers only a `User` stand-in;
+  ColumnMapping no longer registers `Text`).
+- `docs/conversion.md`; every issue code in it was checked to exist in the
+  code and in a test.
+
+### Decisions (recorded in design.md implementation notes)
+
+- Contract parameter `-Settings` instead of `-Context` (the engine already
+  has a `$Context` hashtable).
+- Shared rules in the dispatcher, so converters see only non-null scalars or
+  item arrays.
+- Output shapes: `[double]`, `[int]`, `[bool]`, UTC ISO strings,
+  `[string[]]`, and `"address, description"` for URLs.
+- Integer values outside the 32-bit range are `number-invalid` (not in the
+  spec text; SharePoint Integer fields are 32-bit).
+- **Spec overlap, flagged for the user:** `unsupported-field-type` can only
+  be reached directly, because column-mapping already stops a run on a
+  manual mapping to an unsupported field and never maps one automatically.
+  Kept as a safety net; the spec scenario holds at converter level.
+
+### Problems found and fixed
+
+- `@( @('Text','x') ... )` on separate lines flattened into one string array,
+  so the first registrations were keyed by single letters. Replaced with an
+  ordered hashtable.
+- `'MultiChoice' -match 'Multi$'` is false; the multi-value check names
+  `MultiChoice` explicitly.
+- .NET `ParseExact` with `K` silently assumes the machine offset when the
+  text has none; offset patterns now require a trailing offset.
+- A PowerShell `[decimal]'1234567890.1234567'` cast goes through double and
+  loses the digits; tests use `[decimal]::Parse`.
+- PSScriptAnalyzer: literal NBSP characters in a regex (now `\u` escapes),
+  `PSReviewUnusedParameter` on the contract's `-Settings` (suppressed with a
+  justification), and the plural noun `New-ImportConversionSettings`
+  (renamed).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 421 passed,
+  0 failed, 1 skipped (end-to-end). OpenSpec strict validation 16/16.
+
 ## 2026-12-10: add-column-mapping archived
 
 - PR #8 was merged (`f95c642`). `add-column-mapping` was archived to
