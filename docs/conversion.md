@@ -3,9 +3,8 @@
 After the [column mapping](mapping.md), every source value is converted to
 what its target field needs. The field's SharePoint type decides the rules;
 nothing depends on the source format, so the same value converts the same
-way from XLSX, CSV or TSV. Normative behavior: the `value-conversion` spec
-(`openspec/changes/add-value-converters/specs/` until the change is archived,
-then `openspec/specs/value-conversion/`).
+way from XLSX, CSV or TSV. Normative behavior: the
+[`value-conversion` spec](../openspec/specs/value-conversion/spec.md).
 
 A value that cannot be converted never stops the run. It becomes an issue on
 its record: an **error** makes the record invalid, so it is not written; a
@@ -36,8 +35,10 @@ running the import.
   items dropped. A repeated item is kept once, with the warning
   `duplicate-value-removed`.
 - **Unsupported types** (no converter, for example Geolocation or Location)
-  are listed in the dry run's field overview. A value for such a field is the
-  error `unsupported-field-type`.
+  are listed in the dry run's field overview. Column mapping never matches
+  such a field automatically and stops the run on a manual mapping to one.
+  Should a value still reach conversion, it is the error
+  `unsupported-field-type`.
 
 ## Per field type
 

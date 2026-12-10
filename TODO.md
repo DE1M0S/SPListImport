@@ -28,8 +28,7 @@ None open.
          test is written but has not run: needs the test tenant). Archive
          after it has run.
       5. ~~`add-column-mapping`~~: archived 2026-12-10 (see Done).
-      6. `add-value-converters`: implemented on `feat/value-converters`
-         (12/12 tasks); archive after the PR is merged. Then
+      6. ~~`add-value-converters`~~: archived 2026-12-10 (see Done). Next:
          `add-field-resolvers` → `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
@@ -79,6 +78,13 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Archived `add-value-converters`** after PR #10 was merged
+      (`7a95cc6`). New main spec `openspec/specs/value-conversion/`
+      (20 requirements, 32 scenarios). The requirement "Unsupported field
+      types" was reworded before the sync: column mapping stops the run, and
+      `unsupported-field-type` is the conversion-stage safety net. Archive:
+      `openspec/changes/archive/2026-12-10-add-value-converters/`.
 
 - [x] **2026-12-10: Implemented `add-value-converters`** (12/12 tasks;
       archive after merge).

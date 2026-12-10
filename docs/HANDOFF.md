@@ -30,6 +30,21 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 3): Value conversion archived
+
+- **Done:** `add-value-converters` is archived; the living spec
+  `value-conversion` exists. Its "Unsupported field types" requirement was
+  reworded to match column-mapping (the mapping stops the run; the
+  conversion error is a safety net).
+- **State of the tree:** branch `chore/archive-value-converters`, pushed,
+  with a PR against `main`. The user merges.
+- **Next session should:**
+  1. Start `add-field-resolvers` (User, Lookup, Taxonomy) on a new branch
+     from `main`: register with `Register-ImportValueConverter
+     -RequiresConnection`; the settings carry the connection.
+  2. Still open: the integration test of
+     `add-sharepoint-connection-and-schema-discovery` (needs the tenant).
+
 ### 2026-12-10 (part 2): Value conversion
 
 - **Done:** `add-value-converters` is at 12/12 tasks: converter registry,
