@@ -1,4 +1,4 @@
-# Spec Delta
+# value-conversion Specification
 
 ## Purpose
 
@@ -6,7 +6,7 @@ Converts neutral source values into values SharePoint accepts, driven only by
 the target field's schema and the import settings. This makes the same data
 convert identically from every source format.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Converter selection by field type
 The importer SHALL choose the converter for a mapped field from the field's SharePoint type (`TypeAsString`). Supporting a new field type SHALL require only a new converter and its registration, with no change to the import engine.
@@ -20,11 +20,15 @@ The importer SHALL choose the converter for a mapped field from the field's Shar
 - **THEN** fields of that type are converted by it without changes to the engine
 
 ### Requirement: Unsupported field types
-If a mapped field's type has no registered converter or resolver, the dry run SHALL list the field and its type as unsupported. Each record with a non-null value for that field SHALL get the error `unsupported-field-type` and SHALL NOT be written.
+A mapping to a field whose type has no registered converter or resolver SHALL stop the run before conversion, as the column-mapping capability defines. If the conversion stage nevertheless receives a non-null value for such a field, the record SHALL get the error `unsupported-field-type` and SHALL NOT be written.
 
-#### Scenario: Geolocation field
-- **WHEN** a column is mapped to a field of type `Geolocation` and a record has a value for it
-- **THEN** the dry run lists the field as unsupported and the record is invalid with `unsupported-field-type`
+#### Scenario: Manual mapping to a Geolocation field
+- **WHEN** the profile maps a column to a field of type `Geolocation`
+- **THEN** the run stops before conversion and names the field and its unsupported type
+
+#### Scenario: Value reaches the conversion stage
+- **WHEN** the conversion stage receives a non-null value for a field whose type has no converter
+- **THEN** the record is invalid with `unsupported-field-type`
 
 ### Requirement: Null values are not written
 A null value SHALL convert to "no value" for every field type, and the field SHALL be left out of the item that is written, so that SharePoint applies the field's default value.

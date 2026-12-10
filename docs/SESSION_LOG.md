@@ -7,6 +7,38 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 3): add-value-converters archived
+
+**Context:** the user merged PR #10 (`7a95cc6`) and said "go". Work is on
+`chore/archive-value-converters`.
+
+### What was done
+
+- **Spec rewording before the sync** (decision taken by the assistant,
+  flagged in the PR): the delta requirement "Unsupported field types" said
+  the dry run lists the field and every record gets `unsupported-field-type`.
+  Through the real pipeline that cannot happen, because column-mapping
+  ("Invalid manual mappings stop the run") stops the run first and never
+  matches such a field automatically. The requirement now says the mapping
+  stops the run, and that `unsupported-field-type` applies if a value still
+  reaches conversion. Two scenarios replace the old one; both are covered by
+  existing tests (`ColumnMapping.Tests.ps1`, `ValueConversion.Tests.ps1`).
+  Rejected: keeping the old wording (a promise the pipeline cannot keep), or
+  dropping the conversion error (it is a cheap safety net).
+- **Sync:** new main spec `openspec/specs/value-conversion/spec.md`
+  (20 requirements, 32 scenarios; Purpose copied from the delta).
+  `openspec validate --specs`: 6 passed, 0 failed.
+- **Archive:** `openspec archive add-value-converters --skip-specs --yes`
+  → `openspec/changes/archive/2026-12-10-add-value-converters/`.
+- `docs/conversion.md`: spec link points to the main spec; the unsupported
+  types bullet explains the mapping stop.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 421 passed, 0 failed, 1 skipped; OpenSpec validate 16 passed).
+
+---
+
 ## 2026-12-10 (part 2): add-value-converters implemented
 
 **Context:** the user merged PR #9 (`329d388`) and said "Go". Work is on
