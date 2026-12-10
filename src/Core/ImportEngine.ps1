@@ -14,7 +14,8 @@
 #   IsDryRun    $true unless -Execute was given and confirmed
 #   SourceFields  source field names in source order (set by the read stage)
 #   Records     list of records (set by the read stage; the conversion stage sets
-#               each record's Values)
+#               each record's Values, validation its Status, the write stage
+#               Created/Failed/Unknown and ItemId)
 #   ReadStatistic  read / empty / with issues / candidates (set by the read stage)
 #   Connection  PnP connection (set by the schema discovery stage)
 #   AuthenticationMethod  how the connection was obtained (name only, never secrets)
@@ -23,6 +24,9 @@
 #   Mapping     Rows, Issues, HasErrors (set by the mapping stage)
 #   UserAdditions  users added to the site during a real import, before the
 #               first write (field-resolvers; Complete-ImportUserResolution)
+#   Output      run output: counts, mapping, records with converted values and
+#               issues (Reporting/RunOutput.ps1), for the report stage
+#   FailedRecordsPath  failed-records CSV of a real import, or $null
 #   ReportPath  path of the main report (set by the report stage)
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
@@ -52,6 +56,8 @@ function Invoke-ImportEngine {
         Schema     = $null
         Mapping    = $null
         UserAdditions = [System.Collections.Generic.List[object]]::new()
+        Output     = $null
+        FailedRecordsPath = $null
         ReportPath = $null
     }
 
@@ -76,8 +82,13 @@ function Invoke-ImportEngine {
             $context.IsDryRun = $false
             Complete-ImportUserResolution -Context $context
             Write-ImportRecord -Context $context
+            $context.FailedRecordsPath = Write-ImportFailedRecord -Context $context
         }
     }
+
+    # The dry run skips the write stage only; everything before it ran.
+    $context.Output = New-ImportRunOutput -Context $context
+    if ($context.IsDryRun) { Write-ImportRunSummary -Output $context.Output }
 
     $context.ReportPath = Write-ImportReport -Context $context
 
@@ -106,6 +117,7 @@ function New-ImportResult {
         $result[$status] = @($Context.Records | Where-Object Status -EQ $status).Count
     }
     $result.ReportPath = $Context.ReportPath
+    $result.FailedRecordsPath = $Context.FailedRecordsPath
 
     [pscustomobject] $result
 }

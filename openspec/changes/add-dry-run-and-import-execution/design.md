@@ -125,3 +125,41 @@ None. This is greenfield code.
   successful and failed `Add-PnPListItem` requests. This is answered by spike
   task 1.1 against the test list. The specified behavior does not change
   either way (D3 falls back to `Unknown`), only how often `Unknown` occurs.
+
+## Implementation notes (2026-12-10)
+
+- **Files:** `src/SharePoint/WriteStage.ps1` (replacing the stub), not
+  `ListWriter.psm1`: the module dot-sources internal `.ps1` files.
+  The failed-records file is `src/Reporting/FailedRecords.ps1`, and the run
+  output (counts, mapping, values, issues) is `src/Reporting/RunOutput.ps1`.
+  User docs are in `docs/import-execution.md`, next to the other user docs,
+  not `docs/usage/`.
+- **Engine order:** validation, then (only with `-Execute` and
+  `ShouldProcess`) `Complete-ImportUserResolution` (adds the users reported
+  as `user-will-be-added`), the writer and the failed-records file. The run
+  output goes to `Context.Output` for reporting; a dry run also prints its
+  summary and issues.
+- **D1, read-only guard:** the dry-run tests mock every PnP write cmdlet to
+  throw. `Invoke-PnPSPRestMethod` is allowed only for the people-picker POST
+  (`clientPeoplePickerResolveUser`), which resolves a user without changing
+  the site; field-resolvers uses it in a dry run.
+- **D3, outcome mapping (offline, pending task 1.1):** with `-Details`, the
+  `BatchRequest` objects are matched to the records in queue order. If their
+  number differs from the number of records, every record is `Unknown`.
+  2xx with an `Id`/`ID` (also `d.Id` in verbose OData) is `Created`; 2xx
+  without an ID is `Unknown`; ≥ 400 is `Failed`, with the error text from
+  `ResponseJson` or, if that has none, from the `BatchResult` objects in
+  order. Anything else is `Unknown`. `Invoke-PnPBatch` throwing makes the
+  whole chunk `Unknown`; a queueing error before it makes the chunk `Failed`
+  (nothing was sent). With `batchSize` 1, a server error is `Failed`, a
+  transport error (I/O, socket, timeout, cancelled, HTTP error without a
+  status code) is `Unknown`.
+- **JSON:** SharePoint's REST item JSON carries both `Id` and `ID` (whether `ResponseJson` does is left to task 1.1).
+  `ConvertFrom-Json` rejects such duplicate keys (case-insensitive), so the
+  writer reads it with `System.Text.Json`.
+- **Failed-records file (D4):** `failed-records-<yyyyMMdd-HHmmss>[-n].csv` in
+  `run.reportDirectory` (default `./reports`), created with `CreateNew`, so
+  it never overwrites. Issue codes are joined with `; `, messages with ` | `.
+  A source column named like a fixed column gets ` (source)`. The
+  `import-reporting` change decides the final naming next to the run report.
+- **Unknown is never retried:** the writer sends each record at most once.

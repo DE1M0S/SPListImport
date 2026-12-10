@@ -34,8 +34,13 @@ None open.
          test tenant). Archive after they have run, like step 4.
          `add-record-validation`: implemented on `feat/record-validation`
          except task 4.4 (integration test written, not run). Archive after
-         it has run. Next: `add-dry-run-and-import-execution`
-      7. `add-dry-run-and-import-execution`, `add-import-reporting`
+         it has run.
+      7. `add-dry-run-and-import-execution`: implemented on
+         `feat/import-execution` except task 1.1 (tenant spike) and 5.1
+         (integration test written, not run). Archive after both have run.
+         Next: `add-import-reporting` (replaces the last stub,
+         `Write-ImportReport`; must use `Context.Output`, list
+         `Context.UserAdditions`, and align with the failed-records file)
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
 - [ ] **Run the opt-in integration tests against the test tenant**
@@ -43,12 +48,15 @@ None open.
       (schema discovery task 3.1) and `FieldResolvers.Tests.ps1` (field
       resolvers tasks 2.5, 3.3, 4.3; needs `SPLISTIMPORT_IT_USER` and
       `SPLISTIMPORT_IT_TERM`) and `RecordValidation.Tests.ps1` (record
-      validation task 4.4; needs the unique field `ItCode`). Then archive the
-      three changes. `[todo-only]`
+      validation task 4.4; needs the unique field `ItCode`) and
+      `ImportExecution.Tests.ps1` (import execution task 5.1; **adds items**
+      to the test list). Then archive the four changes. `[todo-only]`
 - [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
       contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
       `add-dry-run-and-import-execution` and needs the integration test list.
-      The offline part is done (see Done). `[todo-only]`
+      The offline part is done (see Done). The writer already handles both
+      answers (no ID → `Unknown`); record the captured output in
+      `docs/SESSION_LOG.md`. `[todo-only]`
 - [ ] **Spike:** the JsonSchema.Net API on pwsh 7.4 vs. 7.6 (see the
       `add-import-profiles` design). Fallback: raise the minimum pwsh version or
       use `Test-Json`. `[todo-only]`
@@ -90,6 +98,26 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-dry-run-and-import-execution`** (10/12
+      tasks; the tenant spike 1.1 and the integration test 5.1 need the
+      tenant).
+      - `src/SharePoint/WriteStage.ps1` replaces the stub: only Valid
+        records, only `Add-PnPListItem`, chunks of `batchSize` (1–1000,
+        checked before connecting) through `New-PnPBatch` /
+        `Invoke-PnPBatch -Details`, `batchSize` 1 without a batch. Outcomes
+        Created (with `ItemId`) / Failed (`write-failed`) / Unknown
+        (`write-outcome-unknown`, never retried). `continueOnError = false`
+        stops after the first chunk with a problem.
+      - `src/Reporting/FailedRecords.ps1`: `failed-records-<stamp>.csv`
+        (UTF-8 BOM, original values, never overwrites) and
+        `FailedRecordsPath` in the result. `src/Reporting/RunOutput.ps1`:
+        `Context.Output` and the dry-run summary.
+      - Found: `ConvertFrom-Json` rejects SharePoint's item JSON (duplicate
+        `Id`/`ID` keys); the writer uses `System.Text.Json`.
+      - Tests: `tests/Unit/SharePoint/ImportExecution.Tests.ps1` (25),
+        `tests/Unit/DryRun.Tests.ps1` (3; every write cmdlet throws);
+        560 unit tests pass. Docs: `docs/import-execution.md`.
 
 - [x] **2026-12-10: Implemented `add-record-validation`** (8/9 tasks; the
       integration test needs the tenant).

@@ -74,3 +74,14 @@ one item must have an `ItCode` value. The test validates two records in
 dry-run mode, one with that existing value, and checks that it gets
 `unique-exists-in-list` and that the list items and their `Modified` values
 are unchanged afterwards.
+
+## `ImportExecution.Tests.ps1`
+
+**Writes to the test list.** Uses the same test list (`ItText` required with
+max. length 120, `ItNumber` with max. 100, `ItChoice` with `Open`/`Closed`).
+It imports three records with `-Execute -BatchSize 2`; one has `ItNumber`
+500 and must stay `Invalid`. It checks that the two created item IDs exist
+with the imported values and that every item present before the run (ID,
+`Modified`, `Title`, `ItText`, `ItNumber`, `ItChoice`) is unchanged.
+The created items stay in the list (insert only); their `ItText` starts with
+`it-exec-<run id>-`, so you can delete them by hand.

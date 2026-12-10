@@ -42,6 +42,10 @@ Describe 'Import engine' {
                 $record.Status = if ($record.Planned -in 'Empty', 'Invalid') { $record.Planned } else { 'Valid' }
             }
         }
+        # Output steps after the write stage (tested in ImportExecution.Tests.ps1).
+        Mock -ModuleName SPListImport New-ImportRunOutput { [pscustomobject]@{ Counts = $null; Records = @() } }
+        Mock -ModuleName SPListImport Write-ImportRunSummary {}
+        Mock -ModuleName SPListImport Write-ImportFailedRecord { $null }
         Mock -ModuleName SPListImport Complete-ImportUserResolution {
             Add-PnPMockCall -Command 'Complete-ImportUserResolution' -Parameter @{ IsDryRun = $Context.IsDryRun }
         }
