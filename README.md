@@ -1,9 +1,10 @@
 # SPListImport
 A tool to import data into SharePoint (Online) lists from structured data
 
-Status: early development. The module skeleton and the `Import-SPListData`
-command exist; the pipeline stages are being implemented one OpenSpec change
-at a time, so the command does not import data yet. Requirements are specified as OpenSpec changes in
+Status: early development. The V1 pipeline (XLSX/CSV/TSV → existing
+SharePoint Online list, dry run by default) is implemented and unit-tested
+with mocked SharePoint; it has not yet been verified against a real tenant.
+Requirements are specified as OpenSpec changes in
 [`openspec/changes/`](openspec/changes/) (living specs: [`openspec/specs/`](openspec/specs/)).
 
 - Contributors and AI assistants: start with [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -36,3 +37,17 @@ Command-line values override the profile, and the profile overrides the
 built-in defaults. Each run returns one result object with the number of
 records per status (`Empty`, `Invalid`, `Valid`, `Created`, `Failed`,
 `Unknown`) and the report path. Full help: `Get-Help Import-SPListData -Full`.
+
+## Safety
+
+Insert only, dry run by default, confirmation before writing, validation
+before the first write, no secrets in profiles or reports: see
+[`docs/safety.md`](docs/safety.md) for every guarantee and how it is tested.
+
+## Documentation
+
+- [Safety guarantees](docs/safety.md)
+- [Import profiles](docs/profiles.md), [SharePoint connection](docs/sharepoint-connection.md)
+- [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
+  [resolvers](docs/resolvers.md), [validation](docs/validation.md)
+- [Dry run and import execution](docs/import-execution.md), [reports](docs/reports.md)

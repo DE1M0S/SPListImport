@@ -26,7 +26,8 @@ function Get-ImportReportDirectory {
     $directory = Get-ObjectPropertyValue (Get-ObjectPropertyValue $Context.Options 'run') 'reportDirectory'
     if (-not $directory) { $directory = './reports' }
     $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($directory)
-    $null = New-Item -ItemType Directory -Path $full -Force
+    # Reports are written in every run, -WhatIf included (it is a dry run).
+    $null = New-Item -ItemType Directory -Path $full -Force -WhatIf:$false -Confirm:$false
     $full
 }
 

@@ -30,6 +30,26 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 8): Import safety guarantees
+
+- **Done:** `add-import-safety-guarantees` is at 10/11 tasks: architecture
+  test against changing PnP calls, confirmation states existing items,
+  profile `execute`/secret keys, attachments refusal messages, `usersAdded`
+  in the report, `docs/safety.md`. **Every V1 change is now implemented.**
+- **Flagged:** the library scenario was reworded (stage order reads the
+  source before the list); D4 templates superseded by reporting D5.
+- **Open:** task 5.1 (`tests/Integration/ImportSafety.Tests.ps1`, written,
+  not run; adds 20 items).
+- **State of the tree:** branch `feat/import-safety`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. With the tenant: run `tests/Integration/` (see its README), do
+     execution task 1.1, then archive schema discovery, field resolvers,
+     record validation, import execution + import reporting, import safety.
+  2. Without the tenant: CI (`build/Invoke-Checks.ps1` in GitHub Actions),
+     or Phase 3 (`add-mapping-assistance`, `add-import-resume`). Ask the
+     user which.
+
 ### 2026-12-10 (part 7): Import reporting
 
 - **Done:** `add-import-reporting` is at 13/13 tasks: JSON/CSV/XLSX reports

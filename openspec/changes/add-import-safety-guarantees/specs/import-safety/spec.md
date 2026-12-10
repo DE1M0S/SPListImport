@@ -77,7 +77,15 @@ The importer SHALL refuse a target that is a document library, and SHALL refuse 
 
 #### Scenario: Document library as target
 - **WHEN** the target list is a document library
-- **THEN** the run stops before reading records and states that document libraries are not supported
+- **THEN** the run stops when the target list is read, before any record is converted, validated or written, and states that document libraries are not supported
+
+#### Scenario: Source column mapped to attachments
+- **WHEN** a source column is mapped to the `Attachments` field
+- **THEN** the run stops with a message that attachments are not supported
+
+#### Scenario: Source column named like attachments
+- **WHEN** a source column is named `Attachments` and has no explicit mapping
+- **THEN** the column is not imported, and the warning says that attachments are not supported
 
 ### Requirement: Integration test proves existing items are unchanged
 The integration test suite SHALL include a test that takes a snapshot of every existing item of the test list (ID, modified time, all field values), runs an executing import, and asserts that every snapshot item is unchanged and that only new IDs were added.

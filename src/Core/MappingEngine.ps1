@@ -155,7 +155,8 @@ function Invoke-ImportColumnMapping {
             }
         } elseif (-not $target.Writable) {
             $problem = New-ImportMappingIssue -Severity Error -Code 'mapping-target-not-writable' -SourceField $source -TargetField $target.InternalName `
-                -Message "The source field '$source' is mapped to '$($target.InternalName)', which is not writable ($($target.ExclusionReason))."
+                -Message ("The source field '$source' is mapped to '$($target.InternalName)', which is not writable ($($target.ExclusionReason))." +
+                    $(if ($target.Type -eq 'Attachments') { ' Attachments are not supported.' } else { '' }))
         } elseif (-not $target.Supported) {
             $problem = New-ImportMappingIssue -Severity Error -Code 'mapping-target-unsupported' -SourceField $source -TargetField $target.InternalName `
                 -Message "The source field '$source' is mapped to '$($target.InternalName)', whose type $($target.Type) is not supported."
@@ -236,6 +237,7 @@ function Invoke-ImportColumnMapping {
                     "'$($_.InternalName)' ($why)"
                 }) -join ', '
             $message += " A non-writable target with this name exists: $reasons."
+            if (@($blocked | Where-Object Type -EQ 'Attachments').Count -gt 0) { $message += ' Attachments are not supported.' }
         }
         $issues.Add((New-ImportMappingIssue -Severity Warning -Code 'unmapped-source-field' -SourceField $name -Message $message))
     }

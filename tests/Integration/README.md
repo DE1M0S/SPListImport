@@ -85,3 +85,16 @@ with the imported values and that every item present before the run (ID,
 `Modified`, `Title`, `ItText`, `ItNumber`, `ItChoice`) is unchanged.
 The created items stay in the list (insert only); their `ItText` starts with
 `it-exec-<run id>-`, so you can delete them by hand.
+
+## `ImportSafety.Tests.ps1`
+
+**Writes to the test list.** The import-safety proof: it takes a snapshot of
+every item of the test list (ID, `Modified` and every field value), imports
+20 records with `-Execute`, and checks that every earlier item is identical
+and that exactly the 20 new item IDs were added. The list needs at least one
+item before the run. The new items stay in the list; their `ItText` starts
+with `it-safety-<run id>-`.
+
+To see the test fail as intended, change one existing item (for example its
+title) in the list between the snapshot and the comparison, e.g. with a
+breakpoint after the import.

@@ -7,6 +7,47 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 8): add-import-safety-guarantees implemented
+
+**Context:** the user merged PR #15 (`927dd4d`) and said "done; weiter"
+("go on"). (An earlier "merged" came before the merge; the session checked
+`gh pr view` and waited.) Work is on `feat/import-safety`.
+
+### What was built
+
+- Engine: the ShouldProcess action adds "(the list already has N item(s);
+  duplicate detection is off ...)" when the list has items and
+  `duplicateCheckFields` is empty.
+- Profiles: `execute` gets the dryRun message; secret pattern gains
+  `accesskey`, `privatekey`.
+- Mapping: messages for the `Attachments` field say attachments are not
+  supported (explicit mapping: error; name match: warning).
+- Report: `usersAdded` (schema + note).
+- Reporting: `New-Item`/`Remove-Item` with `-WhatIf:$false -Confirm:$false`.
+- `tests/Unit/Safety/ImportSafety.Tests.ps1` (25 tests),
+  `tests/Integration/ImportSafety.Tests.ps1` (snapshot of all field values,
+  20 records; not run) + README section, `docs/safety.md`, README status and
+  documentation links, profiles doc, AGENTS doc list. 617 unit tests pass.
+
+### Decisions (recorded in design.md implementation notes)
+
+- D1 allow-list per file (UserResolver holds `New-PnPUser` and the
+  people-picker `Invoke-PnPSPRestMethod`), not "only `src/SharePoint/`".
+- D4 message templates not built: superseded by import-reporting D5 (no
+  values in messages at all; opt-in per issue field).
+- Library scenario reworded: stop when the list is read, before any record
+  is converted, validated or written (stage order reads the source first).
+- Attachments: two scenarios added.
+
+### Problems found and fixed
+
+- `-WhatIf` propagated `$WhatIfPreference` into report housekeeping.
+- Declining the prompt cannot be driven through a host in Pester; a C#
+  `ICommandRuntime` test double answers `ShouldProcess` and records the
+  question.
+- Engine tests mock schema discovery without `List`: the item count is read
+  null-safely.
+
 ## 2026-12-10 (part 7): add-import-reporting implemented
 
 **Context:** the user merged PR #14 (`6e63d99`) and said "all merged; go!".

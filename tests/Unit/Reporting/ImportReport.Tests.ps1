@@ -80,6 +80,7 @@ Describe 'Report schema' {
   "target": { "siteUrl": "https://contoso.sharepoint.com/sites/pmo", "list": "Projects" },
   "options": { "authenticationMethod": "Interactive", "source": {}, "mapping": {}, "options": {}, "run": {} },
   "counts": { "read": 2, "empty": 0, "invalid": 1, "valid": 0, "created": 1, "failed": 0, "unknown": 0, "notProcessed": 0 },
+  "usersAdded": [],
   "notes": [],
   "records": [
     { "locator": { "display": "projects.xlsx, worksheet Import, row 17", "parts": { "worksheet": "Import", "row": 17 } },

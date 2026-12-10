@@ -160,6 +160,10 @@ function Update-ImportReportCount {
         $notes.Add("$($counts.unknown) record(s) have the status Unknown: their items may or may not exist in the list. " +
             'Check the list for them before any retry; they were not retried.')
     }
+    $added = @($Model['usersAdded']).Where({ $null -ne $_ }).Count
+    if ($added -gt 0) {
+        $notes.Add("$added user(s) were added to the site's user list because person fields refer to them (see usersAdded).")
+    }
     if ($Model.run.status -eq 'Aborted') {
         $notes.Add("The run aborted: $($counts.notProcessed) record(s) were not processed.")
     }
@@ -211,6 +215,13 @@ function New-ImportReportModel {
         target        = [ordered]@{ siteUrl = $siteUrl; list = $options.listName }
         options       = Get-ImportReportOption -Context $Context
         counts        = [ordered]@{ read = 0; empty = $empty; invalid = 0; valid = 0; created = 0; failed = 0; unknown = 0; notProcessed = 0 }
+        # Users SharePoint added to the site's user list for person fields
+        # (import-safety D6: the one change outside list items; real imports only).
+        usersAdded    = @(foreach ($user in @($Context['UserAdditions'])) {
+                if ($null -eq $user) { continue }
+                $id = Get-ObjectPropertyValue $user 'Id'
+                [ordered]@{ loginName = "$(Get-ObjectPropertyValue $user 'LoginName')"; id = if ($null -ne $id) { [int] $id } else { $null } }
+            })
         notes         = @()
         records       = [System.Collections.Generic.List[object]]::new()
     }
@@ -418,7 +429,7 @@ function Stop-ImportJournal {
     if (-not $journal) { return }
     $Context.Journal = $null
     try { $journal.Writer.Dispose() } catch { Write-Verbose "Closing the journal: $($_.Exception.Message)" }
-    if ($Delete) { Remove-Item -LiteralPath $journal.Path -Force }
+    if ($Delete) { Remove-Item -LiteralPath $journal.Path -Force -WhatIf:$false -Confirm:$false }
 }
 
 function Read-ImportJournal {
@@ -485,7 +496,7 @@ function Complete-ImportLeftoverJournal {
         } finally {
             $lock.Dispose()
         }
-        Remove-Item -LiteralPath $journal.FullName -Force
+        Remove-Item -LiteralPath $journal.FullName -Force -WhatIf:$false -Confirm:$false
         foreach ($path in $paths) {
             Write-Information -MessageData "Report of the aborted run $($runId): $path" -Tags 'SPListImport', 'Report'
         }

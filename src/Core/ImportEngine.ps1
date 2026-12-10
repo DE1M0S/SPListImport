@@ -96,7 +96,15 @@ function Invoke-ImportEngine {
             $validCount = @($context.Records | Where-Object Status -EQ 'Valid').Count
             $site = if ($Options.connection.connection) { $Options.connection.connection.Url } else { $Options.siteUrl }
             $target = "list '$($Options.listName)' at $site"
-            if ($Cmdlet.ShouldProcess($target, "Create $validCount list item(s)")) {
+            # A re-run is never silent (import-safety D5): without duplicate
+            # detection, the prompt states how many items the list already has.
+            $action = "Create $validCount list item(s)"
+            $existing = [int] (Get-ObjectPropertyValue (Get-ObjectPropertyValue $context.Schema 'List') 'ItemCount')
+            if ($existing -gt 0 -and @($Options.options.duplicateCheckFields).Count -eq 0) {
+                $action += " (the list already has $existing item(s); duplicate detection is off, so they are not " +
+                    'compared with the source: see -DuplicateCheckFields)'
+            }
+            if ($Cmdlet.ShouldProcess($target, $action)) {
                 $context.IsDryRun = $false
                 Complete-ImportUserResolution -Context $context
                 Start-ImportJournal -Context $context

@@ -89,3 +89,47 @@ allowed and reported, but never in a dry run (`dry-run` capability).
 None. This is greenfield code. A future upsert change must add MODIFIED
 requirements to `import-safety` explicitly. It cannot be implemented only
 in the writer, because the D1 architecture test would fail.
+
+## Implementation notes (2026-12-10)
+
+- **Most guarantees already existed** when this change was applied (the
+  `-Execute` gate and ShouldProcess from import-command, the library refusal
+  in sharepoint-connection, dryRun/secret keys in import-profiles,
+  validation-first in the engine, ensure-user only in real imports). This
+  change adds the missing pieces and the tests that pin all of them, in
+  `tests/Unit/Safety/ImportSafety.Tests.ps1`, plus `docs/safety.md`.
+- **D1, deviation:** the allow-list is per file, not "only `src/SharePoint/`":
+  `Add-PnPListItem`, `New-PnPBatch` and `Invoke-PnPBatch` only in
+  `SharePoint/WriteStage.ps1`; `New-PnPUser` (D6) and
+  `Invoke-PnPSPRestMethod` (the read-only people-picker POST) only in
+  `Converters/UserResolver.ps1`, where field-resolvers put them. The scan
+  parses the files (AST) and flags every other `Set-`/`Remove-`/`New-`/
+  `Add-`/`Clear-`/`Move-`/`Invoke-` PnP call, and allowed cmdlets in any
+  other file.
+- **D2:** the prompt was already there; tests decline it through a test
+  `ICommandRuntime` whose `ShouldProcess` answers no (the engine receives the
+  cmdlet), which also records the question text.
+- **D3:** `execute` joins `dryRun` (same message); `accesskey` and
+  `privatekey` join the secret-key pattern.
+- **D4, superseded by import-reporting D5:** no message templates with
+  value interpolation were added. Issue messages never contain source values
+  (the offending value is kept in `Issue.Value`), and values appear only with
+  `-IncludeValuesInReport`, and then only for the issue's field. The test
+  searches all streams and report files of a run for every source value.
+- **D5:** the ShouldProcess action names the existing item count when the
+  list has items and `duplicateCheckFields` is empty.
+- **D6:** the report now lists `usersAdded` (login name and ID; schema
+  updated, still `reportVersion` 1 because no version was released) and a
+  note.
+- **Library refusal timing:** the archived import-command spec puts reading
+  the source before schema discovery, so "stops before reading records" could
+  not hold literally. The scenario now says the run stops when the list is
+  read, before any record is converted, validated or written.
+- **Attachments:** no `Attachments` value can be written (the field type is
+  excluded by schema discovery); the mapping messages now say that
+  attachments are not supported. An explicit mapping stops the run, a column
+  that only matches by name is not imported (warning). Two scenarios added.
+- **Found while testing:** with `-WhatIf`, `$WhatIfPreference` reached
+  `New-Item`/`Remove-Item` in reporting, so the report directory was not
+  created. Report housekeeping now passes `-WhatIf:$false -Confirm:$false`
+  (a WhatIf run is a dry run and writes its report).
