@@ -30,6 +30,26 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 5): Record validation
+
+- **Done:** `add-record-validation` is at 8/9 tasks: `Test-ImportRecord`
+  sets Empty/Valid/Invalid with complete issue lists, unique values (source
+  and list), opt-in duplicate warnings. `docs/validation.md`. The pipeline
+  now stops at `Write-ImportReport` in a dry run and `Write-ImportRecord`
+  with `-Execute` (both `StageNotImplemented`).
+- **Flagged:** the requirement "Required fields must be mapped" was reworded
+  (dry run: `required-value-missing` on every record instead of a stop).
+- **Open:** task 4.4 (integration test, needs the tenant and the unique
+  test field `ItCode`).
+- **State of the tree:** branch `feat/record-validation`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. Start `add-dry-run-and-import-execution` on a new branch from `main`.
+     Its task 1.1 (tenant spike on `Invoke-PnPBatch -Details`) needs the
+     tenant; check how far the rest can go without it.
+  2. When the tenant is available: run `tests/Integration/` and archive the
+     schema discovery, field resolver and record validation changes.
+
 ### 2026-12-10 (part 4): Field resolvers
 
 - **Done:** `add-field-resolvers` is at 12/15 tasks: resolvers for people,

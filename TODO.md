@@ -32,7 +32,9 @@ None open.
          `add-field-resolvers`: implemented on `feat/field-resolvers` except
          tasks 2.5, 3.3 and 4.3 (integration tests written, not run: need the
          test tenant). Archive after they have run, like step 4.
-         Next: `add-record-validation`
+         `add-record-validation`: implemented on `feat/record-validation`
+         except task 4.4 (integration test written, not run). Archive after
+         it has run. Next: `add-dry-run-and-import-execution`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
@@ -40,7 +42,9 @@ None open.
       (`tests/Integration/`, see its README): `SchemaDiscovery.Tests.ps1`
       (schema discovery task 3.1) and `FieldResolvers.Tests.ps1` (field
       resolvers tasks 2.5, 3.3, 4.3; needs `SPLISTIMPORT_IT_USER` and
-      `SPLISTIMPORT_IT_TERM`). Then archive both changes. `[todo-only]`
+      `SPLISTIMPORT_IT_TERM`) and `RecordValidation.Tests.ps1` (record
+      validation task 4.4; needs the unique field `ItCode`). Then archive the
+      three changes. `[todo-only]`
 - [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
       contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
       `add-dry-run-and-import-execution` and needs the integration test list.
@@ -86,6 +90,21 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-record-validation`** (8/9 tasks; the
+      integration test needs the tenant).
+      - `src/Core/ValidationStage.ps1` replaces the stub: import-level checks
+        (run errors `MappedFieldNotWritable`, `RequiredFieldUnmapped`,
+        `DuplicateCheckFieldInvalid`), required values, text length, number
+        range, unique values in the source and against the list (CAML `<In>`,
+        500 per query), opt-in `possible-duplicate` with
+        `duplicateCheckFields`, and the statuses Empty/Valid/Invalid.
+      - Spec reworded: a dry run with an unmapped required field gives every
+        record `required-value-missing` instead of stopping (column-mapping
+        lets dry runs continue).
+      - `duplicateCheckFields` was already in the profile schema; nothing to add.
+      - 33 tests in `tests/Unit/Core/RecordValidation.Tests.ps1`;
+        `docs/validation.md`; `tests/Integration/RecordValidation.Tests.ps1`.
 
 - [x] **2026-12-10: Implemented `add-field-resolvers`** (12/15 tasks; the
       three integration tests are written but need the tenant).

@@ -7,6 +7,60 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 5): add-record-validation implemented
+
+**Context:** the user merged PR #12 (`2cb77f5`) and said "weiter" ("go
+on"). Work is on `feat/record-validation`.
+
+### What was built
+
+- `src/Core/ValidationStage.ps1` (stub replaced): `Assert-ImportValidationSetting`
+  (import-level checks), `Test-ImportRecordValue` (required, text length,
+  Choice fill-in length, number range), `Test-ImportUniqueValue` (in source,
+  all duplicates invalid, naming the other rows; against the list),
+  `Test-ImportDuplicateRecord` (opt-in `possible-duplicate`),
+  `ConvertTo-ImportComparisonKey`, `Get-ImportListItemMatch` (CAML `<In>`,
+  500 values per query), and `Test-ImportRecord` (statuses and the summary
+  line "Validated N record(s): x valid, y invalid, z empty.").
+- Schema discovery: the list object carries `ItemCount`.
+- Tests: `tests/Unit/Core/RecordValidation.Tests.ps1` (33; every test also
+  asserts that no write cmdlet was called).
+- `tests/Integration/RecordValidation.Tests.ps1` + README (new test field
+  `ItCode`, unique); not run.
+- `docs/validation.md`; links from `docs/conversion.md`; AGENTS.md doc list.
+
+### Decisions (recorded in design.md implementation notes)
+
+- **Spec reworded** ("Required fields must be mapped"): the delta said the
+  import stops; the archived column-mapping spec lets a dry run continue.
+  Now a real import stops, and a dry run gives every non-empty record
+  `required-value-missing`, so it shows them as invalid. Rejected: stopping
+  the dry run (loses the record results), and leaving records valid
+  (misleading).
+- Writable/required checks stay in validation as safety nets with their own
+  error IDs, although mapping already stops those runs.
+- No `required-value-missing` on a field whose value failed to convert.
+- Text fields without `MaxLength` use 255.
+- `ValidationStage.ps1` instead of the planned `ValidationEngine.psm1`.
+- Duplicate check against the list also skipped (warning) for a multi-value
+  first field; an unmapped `duplicateCheckFields` entry stops the run.
+
+### Problems found and fixed
+
+- Options are read-only: tests pass `Execute` through the bound parameters.
+- `$_.Issues.Code` on an empty list fails under StrictMode; counted with
+  `Where-Object` instead.
+- Unwrapping a `[pscustomobject]` to `PSObject.BaseObject` drops its note
+  properties (lookup values lost `LookupId`); only real .NET objects are
+  unwrapped now.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 532 passed,
+  0 failed, 1 skipped; OpenSpec validate passed).
+
+---
+
 ## 2026-12-10 (part 4): add-field-resolvers implemented
 
 **Context:** the user merged PR #11 (`cdc0015`) and said "weiter!" ("go

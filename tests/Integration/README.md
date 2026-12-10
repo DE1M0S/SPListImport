@@ -44,6 +44,7 @@ the defaults (`Title`, `ID`, `Created`, `Modified`, `Author`, `Editor`, ...):
 | `ItTaxonomy` | Managed metadata | any term set |
 | `ItTaxonomyMulti` | Managed metadata, multiple | any term set |
 | `ItCalculated` | Calculated | e.g. `=[ItNumber]*2` |
+| `ItCode` | Single line of text | enforce unique values (indexed); at least one item has a value |
 
 Create the field with its internal name first, then change the display name
 if you like.
@@ -65,3 +66,11 @@ Uses the same test list. It needs:
 
 It resolves an existing and an unknown user, one lookup value and one term
 in dry-run mode, and checks that the site's users are unchanged afterwards.
+
+## `RecordValidation.Tests.ps1`
+
+Uses the same test list; `ItCode` must enforce unique values, and at least
+one item must have an `ItCode` value. The test validates two records in
+dry-run mode, one with that existing value, and checks that it gets
+`unique-exists-in-list` and that the list items and their `Modified` values
+are unchanged afterwards.

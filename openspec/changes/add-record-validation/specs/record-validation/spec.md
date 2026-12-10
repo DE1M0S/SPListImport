@@ -34,11 +34,15 @@ If a source column is mapped to a field that is read-only, computed, calculated 
 - **THEN** the import stops before validating records and the error names `Total`
 
 ### Requirement: Required fields must be mapped
-If a required field without a default value is not mapped, the import SHALL stop before record validation with an error that names the field.
+If a required field without a default value is not mapped, a real import SHALL stop before writing with an error that names the field. A dry run SHALL continue, as column-mapping defines, and every non-empty record SHALL get the error `required-value-missing` for that field, so that the dry run shows the records a real import could not write.
 
 #### Scenario: Unmapped required field
 - **WHEN** the field `Title` is required, has no default value, and no column maps to it
-- **THEN** the import stops and the error names `Title`
+- **THEN** a real import stops and the error names `Title`
+
+#### Scenario: Unmapped required field in a dry run
+- **WHEN** a dry run has the same mapping
+- **THEN** every non-empty record gets `required-value-missing` for `Title` and is `Invalid`
 
 ### Requirement: Required values
 A record with no value for a mapped required field SHALL get the error `required-value-missing`, unless the field has a default value. In that case, the default value applies and no issue is raised.

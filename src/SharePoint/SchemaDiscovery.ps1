@@ -271,6 +271,7 @@ function Get-ImportTargetSchema {
         List        = [pscustomobject]@{
             Id    = Get-ObjectPropertyValue $list 'Id'
             Title = Get-ObjectPropertyValue $list 'Title'
+            ItemCount = [int] (Get-ObjectPropertyValue $list 'ItemCount')
         }
         Fields      = $fields
         TimeZone    = $timeZone

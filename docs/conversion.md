@@ -160,3 +160,5 @@ description, the address is shown. The address must be an absolute `http`,
 
 Person, lookup and managed metadata fields are resolved against SharePoint;
 their value forms and issue codes are in [resolvers.md](resolvers.md).
+Required values, lengths, ranges and unique values are checked afterwards by
+[record validation](validation.md).
