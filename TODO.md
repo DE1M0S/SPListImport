@@ -41,8 +41,11 @@ None open.
          `add-import-reporting`: implemented on `feat/import-reporting`
          (13/13 tasks; no tenant needed). Archive it once
          `add-dry-run-and-import-execution` is archived (its dry-run spec was
-         reworded here too). Next: `add-import-safety-guarantees`
-      8. `add-import-safety-guarantees` (includes the integration snapshot test)
+         reworded here too).
+      8. `add-import-safety-guarantees`: implemented on `feat/import-safety`
+         except task 5.1 (snapshot integration test written, not run). Archive
+         after it has run. **All V1 changes are implemented**; what is left for
+         V1 is the tenant run and the archives (next item), then CI.
       `[spec]`
 - [ ] **Run the opt-in integration tests against the test tenant**
       (`tests/Integration/`, see its README): `SchemaDiscovery.Tests.ps1`
@@ -51,7 +54,11 @@ None open.
       `SPLISTIMPORT_IT_TERM`) and `RecordValidation.Tests.ps1` (record
       validation task 4.4; needs the unique field `ItCode`) and
       `ImportExecution.Tests.ps1` (import execution task 5.1; **adds items**
-      to the test list). Then archive the four changes. `[todo-only]`
+      to the test list) and `ImportSafety.Tests.ps1` (import safety task 5.1;
+      **adds 20 items**; the list needs existing items). Then archive the
+      changes in dependency order: schema discovery, field resolvers, record
+      validation, import execution + import reporting, import safety.
+      `[todo-only]`
 - [ ] **Spike (tenant part):** does `Invoke-PnPBatch -Details` `ResponseJson`
       contain the new item's `Id` in PnP.PowerShell 3.5.0? This is task 1.1 of
       `add-dry-run-and-import-execution` and needs the integration test list.
@@ -99,6 +106,21 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-import-safety-guarantees`** (10/11
+      tasks; the snapshot integration test needs the tenant).
+      - Most guarantees existed; added: architecture test (AST scan of `src/`
+        for changing PnP cmdlets, per-file allow-list), existing item count in
+        the confirmation when duplicate detection is off, `execute` profile
+        key and `accessKey`/`privateKey` secret keys rejected, "attachments
+        are not supported" in the mapping messages, `usersAdded` in the
+        report, `docs/safety.md` (linked from README).
+      - `tests/Unit/Safety/ImportSafety.Tests.ps1` (25): decline/confirm via
+        a test `ICommandRuntime`, 1000 records with an invalid last one, no
+        source values in any stream or report file.
+      - Fixed: `-WhatIf` reached `New-Item`/`Remove-Item` in reporting, so
+        no report directory was created.
+      - Library scenario reworded (the run reads the source before the list).
 
 - [x] **2026-12-10: Implemented `add-import-reporting`** (13/13 tasks).
       - Report for every run that started reading, also aborted ones:

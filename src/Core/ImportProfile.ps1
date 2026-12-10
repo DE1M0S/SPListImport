@@ -5,7 +5,7 @@
 #      JsonSchema.Net (bundled with PowerShell) in list output mode, so every
 #      error is reported with its JSON pointer.
 #   2. Rule layer: what JSON Schema cannot say clearly. Secret-like keys and
-#      dryRun get their own messages, culture names and date formats are
+#      dryRun/execute get their own messages, culture names and date formats are
 #      checked with .NET.
 # Errors are merged by pointer; the rule message wins because it explains why.
 # Messages never contain profile values (design D3).
@@ -17,7 +17,7 @@ $script:ImportProfileSchemaCache = $null
 
 # Key names that look like secrets (matched after removing non-alphanumerics,
 # so client_secret, api-key and ApiKey all match).
-$script:ProfileSecretKeyPattern = 'password|secret|token|credential|apikey|connectionstring|certificate'
+$script:ProfileSecretKeyPattern = 'password|secret|token|credential|apikey|accesskey|privatekey|connectionstring|certificate'
 
 function Get-ImportProfileSchema {
     # Returns @{ Schema = [Json.Schema.JsonSchema]; Document = hashtable }, loaded once.
@@ -158,7 +158,7 @@ function Get-ImportProfileSchemaError {
 }
 
 function Get-ImportProfileRuleError {
-    # Rule layer: secret-like keys, dryRun, schemaVersion, culture, date formats.
+    # Rule layer: secret-like keys, dryRun/execute, schemaVersion, culture, date formats.
     [CmdletBinding()]
     param([AllowNull()] $Instance)
 
@@ -190,7 +190,7 @@ function Get-ImportProfileRuleError {
             foreach ($key in @($node.Keys)) {
                 $childPointer = "$pointer/$(ConvertTo-JsonPointerSegment $key)"
                 $normalized = $key -replace '[^A-Za-z0-9]', ''
-                if (-not $isMapping -and $normalized -eq 'dryRun') {
+                if (-not $isMapping -and $normalized -in 'dryRun', 'execute') {
                     [pscustomobject]@{
                         Pointer = $childPointer
                         Message = 'A profile cannot switch the dry run on or off. Every import is a dry run ' +

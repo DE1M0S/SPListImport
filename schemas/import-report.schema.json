@@ -5,7 +5,7 @@
   "description": "The canonical JSON report of one import run (dry run or real import, completed or aborted). Contains no secrets and, unless values were opted in, no source values. See docs/reports.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["reportVersion", "run", "source", "target", "options", "counts", "notes", "records"],
+  "required": ["reportVersion", "run", "source", "target", "options", "counts", "usersAdded", "notes", "records"],
   "properties": {
     "reportVersion": {
       "description": "Report format version. Changing an issue code or a key increments it.",
@@ -92,6 +92,19 @@
         "failed": { "$ref": "#/$defs/count" },
         "unknown": { "$ref": "#/$defs/count" },
         "notProcessed": { "$ref": "#/$defs/count" }
+      }
+    },
+    "usersAdded": {
+      "description": "Users SharePoint added to the site's user list during a real import because person fields refer to them (the only change outside list items). Empty in a dry run.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["loginName", "id"],
+        "properties": {
+          "loginName": { "type": "string" },
+          "id": { "type": ["integer", "null"] }
+        }
       }
     },
     "notes": {

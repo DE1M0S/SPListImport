@@ -101,7 +101,7 @@ docs/
   architecture/           how the parts fit (e.g. source-adapters.md)
   sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md,
                           resolvers.md, validation.md, import-execution.md,
-                          reports.md   user docs
+                          reports.md, safety.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)

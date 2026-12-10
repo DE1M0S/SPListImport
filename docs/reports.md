@@ -85,6 +85,7 @@ Example (fictional):
     "run": { "execute": true, "reportDirectory": "./reports", "xlsxReport": false, "includeValuesInReport": false }
   },
   "counts": { "read": 3, "empty": 0, "invalid": 1, "valid": 0, "created": 1, "failed": 0, "unknown": 1, "notProcessed": 0 },
+  "usersAdded": [],
   "notes": [
     "1 record(s) have the status Unknown: their items may or may not exist in the list. Check the list for them before any retry; they were not retried."
   ],
@@ -115,6 +116,9 @@ Example (fictional):
 }
 ```
 
+- `usersAdded` lists the users SharePoint added to the site's user list
+  because person fields refer to them (real imports only; see
+  [safety](safety.md#the-one-side-effect-users-added-to-the-site)).
 - `source.path` (the full local path) is only in the JSON report, because
   resume needs it. CSV and XLSX show only the file name; forward those.
 - Issue codes are stable and kebab-case; they are documented with the stage

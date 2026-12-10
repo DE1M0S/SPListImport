@@ -118,8 +118,9 @@ default). The profile is checked first.
 ## No dry-run switch
 
 A profile cannot turn a dry run into a real import, or the other way round.
-**Only `-Execute` on the command line starts a real import.** A `dryRun` key
-anywhere outside `mapping` is an error that says so.
+**Only `-Execute` on the command line starts a real import.** A `dryRun` or
+`execute` key anywhere outside `mapping` is an error that says so. See
+[safety](safety.md).
 
 ## No secrets, no authentication settings
 
@@ -130,8 +131,8 @@ command line (`-ClientId`, `-Tenant`, `-CertificatePath`, ...) or pass an
 existing connection with `-Connection`.
 
 Any key outside `mapping` and `options.lookupKeyFields` whose name contains
-`password`, `secret`, `token`, `credential`, `apikey`, `connectionstring` or
-`certificate` is rejected with a dedicated message. Case and separators are
+`password`, `secret`, `token`, `credential`, `apikey`, `accesskey`,
+`privatekey`, `connectionstring` or `certificate` is rejected with a dedicated message. Case and separators are
 ignored, so `client_secret` and `Api-Key` match too. The value is never
 shown. A source column named `Token` in `mapping` is fine.
 
