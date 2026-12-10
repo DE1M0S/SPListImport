@@ -12,12 +12,14 @@
 #   Options     read-only options object (Core/Options.ps1)
 #   Format      resolved source format (xlsx, csv, tsv)
 #   IsDryRun    $true unless -Execute was given and confirmed
+#   SourceFields  source field names in source order (set by the read stage)
 #   Records     list of records (set by the read stage)
 #   ReadStatistic  read / empty / with issues / candidates (set by the read stage)
 #   Connection  PnP connection (set by the schema discovery stage)
 #   AuthenticationMethod  how the connection was obtained (name only, never secrets)
 #   Schema      target list schema: List, Fields (descriptors), TimeZone,
 #               CanAddItems (set by the schema discovery stage)
+#   Mapping     Rows, Issues, HasErrors (set by the mapping stage)
 #   ReportPath  path of the main report (set by the report stage)
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
@@ -39,11 +41,13 @@ function Invoke-ImportEngine {
         Options    = $Options
         Format     = $null
         IsDryRun   = $true
+        SourceFields = @()
         Records    = [System.Collections.Generic.List[object]]::new()
         ReadStatistic = $null
         Connection = $null
         AuthenticationMethod = $null
         Schema     = $null
+        Mapping    = $null
         ReportPath = $null
     }
 

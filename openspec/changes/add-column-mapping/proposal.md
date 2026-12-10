@@ -54,7 +54,8 @@ None.
   point 4 (fuzzy) is covered by `add-mapping-assistance`. Covers the "detected
   field mappings" bullet of **FR-07** and the §6 sentence "mapping is
   optional; without it the tool maps automatically".
-- Code: `src/Core/MappingEngine.psm1` (req-de.md §4), with Pester unit tests
+- Code: `src/Core/MappingEngine.ps1` and `src/Core/MappingStage.ps1` (req-de.md §4
+  named a `MappingEngine.psm1`; see the design implementation notes), with Pester unit tests
   on hand-built field descriptors and source field lists. No SharePoint access.
 - Inputs: source field names from `source-adapters`
   (`Get-<Format>SourceInfo`), and field descriptors with

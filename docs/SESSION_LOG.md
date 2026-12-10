@@ -7,6 +7,62 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-09 (part 9): add-column-mapping implemented
+
+**Context:** the user merged PR #7 (`0b47596`). Work is on branch
+`feat/column-mapping`, applied with `/openspec-apply-change`. All 11 tasks
+are done. No user questions were needed.
+
+### What was built
+
+- `src/Core/MappingEngine.ps1`: `ConvertTo-ImportNormalizedName` (design D2)
+  and `Invoke-ImportColumnMapping`, a pure function over source field names,
+  field descriptors and the manual mapping. It returns
+  `{ Rows, Issues, HasErrors, HasRunErrors }`.
+- `src/Core/MappingStage.ps1`: `Invoke-ImportMapping` (pipeline stage 3) and
+  `Format-ImportMappingTable`.
+- `src/Sources/SourceStage.ps1`: the read stage stores the source field names
+  (`Get-<Format>SourceInfo`) in `Context.SourceFields`, so a column that is
+  empty in every record still takes part in the mapping.
+- `src/Core/Options.ps1`: `run.mappingOrigin` records per source field whether
+  the manual mapping came from the profile or the parameter.
+- `tests/Unit/Core/ColumnMapping.Tests.ps1`: 45 tests on hand-built
+  descriptors: normalization cases from the task list, each automatic-stage
+  scenario, ambiguity, conflict, override, ignore, parameter over profile,
+  each run error, the missing-source warning, coverage severities, the table
+  (rows, order, origins), determinism with five shuffled descriptor orders,
+  and the stage through `Import-SPListData` with `ConvertTo-ImportValue`
+  mocked and asserted not to run.
+- `docs/mapping.md`; its normalization table and mapping table example
+  match the tests (the example table was rendered from the engine).
+
+### Decisions (recorded in design.md implementation notes)
+
+- **Two stop points.** The spec says invalid manual mappings stop "the run"
+  before conversion, but coverage errors stop "before writing". So
+  `MappingInvalid` is thrown in every run, dry run included, and lists all
+  invalid entries. `MappingIncomplete` is thrown only with `-Execute`, so a
+  dry run still shows the whole picture (table, warnings, errors).
+  Rejected: stopping the dry run on a missing required field; the user then
+  could not see the rest of the mapping.
+- **Ambiguous and conflict are warnings.** The columns are left out (FR-04),
+  the run goes on. Rejected: making them errors, which would block imports of
+  the other columns for a column the user may not care about.
+- **Extra origins** `ambiguous`, `conflict` and `unmapped`, so every table
+  row explains itself.
+- **`.ps1`, not `MappingEngine.psm1`:** the proposal named a `.psm1`
+  (req-de.md §4); every stage is a dot-sourced `.ps1` (skeleton D1). The
+  proposal's Impact line was updated.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 284 passed,
+  0 failed, 1 skipped (the end-to-end test, until all V1 stages exist).
+  OpenSpec strict validation 16/16.
+- PSScriptAnalyzer first flagged `PSUseShouldProcessForStateChangingFunctions`
+  on `New-ImportMappingIssue` and `New-ImportMappingRow`; suppressed with a
+  justification, as for `New-ImportError`.
+
 ## 2026-12-09 (part 8): add-sharepoint-connection-and-schema-discovery implemented
 
 **Context:** the user merged PR #6. Work is on branch

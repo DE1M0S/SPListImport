@@ -30,6 +30,30 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-09 (part 9): Column mapping
+
+- **Done:**
+  - `add-column-mapping` is at 11/11 tasks: automatic matching in three
+    stages (internal name, display name, normalized name) over writable,
+    supported fields; manual mappings to internal names; ambiguity and
+    conflict warnings; duplicate-target and required-field checks; the
+    dry-run mapping table. `docs/mapping.md`.
+  - The mapping stage replaced its stub. The pipeline now stops at
+    `ConvertTo-ImportValue` (still `StageNotImplemented`).
+- **Decided during implementation** (design.md implementation notes):
+  invalid manual mappings throw `MappingInvalid` in every run; coverage
+  errors throw `MappingIncomplete` only with `-Execute`; ambiguous and
+  conflict are warnings.
+- **State of the tree:** branch `feat/column-mapping`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. After the merge, archive `add-column-mapping` in its own PR.
+  2. Then `add-value-converters` (TODO P1 step 6). It reads
+     `$Context.Mapping.Rows` and fills the converter registry from
+     `src/Converters/ConverterRegistry.ps1`.
+  3. Still open from part 8: the integration test of
+     `add-sharepoint-connection-and-schema-discovery` (needs the tenant).
+
 ### 2026-12-09 (part 8): SharePoint connection and schema discovery
 
 - **Done:**
@@ -44,8 +68,8 @@ Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
     the test tenant and list (`tests/Integration/README.md`). Do not
     archive the change before it has run.
   - The time zone table has a few less certain entries (SESSION_LOG part 8).
-- **State of the tree:** branch `feat/sharepoint-schema-discovery`, pushed,
-  with a PR against `main`. The user merges.
+- **State of the tree:** branch `feat/sharepoint-schema-discovery`, merged
+  as PR #7.
 - **Next session should:**
   1. After the merge, continue with `add-column-mapping` (TODO P1 step 5).
      It uses the descriptors from `$Context.Schema.Fields`.

@@ -105,6 +105,7 @@ function Get-ImportOptionDefault {
             saveProfile           = $null
             resumeFrom            = $null
             includeUnknown        = $false
+            mappingOrigin         = [ordered]@{}  # source field -> 'profile' | 'parameter' (set by Get-ImportOption)
         }
     }
 }
@@ -217,6 +218,16 @@ function Get-ImportOption {
                 Set-ImportOptionValue -Tree $tree -OptionPath $optionPath -Value $entry.Value
             }
         }
+    }
+
+    # Where each manual mapping comes from, for the mapping table (column-mapping).
+    $origin = $tree.run.mappingOrigin
+    $profileMapping = if ($ImportProfile) { (Get-ImportProfileValue -ImportProfile $ImportProfile -OptionPath 'mapping').Value }
+    if ($profileMapping -is [System.Collections.IDictionary]) {
+        foreach ($key in $profileMapping.Keys) { $origin[$key] = 'profile' }
+    }
+    if ($BoundParameters['Mapping'] -is [System.Collections.IDictionary]) {
+        foreach ($key in $BoundParameters['Mapping'].Keys) { $origin[$key] = 'parameter' }
     }
 
     foreach ($parameterName in $script:ImportOptionMap.Keys) {
