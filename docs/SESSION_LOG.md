@@ -7,6 +7,71 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 6): add-dry-run-and-import-execution implemented
+
+**Context:** the user merged PR #13 (`869077d`) and said "merged; go". Work
+is on `feat/import-execution`.
+
+### What was built
+
+- `src/SharePoint/WriteStage.ps1` (stub replaced): `Write-ImportRecord`
+  (Valid records in source order, chunks of `batchSize`, progress,
+  `continueOnError`, summary "Created X item(s); Y failed; Z unknown." and
+  the Unknown warning), `Write-ImportRecordChunk` (batch or, for
+  `batchSize` 1, single `Add-PnPListItem`), `Resolve-ImportBatchOutcome`
+  (maps `-Details` to records in queue order), JSON helpers on
+  `System.Text.Json`, `Test-ImportTransportError`.
+- `src/Reporting/FailedRecords.ps1`: `Write-ImportFailedRecord`,
+  `New-ImportReportFile` (`CreateNew`, `-n` suffix).
+- `src/Reporting/RunOutput.ps1`: `New-ImportRunOutput` (`Context.Output`:
+  counts, mapping, records with values and issues) and
+  `Write-ImportRunSummary` (dry run only).
+- Engine: after validation, with `-Execute` and `ShouldProcess`:
+  `Complete-ImportUserResolution` → `Write-ImportRecord` →
+  `Write-ImportFailedRecord`; then the output; the result has
+  `FailedRecordsPath`. Records carry `ItemId`.
+- Tests: `tests/Unit/SharePoint/ImportExecution.Tests.ps1` (25),
+  `tests/Unit/DryRun.Tests.ps1` (3, through `Import-SPListData`, every PnP
+  write cmdlet mocked to throw; the dry run and a mocked real run give the
+  same invalid records). Engine tests mock the output steps. 560 pass.
+- `tests/Integration/ImportExecution.Tests.ps1` + README section: imports 3
+  records (1 invalid) with `-Execute -BatchSize 2`, checks the created IDs
+  and that pre-existing items are unchanged. **Adds items.** Not run.
+- `docs/import-execution.md` (not `docs/usage/`, like the other user docs);
+  AGENTS.md doc list.
+
+### Decisions (recorded in design.md implementation notes)
+
+- `WriteStage.ps1` instead of `ListWriter.psm1`.
+- D1 exception: in a dry run `Invoke-PnPSPRestMethod` is allowed for the
+  read-only people-picker POST only.
+- Outcome rules: detail count ≠ record count → all Unknown; 2xx with ID →
+  Created; 2xx without ID → Unknown; ≥ 400 → Failed (message from
+  `ResponseJson`, else the `BatchResult`s in order); `Invoke-PnPBatch`
+  throwing → chunk Unknown; queueing error → chunk Failed; `batchSize` 1:
+  transport error → Unknown, other errors → Failed.
+- Failed-records columns joined with `; ` (codes) and ` | ` (messages); a
+  source column named like a fixed column gets ` (source)`.
+
+### Problems found and fixed
+
+- `ConvertFrom-Json` fails on JSON with both `Id` and `ID` (keys are
+  case-insensitive); SharePoint's item JSON has both. Switched to
+  `System.Text.Json` (`JsonDocument`).
+- `$error` is an automatic variable (renamed); `[byte[]]` concatenation
+  needed a cast; trailing blank lines failed `git diff --check`.
+- Pester: in `DryRun.Tests.ps1` a mock of `Get-PnPField` did not bind its
+  parameters (they arrive in `$args`), so a `-ParameterFilter` on
+  `$Identity` never matched; and `GetNewClosure()` hides
+  `$PesterBoundParameters`. The mock dispatches on `$args -contains
+  '-Identity:'` and uses `$script:` state instead.
+- `ListPipeBind` exposes no readable ID; the test asserts `-List` is passed.
+
+### Open
+
+- Task 1.1 (tenant spike: does `ResponseJson` contain the item `Id`?) and
+  5.1 (integration test). Archive after both.
+
 ## 2026-12-10 (part 5): add-record-validation implemented
 
 **Context:** the user merged PR #12 (`2cb77f5`) and said "weiter" ("go

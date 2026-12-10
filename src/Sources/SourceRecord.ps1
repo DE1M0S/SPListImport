@@ -11,6 +11,7 @@
 #             target internal name -> SharePoint-ready value (null values left out)
 #   Status  : $null until set (Empty here; Invalid/Valid by validation;
 #             Created/Failed/Unknown by the write stage)
+#   ItemId  : $null until the write stage creates the item (Created only)
 #
 # Neutral values: $null, [string], [decimal], [bool], [datetime] (or
 # [datetimeoffset] when the source states an offset), or [object[]] of
@@ -45,6 +46,7 @@ function New-SourceRecord {
         Issues     = [System.Collections.Generic.List[object]]::new()
         Values     = $null
         Status     = $null
+        ItemId     = $null
     }
 }
 

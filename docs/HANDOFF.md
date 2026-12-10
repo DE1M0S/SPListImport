@@ -30,6 +30,29 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 6): Dry run and import execution
+
+- **Done:** `add-dry-run-and-import-execution` is at 10/12 tasks: the writer
+  (`Add-PnPListItem` only, batches, Created/Failed/Unknown, Unknown never
+  retried, `continueOnError`), the failed-records CSV, the dry-run output
+  (`Context.Output`), `docs/import-execution.md`. The pipeline now runs end
+  to end except `Write-ImportReport` (`StageNotImplemented`), in both modes.
+- **Flagged:** `ConvertFrom-Json` rejects SharePoint item JSON (duplicate
+  `Id`/`ID`); the writer uses `System.Text.Json`.
+- **Open:** task 1.1 (tenant spike on `Invoke-PnPBatch -Details`) and 5.1
+  (`tests/Integration/ImportExecution.Tests.ps1`, written, not run; it adds
+  items to the test list).
+- **State of the tree:** branch `feat/import-execution`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. Start `add-import-reporting` on a new branch from `main`. It replaces
+     the last stub, uses `Context.Output`, lists `Context.UserAdditions`,
+     and must reconcile its failed-records output with
+     `Write-ImportFailedRecord`.
+  2. When the tenant is available: run `tests/Integration/`, do task 1.1,
+     and archive schema discovery, field resolvers, record validation and
+     import execution.
+
 ### 2026-12-10 (part 5): Record validation
 
 - **Done:** `add-record-validation` is at 8/9 tasks: `Test-ImportRecord`

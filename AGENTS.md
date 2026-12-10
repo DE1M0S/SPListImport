@@ -100,7 +100,7 @@ docs/
   SESSION_CLOSE.md        end-of-session checklist
   architecture/           how the parts fit (e.g. source-adapters.md)
   sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md,
-                          resolvers.md, validation.md   user docs
+                          resolvers.md, validation.md, import-execution.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
