@@ -125,6 +125,7 @@ tests/Integration/        opt-in Pester tests against a dedicated test list (env
 profiles/                 example import profiles (no secrets; validated by Invoke-Checks)
 schemas/                  JSON Schemas, e.g. import-profile.schema.json (hand-authored)
 examples/                 (planned) sample input files
+.github/workflows/checks.yml  CI: build/Invoke-Checks.ps1 in the Nix dev shell on PRs/pushes to main
 flake.nix / flake.lock    Nix dev shell
 package.json / package-lock.json  OpenSpec CLI pin
 PSScriptAnalyzerSettings.psd1  lint config
@@ -135,7 +136,7 @@ PSScriptAnalyzerSettings.psd1  lint config
 | Path | Kind | Regenerate with |
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `TODO.md`, `README.md`, `docs/**` | hand-authored | — |
-| `flake.nix`, `package.json`, `build/**`, `PSScriptAnalyzerSettings.psd1`, `.gitignore`, `.gitattributes` | hand-authored | — |
+| `flake.nix`, `package.json`, `build/**`, `.github/**`, `PSScriptAnalyzerSettings.psd1`, `.gitignore`, `.gitattributes` | hand-authored | — |
 | `openspec/config.yaml`, `schemas/**`, `profiles/**` | hand-authored | — |
 | `openspec/changes/<name>/**` (active) | authored via the OpenSpec workflow (propose/apply) | — |
 | `openspec/specs/**` | **workflow-maintained**: change only through a change's delta specs plus sync/archive, never edited directly | `/openspec-sync-specs`, `/openspec-archive-change` |

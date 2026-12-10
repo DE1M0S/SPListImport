@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-10 (part 9): CI in GitHub Actions
+
+**Context:** the user merged PR #16 (`c8f586c`) and said "merged, weiter!"
+("go on") without choosing between the tenant run, CI and Phase 3. The tenant
+work cannot be done from here, so the session took CI, the remaining
+tenant-free P1 item. Work is on `chore/ci`.
+
+### What was built
+
+- `.github/workflows/checks.yml`: one job on `ubuntu-24.04` (30 min timeout),
+  `permissions: contents: read`, a concurrency group that cancels superseded
+  runs. Steps: checkout, install Nix (`cachix/install-nix-action`), cache
+  `.modules/` and `~/.npm`, then inside `nix develop`: `npm ci`,
+  `build/Install-Dependencies.ps1`, `build/Invoke-Checks.ps1`.
+- Third-party actions are pinned to full commit SHAs (tag in a comment).
+- `AGENTS.md`: workflow in the layout and `.github/**` in the
+  hand-authored table. `CONTRIBUTING.md`: CI runs the same script; do not
+  merge a PR whose check is red; CI never runs integration tests.
+
+### Decisions
+
+- **Nix over `setup-pwsh`:** the dev shell already pins pwsh and Node via
+  `flake.lock`, so CI runs exactly what developers run. Rejected: installing
+  pwsh/Node with separate actions (a second set of version pins to keep in
+  step).
+- No secrets and no tenant access in CI; the integration tests stay opt-in.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+- The workflow YAML could not be validated locally (no parser in the dev
+  shell); the PR's first run validates it.
+
+---
+
 ## 2026-12-10 (part 8): add-import-safety-guarantees implemented
 
 **Context:** the user merged PR #15 (`927dd4d`) and said "done; weiter"

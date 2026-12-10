@@ -102,6 +102,11 @@ Run `pwsh ./build/Invoke-Checks.ps1`. It covers:
 5. **Whitespace**: `git diff --check HEAD`. It only sees tracked files, so
    stage new files (`git add -N`) before running it.
 
+CI (`.github/workflows/checks.yml`) runs the same script in the Nix dev shell
+on every pull request to `main` and every push to `main`. A red check blocks
+nothing by itself, but do not merge a PR whose check fails. CI never runs the
+integration tests.
+
 In addition, where relevant:
 
 6. **Import-profile schema validation**: once a JSON Schema for profiles
