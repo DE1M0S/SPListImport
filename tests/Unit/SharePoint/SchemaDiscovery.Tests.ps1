@@ -199,17 +199,13 @@ Describe 'Schema discovery stage' {
             New-PnPMockField -InternalName 'DaysOpen' -Title 'Days Open' -Type 'Calculated'
             New-PnPMockField -InternalName '_ModerationStatus' -Title 'Approval Status' -Type 'ModStat' -Hidden
         )
-        InModuleScope SPListImport {
-            foreach ($type in 'Text', 'Choice', 'DateTime', 'User', 'Currency', 'Note') {
-                Register-ImportValueConverter -Type $type -Converter { param($Value) $Value }
-            }
-        }
+        # Text, Choice, DateTime, Currency and Note have built-in converters;
+        # User gets a stand-in until add-field-resolvers registers its resolver.
+        InModuleScope SPListImport { Register-ImportValueConverter -Type 'User' -Converter { param($Value) $Value } }
     }
 
     AfterAll {
-        InModuleScope SPListImport {
-            foreach ($type in 'Text', 'Choice', 'DateTime', 'User', 'Currency', 'Note') { Unregister-ImportValueConverter -Type $type }
-        }
+        InModuleScope SPListImport { Unregister-ImportValueConverter -Type 'User' }
     }
 
     It 'shows all 12 fields in the dry run, 7 writable, with a reason for each of the other 5, and lists the unsupported one' {

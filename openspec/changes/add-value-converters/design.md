@@ -149,3 +149,44 @@ fail or behave inconsistently in SharePoint Online.
 ## Migration Plan
 
 None. This is greenfield code.
+
+### Implementation notes (2026-12-10)
+
+- **Files:** `src/Converters/ConverterRegistry.ps1` (registry, built-in
+  registrations by command name), `ValueConversion.ps1` (contract helpers,
+  settings, shared rules, the dispatcher `ConvertTo-ImportFieldValue`), one
+  `<Type>Converter.ps1` per converter, and `ConversionStage.ps1`. Registering
+  by name lets the registry register the built-ins regardless of file load
+  order, so schema discovery already sees them as supported.
+- **Contract parameter:** converters take `-Settings` (culture, date formats,
+  delimiter, site `TimeZoneInfo`, connection for resolvers), not `-Context`,
+  to keep it apart from the engine's context hashtable. Registry entries
+  carry `RequiresConnection` for resolvers.
+- **Shared rules live in the dispatcher.** Converters receive a non-null
+  scalar, or for multi-value fields (`MultiChoice`, types ending in `Multi`,
+  or `AllowMultipleValues`) an array of trimmed, de-duplicated items.
+  Duplicates compare case-insensitively on the invariant text; MultiChoice
+  also removes items that become equal after canonicalization.
+- **Outputs:** Number and Currency `[double]`; Integer `[int]` (a value
+  outside the 32-bit range is `number-invalid`); Boolean `[bool]`; DateTime a
+  UTC ISO 8601 string (`yyyy-MM-ddTHH:mm:ssZ`; date-only fields write
+  midnight site-local); MultiChoice `[string[]]`; URL `"address,
+  description"`. Text renders decimals without trailing zeros
+  (`1234.50` → `1234.5`).
+- **Dates:** a pattern with an offset specifier (`z`, `K`) is used only when
+  the text ends with an offset, because .NET otherwise silently assumes the
+  machine's offset. A native `[datetime]` with `Kind` Utc is an instant.
+- **Record model:** the stage stores the converted values in `Record.Values`
+  (ordered, internal name → value, nulls left out). Record issues gained an
+  optional `Value` (the offending value, never in `Message`); conversion
+  issues name the target internal name in `Field`.
+- **`unsupported-field-type` and column-mapping:** column-mapping already
+  keeps unsupported fields out of automatic matching and stops the run on a
+  manual mapping to one (`mapping-target-unsupported`). Through the pipeline,
+  the conversion error is therefore a safety net (for example a converter
+  removed at runtime). The dry-run listing of unsupported fields is the field
+  overview of schema discovery.
+- **No Windows → IANA step** here (see D6 update); schema discovery delivers
+  the resolved `TimeZoneInfo`.
+- **Test pitfall:** a PowerShell `[decimal]'…'` cast goes through `double`,
+  so tests for precision use `[decimal]::Parse`.

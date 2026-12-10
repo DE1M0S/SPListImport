@@ -346,15 +346,10 @@ Describe 'Mapping stage' {
             New-PnPMockField -InternalName 'Title' -Type 'Text' -Required
         )
         Mock -ModuleName SPListImport ConvertTo-ImportValue { throw 'must not run' }
-        InModuleScope SPListImport { Register-ImportValueConverter -Type 'Text' -Converter { param($Value) $Value } }
-        try {
-            $source = Join-Path $TestDrive 'projects.csv'
-            "Title,Lead`nA,B" | Set-Content $source
-            { Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -Mapping @{ Lead = 'NoSuchField' } 3>$null 6>$null } |
-                Should -Throw -ErrorId 'SPListImport.MappingInvalid,Import-SPListData'
-            Should -Invoke -ModuleName SPListImport ConvertTo-ImportValue -Times 0 -Exactly
-        } finally {
-            InModuleScope SPListImport { Unregister-ImportValueConverter -Type 'Text' }
-        }
+        $source = Join-Path $TestDrive 'projects.csv'
+        "Title,Lead`nA,B" | Set-Content $source
+        { Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -Mapping @{ Lead = 'NoSuchField' } 3>$null 6>$null } |
+            Should -Throw -ErrorId 'SPListImport.MappingInvalid,Import-SPListData'
+        Should -Invoke -ModuleName SPListImport ConvertTo-ImportValue -Times 0 -Exactly
     }
 }

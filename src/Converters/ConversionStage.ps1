@@ -1,4 +1,7 @@
-# Conversion stage. Implemented by add-value-converters and add-field-resolvers.
+# Conversion stage (value-conversion): converts the mapped source values of
+# every record by target field type into $record.Values. Conversion problems
+# become record issues; they never stop the run. Resolvers
+# (add-field-resolvers) run through the same registry.
 
 function ConvertTo-ImportValue {
     # Stage 4: convert source values by target field type.
@@ -8,6 +11,38 @@ function ConvertTo-ImportValue {
         [hashtable] $Context
     )
 
-    throw (New-ImportError -Name 'StageNotImplemented' -Category NotImplemented -TargetObject $Context.Options.listName `
-            -Message 'Value conversion is not implemented yet (change add-value-converters).')
+    $options = $Context.Options
+    $timeZone = if ($Context.Schema -and $Context.Schema.TimeZone) { $Context.Schema.TimeZone.TimeZoneInfo } else { $null }
+    $settings = New-ImportConversionSetting -Culture $options.options.culture -DateFormats $options.options.dateFormats `
+        -MultiValueDelimiter $options.options.multiValueDelimiter -TimeZone $timeZone -Connection $Context.Connection
+
+    $fieldsByName = @{}
+    foreach ($field in @($Context.Schema.Fields)) { $fieldsByName[$field.InternalName] = $field }
+    $targets = @(foreach ($row in @(Get-ImportMappedRow -Mapping $Context.Mapping)) {
+            [pscustomobject]@{ SourceField = $row.SourceField; Field = $fieldsByName[$row.TargetInternalName] }
+        })
+
+    $converted = 0
+    $withErrors = 0
+    $withWarnings = 0
+    foreach ($record in $Context.Records) {
+        if ($record.Status -eq 'Empty') { continue }
+        $values = [ordered]@{}
+        foreach ($target in $targets) {
+            $value = if ($record.Fields.Contains($target.SourceField)) { $record.Fields[$target.SourceField] } else { $null }
+            $result = ConvertTo-ImportFieldValue -Value $value -Field $target.Field -Settings $settings
+            foreach ($issue in $result.Issues) {
+                Add-SourceRecordIssue -Record $record -Severity $issue.Severity -Code $issue.Code -Field $issue.Field `
+                    -Message $issue.Message -Value $issue.Value
+            }
+            if ($null -ne $result.Value) { $values[$target.Field.InternalName] = $result.Value }
+        }
+        $record.Values = $values
+        $converted++
+        if (@($record.Issues | Where-Object Severity -EQ 'Error').Count -gt 0) { $withErrors++ }
+        elseif ($record.Issues.Count -gt 0) { $withWarnings++ }
+    }
+
+    Write-Information -MessageData ('Converted {0} record(s) into {1} field(s): {2} with errors, {3} with warnings only.' -f
+        $converted, $targets.Count, $withErrors, $withWarnings) -Tags 'SPListImport', 'Conversion'
 }

@@ -13,7 +13,8 @@
 #   Format      resolved source format (xlsx, csv, tsv)
 #   IsDryRun    $true unless -Execute was given and confirmed
 #   SourceFields  source field names in source order (set by the read stage)
-#   Records     list of records (set by the read stage)
+#   Records     list of records (set by the read stage; the conversion stage sets
+#               each record's Values)
 #   ReadStatistic  read / empty / with issues / candidates (set by the read stage)
 #   Connection  PnP connection (set by the schema discovery stage)
 #   AuthenticationMethod  how the connection was obtained (name only, never secrets)

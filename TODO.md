@@ -28,7 +28,9 @@ None open.
          test is written but has not run: needs the test tenant). Archive
          after it has run.
       5. ~~`add-column-mapping`~~: archived 2026-12-10 (see Done).
-      6. `add-value-converters` → `add-field-resolvers` → `add-record-validation`
+      6. `add-value-converters`: implemented on `feat/value-converters`
+         (12/12 tasks); archive after the PR is merged. Then
+         `add-field-resolvers` → `add-record-validation`
       7. `add-dry-run-and-import-execution`, `add-import-reporting`
       8. `add-import-safety-guarantees` (includes the integration snapshot test)
       `[spec]`
@@ -77,6 +79,21 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-10: Implemented `add-value-converters`** (12/12 tasks;
+      archive after merge).
+      - Converter registry with built-in converters for Text, Note, Number,
+        Integer, Currency, Boolean, DateTime, Choice, MultiChoice and URL;
+        resolvers will register with `-RequiresConnection`.
+      - Shared rules in `ConvertTo-ImportFieldValue` (null = omit, single vs.
+        multi value, delimiter splitting, duplicates).
+      - Strict culture-aware numbers (group check), 15-digit precision
+        warning, fixed boolean words, date parsing order, site wall-clock
+        time with DST checks, date-only fields, choice canonicalization, URL
+        format.
+      - The stage stores `Record.Values`; record issues gained an optional
+        `Value`. 137 tests in `tests/Unit/Converters/ValueConversion.Tests.ps1`;
+        `docs/conversion.md`.
 
 - [x] **2026-12-10: Archived `add-column-mapping`** after PR #8 was merged
       (`f95c642`). New main spec `openspec/specs/column-mapping/`

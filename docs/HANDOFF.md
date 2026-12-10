@@ -30,13 +30,33 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 2): Value conversion
+
+- **Done:** `add-value-converters` is at 12/12 tasks: converter registry,
+  shared rules, converters for Text, Note, Number, Integer, Currency,
+  Boolean, DateTime, Choice, MultiChoice and URL, and the conversion stage
+  (`Record.Values`). `docs/conversion.md`. The pipeline now stops at
+  `Test-ImportRecord` (still `StageNotImplemented`).
+- **Flagged:** `unsupported-field-type` overlaps with column-mapping's
+  `mapping-target-unsupported` (design.md implementation notes); decide at
+  archive whether the spec scenario needs rewording.
+- **State of the tree:** branch `feat/value-converters`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. After the merge, archive `add-value-converters` in its own PR.
+  2. Then `add-field-resolvers` (User, Lookup, Taxonomy): register with
+     `Register-ImportValueConverter -RequiresConnection`; the settings carry
+     the connection.
+  3. Still open: the integration test of
+     `add-sharepoint-connection-and-schema-discovery` (needs the tenant).
+
 ### 2026-12-10: Column mapping archived
 
 - **Done:** `add-column-mapping` is archived, and the living spec
   `column-mapping` now exists. Repaired three broken headings in
   `SESSION_LOG.md`.
-- **State of the tree:** branch `chore/archive-column-mapping`, pushed, with
-  a PR against `main`. The user merges.
+- **State of the tree:** branch `chore/archive-column-mapping`, merged as
+  PR #9.
 - **Next session should:** start `add-value-converters` (TODO P1 step 6) on
   a new branch from `main`. Still open: the integration test of
   `add-sharepoint-connection-and-schema-discovery` (needs the tenant).
