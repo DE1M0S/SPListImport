@@ -284,7 +284,8 @@ Describe 'Failed-records file' {
 
         $path = Write-FailedFile $context
         $path | Should -Exist
-        (Split-Path $path -Leaf) | Should -Match '^failed-records-\d{8}-\d{6}\.csv$'
+        (Split-Path $path -Leaf) | Should -Be "$($context.RunId).failed.csv"
+        $context.RunId | Should -Match '^\d{8}T\d{6}Z-[0-9a-f]{4}$'
 
         $bytes = [System.IO.File]::ReadAllBytes($path)
         $bytes[0..2] | Should -Be @(0xEF, 0xBB, 0xBF)
@@ -328,7 +329,11 @@ Describe 'Failed-records file' {
         $reports = Join-Path $TestDrive 'reports-e'
         $context = New-WriteContext -Records @(New-Record 2 'Failed') -Bound @{ ReportDirectory = $reports }
         $first = Write-FailedFile $context
-        $second = Write-FailedFile $context
+        # The same run again: the file exists and is not overwritten.
+        { Write-FailedFile $context } | Should -Throw -ErrorId 'SPListImport.ReportFileExists*'
+        # Another run gets its own run ID and file.
+        $other = New-WriteContext -Records @(New-Record 2 'Failed') -Bound @{ ReportDirectory = $reports }
+        $second = Write-FailedFile $other
         $second | Should -Not -Be $first
         @(Get-ChildItem $reports).Count | Should -Be 2
     }

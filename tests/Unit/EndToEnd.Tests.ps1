@@ -1,8 +1,5 @@
-# V1 end-to-end flow (import-command: "V1 end-to-end flow") with mocked PnP.
-# Pending until the stage changes are implemented: remove the -Skip below
-# when add-tabular-source-adapters, add-sharepoint-connection-and-schema-discovery,
-# add-column-mapping, add-value-converters, add-record-validation,
-# add-dry-run-and-import-execution and add-import-reporting are in place.
+# V1 end-to-end flow (import-command: "V1 end-to-end flow") with mocked PnP:
+# every stage is real, from reading the XLSX file to writing the report.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'TestHelpers/Initialize-TestEnvironment.ps1')
@@ -19,25 +16,40 @@ Describe 'V1 end-to-end flow: dry run, then -Execute' -Tag 'EndToEnd' {
         ) | Export-Excel -Path $fixture -WorksheetName 'Projects'
 
         Register-PnPMock -Field @(
-            [pscustomobject]@{ InternalName = 'Title'; Title = 'Title'; TypeAsString = 'Text'; Required = $true; ReadOnlyField = $false; Hidden = $false }
-            [pscustomobject]@{ InternalName = 'Budget'; Title = 'Budget'; TypeAsString = 'Currency'; Required = $false; ReadOnlyField = $false; Hidden = $false }
-            [pscustomobject]@{ InternalName = 'Start'; Title = 'Start'; TypeAsString = 'DateTime'; Required = $false; ReadOnlyField = $false; Hidden = $false }
-        )
+            New-PnPMockField -InternalName 'Title' -Type 'Text' -Required
+            New-PnPMockField -InternalName 'Budget' -Type 'Currency'
+            New-PnPMockField -InternalName 'Start' -Type 'DateTime'
+        ) -CurrentConnection (New-PnPMockConnection -Url $siteUrl)
         $script:reports = Join-Path $TestDrive 'reports'
+        Mock -ModuleName SPListImport Get-PnPListItem { }
+        $script:Queue = 0
+        Mock -ModuleName SPListImport New-PnPBatch {
+            $script:Queue = 0
+            [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([PnP.PowerShell.Commands.Model.PnPBatch])
+        }
+        Mock -ModuleName SPListImport Add-PnPListItem { $script:Queue++ }
+        Mock -ModuleName SPListImport Invoke-PnPBatch {
+            foreach ($n in 1..$script:Queue) { [pscustomobject]@{ HttpStatusCode = [System.Net.HttpStatusCode]::Created; ResponseJson = ('{{"Id":{0},"ID":{0}}}' -f (10 + $n)) } }
+        }
     }
 
-    It 'creates no item on the dry run and one item per valid record with -Execute' -Skip {
-        $dryRun = Import-SPListData -Path $fixture -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports
+    It 'creates no item on the dry run and one item per valid record with -Execute' {
+        $dryRun = Import-SPListData -Path $fixture -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports 6>$null
         $dryRun.IsDryRun | Should -BeTrue
         $dryRun.Valid | Should -Be 2
         $dryRun.Invalid | Should -Be 1
         Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 0 -Exactly
         $dryRun.ReportPath | Should -Exist
 
-        $run = Import-SPListData -Path $fixture -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -Execute -Confirm:$false
+        $run = Import-SPListData -Path $fixture -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -Execute -Confirm:$false 6>$null
         $run.IsDryRun | Should -BeFalse
         $run.Created | Should -Be 2
         $run.Invalid | Should -Be 1
         $run.ReportPath | Should -Exist
+        Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 2 -Exactly
+        $report = Get-Content -Raw $run.ReportPath | ConvertFrom-Json
+        @($report.records.status) | Should -Be @('Created', 'Invalid', 'Created')
+        @($report.records.itemId) | Should -Be @(11, $null, 12)
+        $report.records[1].locator.display | Should -BeLike '*row 3'
     }
 }

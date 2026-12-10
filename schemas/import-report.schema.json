@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DE1M0S/SPListImport/schemas/import-report.schema.json",
+  "title": "SPListImport import report",
+  "description": "The canonical JSON report of one import run (dry run or real import, completed or aborted). Contains no secrets and, unless values were opted in, no source values. See docs/reports.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reportVersion", "run", "source", "target", "options", "counts", "notes", "records"],
+  "properties": {
+    "reportVersion": {
+      "description": "Report format version. Changing an issue code or a key increments it.",
+      "const": 1
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "mode", "status", "abortReason", "startedUtc", "endedUtc", "toolVersion"],
+      "properties": {
+        "id": {
+          "description": "UTC start time plus 4 random hex characters, e.g. 20261209T143012Z-7f3a.",
+          "type": "string",
+          "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$"
+        },
+        "mode": { "enum": ["DryRun", "Execute"] },
+        "status": { "enum": ["Completed", "Aborted"] },
+        "abortReason": {
+          "description": "Why the run aborted; null for a completed run.",
+          "type": ["string", "null"]
+        },
+        "startedUtc": { "$ref": "#/$defs/utcTime" },
+        "endedUtc": { "$ref": "#/$defs/utcTime" },
+        "toolVersion": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "status": { "const": "Aborted" } } },
+      "then": { "properties": { "abortReason": { "type": "string", "minLength": 1 } } },
+      "else": { "properties": { "abortReason": { "type": "null" } } }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fileName", "path", "sha256", "format"],
+      "properties": {
+        "fileName": { "type": "string" },
+        "path": {
+          "description": "Full local path (JSON report only; needed by import-resume).",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the source file in lower-case hex; null if it could not be read.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "format": { "type": ["string", "null"] }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["siteUrl", "list"],
+      "properties": {
+        "siteUrl": { "type": ["string", "null"] },
+        "list": { "type": ["string", "null"] }
+      }
+    },
+    "options": {
+      "description": "The effective options without secrets: the authentication method name only, never credentials, tokens or connection objects.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authenticationMethod", "source", "mapping", "options", "run"],
+      "properties": {
+        "authenticationMethod": { "type": ["string", "null"] },
+        "source": { "type": "object" },
+        "mapping": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "options": { "type": "object" },
+        "run": { "type": "object" }
+      }
+    },
+    "counts": {
+      "description": "Records read, by outcome; they add up to read.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read", "empty", "invalid", "valid", "created", "failed", "unknown", "notProcessed"],
+      "properties": {
+        "read": { "$ref": "#/$defs/count" },
+        "empty": { "$ref": "#/$defs/count" },
+        "invalid": { "$ref": "#/$defs/count" },
+        "valid": { "$ref": "#/$defs/count" },
+        "created": { "$ref": "#/$defs/count" },
+        "failed": { "$ref": "#/$defs/count" },
+        "unknown": { "$ref": "#/$defs/count" },
+        "notProcessed": { "$ref": "#/$defs/count" }
+      }
+    },
+    "notes": {
+      "description": "Summary statements for the reader, e.g. the warning about Unknown records.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "records": {
+      "description": "One entry per non-empty record, in source order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "utcTime": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locator", "status", "itemId", "issues"],
+      "properties": {
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["display", "parts"],
+          "properties": {
+            "display": { "type": "string" },
+            "parts": { "type": "object" }
+          }
+        },
+        "status": { "enum": ["Invalid", "Valid", "Created", "Failed", "Unknown", "NotProcessed"] },
+        "itemId": { "type": ["integer", "null"], "minimum": 1 },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } }
+      },
+      "if": { "properties": { "status": { "const": "Created" } } },
+      "then": { "properties": { "itemId": { "type": "integer" } } },
+      "else": { "properties": { "itemId": { "type": "null" } } }
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "field", "message"],
+      "properties": {
+        "severity": { "enum": ["Error", "Warning"] },
+        "code": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "field": { "type": ["string", "null"] },
+        "message": { "type": "string" },
+        "sourceValue": {
+          "description": "Only with -IncludeValuesInReport: the source value of the issue's field.",
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

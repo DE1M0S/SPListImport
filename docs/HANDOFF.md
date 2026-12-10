@@ -30,6 +30,24 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 7): Import reporting
+
+- **Done:** `add-import-reporting` is at 13/13 tasks: JSON/CSV/XLSX reports
+  for every run (also aborted), run IDs, crash journal, privacy opt-in,
+  `docs/reports.md`. No stub is left: the V1 pipeline runs end to end, and
+  `tests/Unit/EndToEnd.Tests.ps1` runs.
+- **Flagged:** two requirements reworded (failed-records file keeps source
+  values as the one exception; dry-run converted values only with
+  `-IncludeValuesInReport`). One of them is in the execution change's
+  dry-run spec, so archive execution and reporting together.
+- **State of the tree:** branch `feat/import-reporting`, pushed, with a PR
+  against `main`. The user merges.
+- **Next session should:**
+  1. Start `add-import-safety-guarantees` on a new branch from `main`.
+  2. When the tenant is available: run `tests/Integration/`, do execution
+     task 1.1, and archive schema discovery, field resolvers, record
+     validation, import execution and (after it) import reporting.
+
 ### 2026-12-10 (part 6): Dry run and import execution
 
 - **Done:** `add-dry-run-and-import-execution` is at 10/12 tasks: the writer

@@ -33,11 +33,13 @@ output:
 - every issue with its locator, for example
   `tasks.csv, line 4 [Due] Error date-invalid: ...` (information stream,
   shown with `-InformationAction Continue`);
-- the converted values of every record (verbose stream, `-Verbose`);
+- the converted values of every record, only with `-IncludeValuesInReport`
+  (verbose stream, `-Verbose`; see [privacy](reports.md#privacy));
 - the result object, with `IsDryRun = $true` and the counts.
 
 Example: with `-Culture de-DE`, the cell `1.234,50` of a Number column becomes
-`1234.5`, and the dry run shows it as the record's converted value.
+`1234.5`; with `-IncludeValuesInReport -Verbose` the dry run shows it as the
+record's converted value.
 
 A user who is not yet a member of the site is reported with the warning
 `user-will-be-added` and is **not** added; a real import adds such users once,
@@ -107,11 +109,11 @@ With batch size 1 this stops at the first failed record.
 ## Failed-records file
 
 After a real import with `Failed` or `Unknown` records, the importer writes
-`failed-records-<yyyyMMdd-HHmmss>.csv` into the report directory
+`<runId>.failed.csv` into the report directory
 (`-ReportDirectory`, profile `run.reportDirectory`, default `./reports`) and
-puts its path in the result's `FailedRecordsPath`. It never overwrites a
-file; a second file in the same second gets a `-2` suffix. No file is written
-for a dry run or when every record was created.
+puts its path in the result's `FailedRecordsPath`. Like every
+[report file](reports.md), it is named with the run ID and never overwrites a
+file. No file is written for a dry run or when every record was created.
 
 Columns: `Locator`, `Status`, `IssueCodes` (joined with `; `),
 `IssueMessages` (joined with ` | `), then the **original** source columns in
@@ -120,7 +122,8 @@ named like one of the fixed columns gets the suffix ` (source)`. The file is
 UTF-8 with BOM (Excel detects it) and can be fixed and imported again as a
 CSV source.
 
-The file contains source data. Keep it local; reports are git-ignored.
+The file contains source data, also without `-IncludeValuesInReport`. Keep it
+local; reports are git-ignored.
 
 ## Result object
 
@@ -130,3 +133,4 @@ The file contains source data. Keep it local; reports are git-ignored.
 | `Valid`, `Invalid`, `Empty` | counts after validation | same |
 | `Created`, `Failed`, `Unknown` | 0 | counts after writing |
 | `FailedRecordsPath` | `$null` | path, or `$null` if nothing failed |
+| `RunId`, `ReportPath`, `ReportFiles` | the run ID and the [report files](reports.md) | same |

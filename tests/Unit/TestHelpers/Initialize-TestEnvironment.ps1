@@ -22,3 +22,10 @@ Import-Module (Join-Path $script:RepoRoot 'src/SPListImport.psd1') -Force
 Import-Module (Join-Path $PSScriptRoot 'PnPMocks.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'XlsxFixture.psm1') -Force
 $script:FixtureRoot = Join-Path $script:RepoRoot 'tests/Fixtures'
+
+# Report files of test runs go to the test drive, never into the repository
+# (Import-SPListData writes to ./reports by default). Tests that check the
+# default remove this entry for their run.
+if ($TestDrive) {
+    $global:PSDefaultParameterValues['Import-SPListData:ReportDirectory'] = Join-Path $TestDrive 'reports'
+}
