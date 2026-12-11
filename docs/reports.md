@@ -122,6 +122,9 @@ Example (fictional):
 - `resume` is present only in a resumed run: the earlier run, its report,
   and how many records were selected, skipped or excluded
   ([resume.md](resume.md#the-report-of-a-resume)).
+- `source.skippedNested` is present only for a JSON source with nested
+  content: each property that was not imported, with the number of records
+  it occurs in ([JSON sources](sources/json.md#nested-content)).
 - `source.path` (the full local path) is only in the JSON report, because
   resume needs it. CSV and XLSX show only the file name; forward those.
 - Issue codes are stable and kebab-case; they are documented with the stage

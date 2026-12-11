@@ -50,7 +50,20 @@
           "type": ["string", "null"],
           "pattern": "^[0-9a-f]{64}$"
         },
-        "format": { "type": ["string", "null"] }
+        "format": { "type": ["string", "null"] },
+        "skippedNested": {
+          "description": "Hierarchical sources (JSON): properties not imported because they hold nested content, with the number of records each occurred in. Present only when there are any.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "records"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "records": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
       }
     },
     "target": {

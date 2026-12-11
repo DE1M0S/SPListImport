@@ -1,0 +1,4 @@
+[
+  { "title": "Alpha", "tags": ["Red", "Blue"], "scores": [1, 2.50, null], "flags": [true, false] },
+  { "title": "Beta", "tags": [] }
+]

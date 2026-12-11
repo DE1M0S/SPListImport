@@ -70,6 +70,40 @@ The document is in memory (D1), so `Get-JsonSourceInfo` iterates the record
 array once for the field union and the nested-content warnings, with no
 second file read (XML in V3 needs two streaming passes instead).
 
+### D6: Details settled during implementation (2026-12-11)
+
+- **File:** `src/Sources/JsonSource.ps1`, dot-sourced like the other
+  adapters (the proposal's `JsonSource.psm1` predates that convention).
+- **Encoding:** `JsonDocument` accepts invalid UTF-8 inside strings and fails
+  only when the value is read. The adapter checks the whole file with a
+  strict UTF-8 decoder first and stops with `SourceEncodingInvalid`, like
+  CSV. A UTF-8 byte-order mark is allowed. `-Encoding` does not apply.
+- **Errors:** invalid JSON is `SourceUnreadable` with a 1-based line and
+  position; a non-array root without a path is `RecordPathRequired`; a
+  malformed path or one that does not reach an array is `RecordPathInvalid`,
+  naming where it stopped. Path segments compare case-sensitively.
+- **Two parses:** `Get-JsonSourceInfo` and `Read-JsonSource` each parse the
+  file (as XLSX opens it twice). Each walks the record array once for the
+  union and the nested counts (D5).
+- **Nested-content summary:** the source info carries
+  `Details.skippedNested` (`{ Name; Records }`). The read stage adds it to
+  the read statistics as `SkippedNested`, warns once per property
+  (`source-nested-skipped`), and the report gets the optional
+  `source.skippedNested` and a note. Any later hierarchical adapter (XML)
+  uses the same hook.
+- **Mixed property:** a property that is a value in some records and nested
+  in others is a field; each record where it is nested gets the read issue
+  `read-value-nested`, so no value is dropped silently.
+- **Further read issues:** `read-record-not-object`,
+  `read-duplicate-property` (D2; trimmed names, case-sensitive within a
+  record), `read-property-name-empty`, `read-number-out-of-range` (also for a
+  list item).
+- **Locator parts:** `{ path = '$.export.projects[4]'; index = 4 }`;
+  `Display` is `<file>, <path>`. Resume keys on the parts.
+- **Values:** numbers go through `[decimal]::Parse(raw, Float, Invariant)`, so
+  `1.5e2` is 150 and `12.50` keeps its scale. Strings pass the shared
+  normalization (empty and whitespace-only become null).
+
 ## Risks / Trade-offs
 
 - [`JsonDocument` holds the whole file in memory (pooled buffers)] → this is
