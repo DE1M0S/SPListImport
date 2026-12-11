@@ -7,6 +7,25 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 13): reject-unimplemented-parameters archived
+
+### Done
+
+- PR #20 merged. Archived `reject-unimplemented-parameters` to
+  `openspec/changes/archive/2026-12-11-reject-unimplemented-parameters/`.
+  Synced its two ADDED requirements ("Reserved parameters fail until
+  implemented", "Reserved parameters are marked in the help") into
+  `openspec/specs/import-command/spec.md` (now 12 requirements).
+- `docs/import-execution.md` § Continue on error: records not attempted
+  after a stop are still counted `Valid` in the result object but are
+  `NotProcessed` in the report. The log message ("stay Valid") is unchanged,
+  because it describes the result object.
+
+### Checks
+
+- `openspec validate --specs`: 6/6 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (16/16 OpenSpec items).
+
 ## 2026-12-11 (part 12): reject-unimplemented-parameters
 
 **Context:** the user merged #18 and #19 ("merged; weiter!"). The session

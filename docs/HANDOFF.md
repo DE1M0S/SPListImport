@@ -30,6 +30,19 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 13): reject-unimplemented-parameters archived
+
+- **Done:** archived to `openspec/changes/archive/2026-12-11-reject-unimplemented-parameters/`;
+  `import-command` spec has the two reserved-parameter requirements.
+  `docs/import-execution.md` now says not-attempted records are
+  `NotProcessed` in the report.
+- **State of the tree:** `chore/archive-reject-unimplemented-parameters`,
+  PR against `main`. The user merges.
+- **Next session should:** propose the OpenSpec change that raises the
+  minimum PowerShell to 7.4.6 (TODO P1); with the tenant: integration tests
+  and the waiting archives (schema discovery, field resolvers, record
+  validation, execution + reporting, safety).
+
 ### 2026-12-11 (part 12): Reserved parameters rejected
 
 - **Done:** `reject-unimplemented-parameters` 6/6: the five Phase 3
