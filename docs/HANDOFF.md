@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 21): JSON source archived
+
+- **Done:** `add-json-source-adapter` archived; new main spec
+  `openspec/specs/json-source/spec.md`.
+- **State of the tree:** `chore/archive-add-json-source-adapter`, PR against
+  `main`. The user merges.
+- **Next session should:**
+  - with the tenant: all integration tests and the waiting archives;
+  - without it: the XML source adapter (`add-xml-source-adapter`, V3). Its
+    task list predates V1 and JSON: re-check it against the current specs
+    (record-path syntax, the `Details.skippedNested` hook) before starting.
+
 ### 2026-12-11 (part 20): JSON source implemented
 
 - **Done:** `add-json-source-adapter` 10/10 (V2): `.json` sources with

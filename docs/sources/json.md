@@ -1,8 +1,7 @@
 # JSON sources
 
 JSON files (`.json`, format `json`) are supported from V2. Normative
-behavior: the `json-source` spec (until the change is archived, the delta spec
-of [`add-json-source-adapter`](../../openspec/changes/add-json-source-adapter/)).
+behavior: the [`json-source` spec](../../openspec/specs/json-source/spec.md).
 How adapters fit in: [`docs/architecture/source-adapters.md`](../architecture/source-adapters.md).
 
 JSON is a tree, and a SharePoint list item is flat. The importer reads one
