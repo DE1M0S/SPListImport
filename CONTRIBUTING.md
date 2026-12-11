@@ -105,7 +105,9 @@ Run `pwsh ./build/Invoke-Checks.ps1`. It covers:
 CI (`.github/workflows/checks.yml`) runs the same script in the Nix dev shell
 on every pull request to `main` and every push to `main`. A red check blocks
 nothing by itself, but do not merge a PR whose check fails. CI never runs the
-integration tests.
+integration tests. A second job (`oldest-pwsh`) runs the unit tests and the
+profile check on the oldest supported PowerShell (7.4.6), because each pwsh
+release bundles a different JsonSchema.Net.
 
 In addition, where relevant:
 

@@ -6,6 +6,11 @@
 #
 # The toolchain is the Nix dev shell (flake.lock pins PowerShell and Node.js),
 # the same one used locally. Actions are pinned to commit SHAs.
+#
+# A second job runs the unit tests and the profile check on the oldest
+# PowerShell this project supports (see MIN_PWSH below), because pwsh bundles
+# a different JsonSchema.Net per release and the profile validator uses its
+# API directly.
 name: checks
 
 on:
@@ -47,3 +52,51 @@ jobs:
 
       - name: Run checks
         run: nix develop --command pwsh -NoProfile ./build/Invoke-Checks.ps1
+
+  oldest-pwsh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Keep in step with PowerShellVersion in src/SPListImport.psd1.
+      MIN_PWSH: 7.4.6
+      # SHA-256 of powershell-7.4.6-linux-x64.tar.gz from the release notes.
+      MIN_PWSH_SHA256: 6f6015203c47806c5cc444c19d8ed019695e610fbd948154264bf9ca8e157561
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Cache pinned modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .modules
+          key: modules-${{ runner.os }}-${{ hashFiles('build/dependencies.psd1') }}
+
+      - name: Install PowerShell ${{ env.MIN_PWSH }} (checksum-verified)
+        run: |
+          archive="powershell-${MIN_PWSH}-linux-x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/PowerShell/PowerShell/releases/download/v${MIN_PWSH}/$archive"
+          echo "${MIN_PWSH_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/pwsh"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/pwsh"
+          chmod +x "$RUNNER_TEMP/pwsh/pwsh"
+          echo "PWSH=$RUNNER_TEMP/pwsh/pwsh" >> "$GITHUB_ENV"
+
+      - name: Install pinned PowerShell modules (build/dependencies.psd1)
+        run: '"$PWSH" -NoProfile ./build/Install-Dependencies.ps1'
+
+      - name: Unit tests and profile check
+        shell: bash
+        run: |
+          "$PWSH" -NoProfile -Command '
+            $ErrorActionPreference = "Stop"
+            if ($PSVersionTable.PSVersion.ToString() -ne $env:MIN_PWSH) {
+              throw "Expected PowerShell $env:MIN_PWSH, got $($PSVersionTable.PSVersion)"
+            }
+            $dll = Join-Path $PSHOME "JsonSchema.Net.dll"
+            "PowerShell $($PSVersionTable.PSVersion), bundled JsonSchema.Net " +
+              [Diagnostics.FileVersionInfo]::GetVersionInfo($dll).ProductVersion
+            $env:PSModulePath = (Resolve-Path .modules).Path + [IO.Path]::PathSeparator + $env:PSModulePath
+            $result = Invoke-Pester -Path tests/Unit -Output Normal -PassThru
+            & $env:PWSH -NoProfile -File ./build/Test-ImportProfiles.ps1
+            if ($LASTEXITCODE -ne 0 -or $result.FailedCount -ne 0) { exit 1 }
+          '

@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 10): JsonSchema.Net spike on pwsh 7.4
+
+**Context:** after PR #17 the user said "Go" without picking an item. The
+session took the remaining tenant-free P1 item, the JsonSchema.Net spike.
+PR creation failed with HTTP 500 from GitHub for several minutes
+(status page green); after the user merged #17 it worked (#18).
+
+### Findings
+
+- Bundled JsonSchema.Net per pwsh release (from
+  `src/Microsoft.PowerShell.Commands.Utility/Microsoft.PowerShell.Commands.Utility.csproj`
+  at each tag): 7.4.0 → 5.2.6; 7.4.1-7.4.5 → 5.2.7; 7.4.6-7.4.22 → 7.0.4;
+  7.6.0-7.6.9 → 7.4.0. The "7.0.0" in earlier notes is the assembly version.
+- PnP.PowerShell 3.5.0 declares `PowerShellVersion = '7.4.0'`, so it does
+  not force a higher minimum.
+- CI job `oldest-pwsh` (pinned pwsh 7.4.6 tarball, SHA-256 checked):
+  617/617 unit tests pass and `build/Test-ImportProfiles.ps1` gives the
+  expected result for every fixture. The validator works unchanged on
+  JsonSchema.Net 7.0.4.
+
+### Decisions and rejected alternatives
+
+- Running pwsh 7.4 locally (downloaded tarball) was blocked by the
+  permission check; the test runs in CI instead, which also keeps it running.
+- Untested: 7.4.0-7.4.5 (JsonSchema.Net 5.x). Recommended follow-up: an
+  OpenSpec change raising the minimum to 7.4.6 (runtime support needs a
+  change). Rejected: a `Test-Json` fallback (first error only; worse
+  messages for a few old patch releases).
+
+### Checks
+
+- CI on #18: `checks` and `oldest-pwsh` pass.
+
+---
+
 ## 2026-12-10 (part 9): CI in GitHub Actions
 
 **Context:** the user merged PR #16 (`c8f586c`) and said "merged, weiter!"
