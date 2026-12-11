@@ -125,7 +125,8 @@ tests/Integration/        opt-in Pester tests against a dedicated test list (env
 profiles/                 example import profiles (no secrets; validated by Invoke-Checks)
 schemas/                  JSON Schemas, e.g. import-profile.schema.json (hand-authored)
 examples/                 (planned) sample input files
-.github/workflows/checks.yml  CI: build/Invoke-Checks.ps1 in the Nix dev shell on PRs/pushes to main
+.github/workflows/checks.yml  CI: build/Invoke-Checks.ps1 in the Nix dev shell on PRs/pushes to main,
+                          plus unit tests on the oldest supported pwsh (7.4.6)
 flake.nix / flake.lock    Nix dev shell
 package.json / package-lock.json  OpenSpec CLI pin
 PSScriptAnalyzerSettings.psd1  lint config

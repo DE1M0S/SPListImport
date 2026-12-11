@@ -30,6 +30,14 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 10): JsonSchema.Net spike
+
+- **Done:** the profile validator works on pwsh 7.4.6 (JsonSchema.Net
+  7.0.4); CI job `oldest-pwsh` keeps testing it. pwsh 7.4.0-7.4.5 bundle
+  JsonSchema.Net 5.x and are untested.
+- **Next:** OpenSpec change raising the minimum to 7.4.6 (TODO P1). The
+  user asked for a user guide in the README (separate PR).
+
 ### 2026-12-10 (part 9): CI
 
 - **Done:** `.github/workflows/checks.yml` runs `build/Invoke-Checks.ps1`

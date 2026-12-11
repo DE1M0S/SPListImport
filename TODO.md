@@ -65,9 +65,12 @@ None open.
       The offline part is done (see Done). The writer already handles both
       answers (no ID → `Unknown`); record the captured output in
       `docs/SESSION_LOG.md`. `[todo-only]`
-- [ ] **Spike:** the JsonSchema.Net API on pwsh 7.4 vs. 7.6 (see the
-      `add-import-profiles` design). Fallback: raise the minimum pwsh version or
-      use `Test-Json`. `[todo-only]`
+- [ ] **Raise the minimum PowerShell version from 7.4 to 7.4.6** (OpenSpec
+      change: runtime support). pwsh 7.4.0-7.4.5 bundle JsonSchema.Net 5.2.x,
+      which nothing tests; 7.4.6 (JsonSchema.Net 7.0.4) is tested in CI (see
+      Done). Touches `src/SPListImport.psd1` `PowerShellVersion`, the
+      `#Requires` lines in `build/`, README, CONTRIBUTING, AGENTS. Recommended
+      over a `Test-Json` fallback (first error only). `[spec]`
 - [ ] **Integration test environment** (needs the user): a dedicated
       SharePoint Online test site, the test list described in
       `tests/Integration/README.md`, and an app registration (credentials kept
@@ -105,6 +108,14 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Spike: JsonSchema.Net on pwsh 7.4.** Bundled versions,
+      read from PowerShell's `Microsoft.PowerShell.Commands.Utility.csproj` at
+      each release tag: 7.4.0 → 5.2.6; 7.4.1-7.4.5 → 5.2.7; 7.4.6-7.4.22 →
+      7.0.4; 7.6.0-7.6.9 → 7.4.0 (the dev shell's DLL reports assembly
+      version 7.0.0.0, which earlier notes called "7.0.0"). New CI job
+      `oldest-pwsh` installs a checksum-verified pwsh 7.4.6 and runs the unit
+      tests and the profile check: 617/617 pass, all fixtures as expected.
+      Follow-up: raise the minimum to 7.4.6 (P1).
 - [x] **2026-12-10: CI.** `.github/workflows/checks.yml` runs
       `build/Invoke-Checks.ps1` in the Nix dev shell (`nix develop`) on pull
       requests to `main`, pushes to `main` and manual dispatch. Actions are
