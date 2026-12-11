@@ -123,9 +123,11 @@ Example (fictional):
   and how many records were selected, skipped or excluded
   ([resume.md](resume.md#the-report-of-a-resume)).
 - `source.skippedNested` is present only for a JSON or XML source with
-  nested content: each property or element that was not imported, with the
-  number of records it occurs in ([JSON](sources/json.md#nested-content),
-  [XML](sources/xml.md#nested-content)).
+  content that is not imported (arrays of objects, repeated nested
+  elements, mixed content): each path, such as `history` or `owner.roles`,
+  with the number of records it occurs in
+  ([JSON](sources/json.md#arrays-of-objects-not-imported),
+  [XML](sources/xml.md#repeated-nested-elements-and-mixed-content-not-imported)).
 - `source.path` (the full local path) is only in the JSON report, because
   resume needs it. CSV and XLSX show only the file name; forward those.
 - Issue codes are stable and kebab-case; they are documented with the stage

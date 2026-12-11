@@ -267,9 +267,10 @@ Details: [docs/sources/tabular.md](docs/sources/tabular.md).
 
 A JSON file is read as an array of objects: each object is one record, and
 its properties are the columns. An XML file is read as a list of elements:
-by default each child element of the root is one record, and its text-only
-child elements and its attributes (as `@name`) are the columns. If the
-records sit deeper, name the way to them:
+by default each child element of the root is one record, and its child
+elements and its attributes (as `@name`) are the columns. Values deeper down
+become columns named by their path, such as `owner.mail` or `owner.@id`, the
+same for JSON and XML. If the records sit deeper, name the way to them:
 
 ```powershell
 # { "export": { "projects": [ { "title": "Alpha", "tags": ["Red", "Blue"] }, ... ] } }
@@ -280,9 +281,17 @@ Import-SPListData -Path ./export.xml -RecordPath export/projects/project -SiteUr
 ```
 
 Lists such as `["Red", "Blue"]` or repeated `<tag>` elements fill
-multi-value fields. Nested objects and elements (`owner` with a `mail`
-inside) are skipped with a warning. XML files with a DOCTYPE are refused for
-security reasons. Details: [docs/sources/json.md](docs/sources/json.md),
+multi-value fields. Path columns are mapped like any other column, for
+example `-Mapping @{ 'owner.mail' = 'ProjectLead' }`. Arrays of objects and
+repeated nested elements (several `<phase>` with children) are skipped with
+a warning. XML files with a DOCTYPE are refused for security reasons.
+
+> **Changed:** nested objects and elements used to be skipped. Files that
+> have them now deliver more columns, which can match list fields
+> automatically. Check the dry-run mapping table, and map a column to
+> `$null` to keep it out.
+
+Details: [docs/sources/json.md](docs/sources/json.md),
 [docs/sources/xml.md](docs/sources/xml.md).
 
 ### Avoid importing the same rows twice
@@ -456,7 +465,8 @@ V1 deliberately does **not**:
 - update or delete existing items, or sync a list with a file;
 - create or change lists, fields, content types or views;
 - import into document libraries, or upload attachments;
-- import nested JSON or XML values (`owner.mail`), JSON Lines, or XML with a DTD;
+- import values from arrays of JSON objects or repeated nested XML elements,
+  JSON Lines, or XML with a DTD;
 - write version history or act as a migration tool.
 
 ## Reference documentation
@@ -467,7 +477,7 @@ V1 deliberately does **not**:
   app registration, which fields are written
 - [Tabular sources](docs/sources/tabular.md): XLSX, CSV and TSV options
 - [JSON sources](docs/sources/json.md) and [XML sources](docs/sources/xml.md):
-  record path, value mapping, nested content
+  record path, value mapping, field paths for nested values
 - [Import profiles](docs/profiles.md): every key
 - [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
   [people, lookups and terms](docs/resolvers.md), [validation](docs/validation.md)

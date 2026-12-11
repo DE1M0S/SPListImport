@@ -52,7 +52,7 @@
         },
         "format": { "type": ["string", "null"] },
         "skippedNested": {
-          "description": "Hierarchical sources (JSON): properties not imported because they hold nested content, with the number of records each occurred in. Present only when there are any.",
+          "description": "Hierarchical sources (JSON, XML): paths not imported because they hold arrays of objects, repeated nested elements or mixed content, with the number of records each occurred in. Present only when there are any.",
           "type": "array",
           "items": {
             "type": "object",

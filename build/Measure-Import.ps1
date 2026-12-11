@@ -20,20 +20,30 @@
 .EXAMPLE
     pwsh ./build/Measure-Import.ps1
     pwsh ./build/Measure-Import.ps1 -Count 2000 -Format xlsx
+    pwsh ./build/Measure-Import.ps1 -Format json -Nested
+
+.PARAMETER Nested
+    JSON only (implies -Format json): writes Budget, Start and Status below
+    each record ("plan": { "Budget", "Start", "status": { "name" } }) and maps
+    the path fields with -Mapping (add-nested-field-paths). Compare it with
+    -Format json for the cost of the nested walk.
 #>
 [CmdletBinding()]
 param(
     [ValidateRange(1, 1000000)]
     [int] $Count = 10000,
 
-    [ValidateSet('csv', 'xlsx')]
+    [ValidateSet('csv', 'xlsx', 'json')]
     [string] $Format = 'csv',
+
+    [switch] $Nested,
 
     [ValidateRange(1, 1000)]
     [int] $BatchSize = 100
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Nested) { $Format = 'json' }
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $modulesPath = Join-Path $repoRoot '.modules'
 if (($env:PSModulePath -split [IO.Path]::PathSeparator) -notcontains $modulesPath) {
@@ -57,16 +67,20 @@ try {
     $statuses = @('Planned', 'Active', 'Done')
     $generate = Measure-Command {
         $rows = foreach ($n in 1..$Count) {
-            [pscustomobject][ordered]@{
-                Title  = "Project $n"
-                Budget = 1000 + ($n % 97) * 250.5
-                Start  = ([datetime] '2026-01-01').AddDays($n % 365).ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
-                Status = $statuses[$n % 3]
+            $budget = 1000 + ($n % 97) * 250.5
+            $start = ([datetime] '2026-01-01').AddDays($n % 365).ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+            if ($Nested) {
+                [ordered]@{ Title = "Project $n"; plan = [ordered]@{ Budget = $budget; Start = $start; status = [ordered]@{ name = $statuses[$n % 3] } } }
+            } else {
+                [pscustomobject][ordered]@{ Title = "Project $n"; Budget = $budget; Start = $start; Status = $statuses[$n % 3] }
             }
         }
         $source = Join-Path $work "projects.$Format"
-        if ($Format -eq 'csv') { $rows | Export-Csv -LiteralPath $source -NoTypeInformation -Encoding utf8NoBOM }
-        else { $rows | Export-Excel -Path $source -WorksheetName 'Projects' }
+        switch ($Format) {
+            'csv' { $rows | Export-Csv -LiteralPath $source -NoTypeInformation -Encoding utf8NoBOM }
+            'xlsx' { $rows | Export-Excel -Path $source -WorksheetName 'Projects' }
+            'json' { ConvertTo-Json -InputObject @($rows) -Depth 5 -Compress | Set-Content -LiteralPath $source -Encoding utf8NoBOM }
+        }
     }
     $source = Join-Path $work "projects.$Format"
 
@@ -136,9 +150,10 @@ try {
     } $fake $timings
 
     # --- Run ----------------------------------------------------------------
+    $mapping = if ($Nested) { @{ 'plan.Budget' = 'Budget'; 'plan.Start' = 'Start'; 'plan.status.name' = 'Status' } } else { @{} }
     $total = [System.Diagnostics.Stopwatch]::StartNew()
     $result = Import-SPListData -Path $source -Connection $connection -List 'Projects' -Execute -Confirm:$false `
-        -BatchSize $BatchSize -ReportDirectory (Join-Path $work 'reports') 6>$null
+        -BatchSize $BatchSize -Mapping $mapping -ReportDirectory (Join-Path $work 'reports') 6>$null
     $total.Stop()
 
     if ($result.Created -ne $Count) {
@@ -149,7 +164,7 @@ try {
     $cpu = if ($IsLinux -and (Test-Path /proc/cpuinfo)) {
         ((Get-Content /proc/cpuinfo | Where-Object { $_ -like 'model name*' } | Select-Object -First 1) -replace '^model name\s*:\s*', '')
     } else { $env:PROCESSOR_IDENTIFIER }
-    Write-Host ("SPListImport benchmark: {0} {1} record(s), batch size {2}" -f $Count, $Format.ToUpperInvariant(), $BatchSize)
+    Write-Host ("SPListImport benchmark: {0} {1}{2} record(s), batch size {3}" -f $Count, $Format.ToUpperInvariant(), $(if ($Nested) { ' (nested)' } else { '' }), $BatchSize)
     Write-Host ("PowerShell {0} on {1}; {2} logical CPU(s){3}" -f $PSVersionTable.PSVersion, [System.Runtime.InteropServices.RuntimeInformation]::OSDescription,
         [Environment]::ProcessorCount, $(if ($cpu) { "; $cpu" } else { '' }))
     Write-Host ("Generating the source (not part of the run): {0:N1} s" -f $generate.TotalSeconds)

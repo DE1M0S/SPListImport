@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <project id="P-1">
+    <title>Alpha</title>
+    <owner id="U-1">
+      <mail>adele@contoso.example.com</mail>
+      <address><city>Seattle</city></address>
+      <tag>Red</tag>
+      <tag>Blue</tag>
+    </owner>
+    <amount currency="EUR">12.50</amount>
+    <tag id="1">Red</tag>
+    <tag id="2">Blue</tag>
+    <budget xsi:nil="true"/>
+  </project>
+</projects>

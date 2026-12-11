@@ -30,6 +30,20 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 25): Nested field paths implemented
+
+- **Done:** `add-nested-field-paths` applied, 11/11 tasks. JSON objects and
+  XML elements below a record are path fields (`owner.mail`, `owner.@id`);
+  arrays of objects, repeated nested elements and mixed content stay
+  skipped. Benchmark: nested JSON 170 records/s against 175 flat. Pester
+  853 passed. Details in SESSION_LOG part 25.
+- **State of the tree:** `feat/add-nested-field-paths`, PR against `main`.
+  The user merges.
+- **Next session should:** after the merge, archive the change
+  (`/openspec-archive-change add-nested-field-paths`, no tenant needed);
+  then, with the tenant, the integration tests and the waiting archives, or
+  without it, ask the user which "Later" idea to propose next (TODO P2).
+
 ### 2026-12-11 (part 24): Nested field paths proposed
 
 - **Done:** `add-nested-field-paths` proposed (planning only). User

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../schemas/import-profile.schema.json",
+  "schemaVersion": 1,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": {
+    "path": "data/projects.json",
+    "recordPath": "export.projects"
+  },
+  "mapping": {
+    "title": "Title",
+    "owner.mail": "OwnerMail",
+    "owner.@id": null
+  }
+}

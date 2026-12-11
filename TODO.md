@@ -79,11 +79,6 @@ None open.
 
 ## P2: later versions
 
-- [ ] **Nested field paths:** change `add-nested-field-paths` (proposed
-      2026-12-11, 0/12 tasks, no tenant needed). JSON objects and XML
-      elements below a record become path fields (`owner.mail`,
-      `owner.@id`), matched and mapped like any field; arrays of objects,
-      repeated nested elements and mixed content stay skipped. `[spec]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
@@ -103,6 +98,20 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `add-nested-field-paths`** (11/11 tasks, no
+      tenant needed). JSON objects and XML elements below a record become
+      path fields at any depth (`owner.mail`, `owner.address.city`,
+      `owner.@id`, `amount.@currency`), one dot syntax for both formats,
+      matched and mapped like any field (`owner.mail` → `ownermail` matches
+      `Owner Mail`). Still skipped and reported: JSON arrays of objects,
+      XML repeated nested elements and mixed content. A record that skips a
+      path where others deliver a field gets `read-value-nested` (D5); a
+      literal `owner.mail` next to the path owner > mail stops the read with
+      `DuplicateFieldName` (D4). Shared helpers in
+      `src/Sources/SourceRecord.ps1`, walks in `JsonSource.ps1` and
+      `XmlSource.ps1`. Benchmark `Measure-Import.ps1 -Nested`: 170 records/s
+      against 175 for flat JSON (SESSION_LOG part 25). Not archived yet
+      (waits for the user's review/merge).
 - [x] **2026-12-11: Implemented `add-xml-source-adapter`** (V3, 10/10
       tasks, no tenant needed). `.xml` files are streamed with a secure
       `XmlReader` (DOCTYPE refused: no XXE, no entity expansion). The root's

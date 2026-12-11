@@ -1,0 +1,12 @@
+[
+  {
+    "title": "Alpha",
+    "history": "none",
+    "owner": { "mail": "adele@contoso.example.com", "roles": [ { "name": "Lead" } ] }
+  },
+  {
+    "title": "Beta",
+    "history": [ { "at": "2026-01-01" } ],
+    "owner": null
+  }
+]

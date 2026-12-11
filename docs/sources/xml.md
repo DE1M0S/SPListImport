@@ -6,8 +6,9 @@ How adapters fit in: [`docs/architecture/source-adapters.md`](../architecture/so
 
 XML is a tree, and a SharePoint list item is flat. The importer follows the
 same policy as for [JSON](json.md): one set of elements are the records,
-their simple content becomes fields, and anything nested deeper is skipped
-and reported.
+their content becomes fields, and nested elements become fields named by
+their path, such as `owner.mail`. Only repeated nested elements and mixed
+content are skipped and reported.
 
 ## Which elements are records
 
@@ -65,7 +66,9 @@ or byte-order mark, as the XML standard defines.
 | an attribute, `<project id="P-7">` | `@id` = `P-7` (the `@` keeps it apart from a `<id>` element) |
 | repeated child elements, `<tag>Red</tag><tag>Blue</tag>` | `tag` = the list `Red`, `Blue`; empty ones are left out |
 | an empty element, `<note/>`, or `<budget xsi:nil="true"/>` | empty |
-| a child element with child elements of its own | not imported (see below) |
+| an attribute of a child element, `<amount currency="EUR">12.50</amount>` | `amount.@currency` = `EUR`, next to `amount` = `12.50` |
+| a child element with child elements of its own | path fields such as `owner.mail` (see below) |
+| repeated child elements with child elements, or mixed content | not imported (see below) |
 
 - All values are text, exactly as written: `<budget>12.50</budget>` is the
   text `12.50` and `<code>007</code>` keeps its zeros. The target field's
@@ -79,29 +82,79 @@ or byte-order mark, as the XML standard defines.
   (choices, people, lookups, terms) the same way as `Red;Blue` in a CSV
   cell.
 - Namespace declarations (`xmlns:...`) and attributes in the XML Schema
-  instance namespace (`xsi:nil`, `xsi:type`, ...) are not fields.
-  Attributes of child elements (`<amount currency="EUR">`) are not
-  imported either.
+  instance namespace (`xsi:nil`, `xsi:type`, ...) are not fields, at any
+  level.
+- The attributes of repeated elements form lists, like the elements:
+  `<tag id="1">Red</tag><tag id="2">Blue</tag>` gives `tag` = `Red`, `Blue`
+  and `tag.@id` = `1`, `2`. Missing and empty values are left out, so the two
+  lists do not line up item by item when some are missing.
 - The fields are the names from all records, in order of first occurrence.
-  A record without one gets an empty value for it.
+  Within a record they follow the document, an element's attributes before
+  its content. A record without one gets an empty value for it.
 - Two names that differ only in case (`Title`, `title`) stop the read with
   `SPListImport.DuplicateFieldName`, and so do two child elements of one
-  record with the same local name in different namespaces.
+  element with the same local name in different namespaces.
 
-## Nested content
+## Nested elements: path fields
 
-A child element that contains elements (`<owner><mail>...</mail></owner>`),
-including mixed content like `<note>Text <b>bold</b></note>`, is not a
-field. Each such element name is reported once, with the number of records
-it occurs in:
+The content of a child element that contains elements becomes fields named
+by their path from the record, at any depth: the local names joined by dots,
+with `@` before attribute names.
 
-```text
-WARNING: source-nested-skipped: 'owner' was skipped in 2 record(s): it holds nested content, and only values and lists of values are imported.
+```xml
+<project id="P-1">
+  <title>Alpha</title>
+  <owner id="U-1">
+    <mail>adele@contoso.example.com</mail>
+    <address><city>Seattle</city></address>
+    <tag>Red</tag>
+    <tag>Blue</tag>
+  </owner>
+</project>
 ```
 
-The report lists them under `source.skippedNested` and adds a note. If an
-element holds text in some records and child elements in others, it is a
-field, and each record with child elements gets the read issue
+gives the fields `@id`, `title`, `owner.@id`, `owner.mail`,
+`owner.address.city` and `owner.tag` (a list). The element itself (`owner`)
+is not a field. These are the same names as for the equivalent
+[JSON](json.md#nested-objects-path-fields), so one mapping or profile works for
+both formats; automatic matching and manual mappings use the path like any
+other source field name (see [mapping](../mapping.md#field-paths)).
+
+The path uses dots, while `-RecordPath` uses slashes. The record path
+selects the records; a field path names a value inside one record.
+
+If `owner` holds text in one record and child elements in another, both
+`owner` and `owner.mail` are fields; each record fills the one it has.
+
+An element name may itself contain a dot (`<owner.mail>`). If the same file
+also has `<owner><mail>`, both would form the field `owner.mail`, so the
+read stops with `SPListImport.DuplicateFieldName` and names both.
+
+**Behavior change (path fields):** before path fields, nested elements were
+skipped, and attributes of child elements were ignored. A file with them now
+has more source fields. A new field can match a list field automatically.
+The dry-run mapping table shows this before any real import. To keep such a
+value out, map it to `$null`.
+
+## Repeated nested elements and mixed content: not imported
+
+These are not imported, and neither is anything inside them:
+
+- several elements with the same name that contain elements, such as
+  `<phase><name>Plan</name></phase><phase><name>Build</name></phase>`;
+- an element with both text and elements (mixed content), such as
+  `<note>Text <b>bold</b></note>`.
+
+Each such path is reported once, with the number of records it occurs in:
+
+```text
+WARNING: source-nested-skipped: 'phase' was skipped in 2 record(s): it holds nested content, and only values and lists of values are imported.
+```
+
+The report lists them under `source.skippedNested` and adds a note. If other
+records deliver a field at that path or below it (for example one `<phase>`
+in one record gives `phase.name`, and two `<phase>` elements in another are
+skipped), each record with the skipped content gets the read issue
 `read-value-nested`, so no value is lost silently.
 
 ## Where records are reported
@@ -127,14 +180,14 @@ Remove the DOCTYPE line if the file is trusted.
 | `SPListImport.SourceUnreadable` | the file is not well-formed XML; the message gives line and position |
 | `SPListImport.DtdNotSupported` | the file has a DOCTYPE declaration |
 | `SPListImport.RecordPathInvalid` | the record path is malformed, does not start with the root element, or matches no element |
-| `SPListImport.DuplicateFieldName` | two names differ only in case, or one record has two child elements with the same local name in different namespaces |
+| `SPListImport.DuplicateFieldName` | two names differ only in case, an element name with a dot equals a path, or one element has two child elements or attributes with the same local name in different namespaces |
 
 ## Limits
 
 - The file is streamed one record at a time (once for the field list, once
   for the records), so large files work as long as single records are
   small.
-- Not supported: nested field paths such as `owner/mail`, XPath predicates,
-  XSD validation and transformations.
+- Not supported: paths into repeated nested elements (such as
+  `phase[1]/name`), XPath predicates, XSD validation and transformations.
 
 The source file is opened read-only and is never changed.

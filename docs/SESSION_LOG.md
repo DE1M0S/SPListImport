@@ -7,6 +7,88 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 25): add-nested-field-paths implemented
+
+### Done
+
+- PR #32 (proposal) merged by the user. Applied `add-nested-field-paths`
+  (`/openspec-apply-change`) on `feat/add-nested-field-paths`: 11/11 tasks.
+- Shared helpers in `src/Sources/SourceRecord.ps1`:
+  - `Test-SourcePathDelivered` (D5): skipped path `P` is "delivered" when the
+    field set has `P` or a name starting with `P.` (ordinal, so
+    `historyNote` and `History` do not count).
+  - `Register-SourceFieldPath` (D4): records each field name with its
+    *shape*, the comma-separated lengths of the names on its path
+    (`owner.mail` from a path is `5,4`, a literal key is `10`). The same name
+    with another shape throws `DuplicateFieldName` naming both ("the name
+    'owner.mail' and the path 'owner' > 'mail'"). Rejected: a per-name
+    "literal or path" flag, which misses `a.b > c` against `a > b.c`.
+    Case-only differences still go through `Assert-UniqueSourceFieldName`.
+- JSON (`JsonSource.ps1`): `Add-JsonObjectEntry` walks the record
+  recursively; objects recurse, arrays with objects or arrays are skipped,
+  `{}` gives nothing; duplicate keys are reported with their full path. The
+  walk returns entries (`Name; Shape; Element`) instead of a name dictionary,
+  so a collision inside one record is caught too.
+- XML (`XmlSource.ps1`): `Add-XmlElementContent` walks the record; attributes
+  first at every level (`Get-XmlFieldAttribute`, XSI and namespace
+  declarations excluded), single elements with children recurse, repeated
+  ones and mixed content (`Test-XmlMixedContent`) are skipped; attributes of
+  repeated text-only elements become lists (D6).
+  - Side fix: child-element groups now use an ordinal dictionary. Before,
+    `<Tag>` and `<tag>` in one record were merged silently into one list by
+    PowerShell's case-insensitive `[ordered]@{}`; now they reach
+    `Assert-UniqueSourceFieldName` and stop the read like any case-only
+    duplicate.
+- Changed fixtures meaning: `nested.json` and `nested.xml` now deliver
+  `owner.mail` and `owner` (no skip, no `read-value-nested`); only `history`
+  and `note` are skipped. The end-to-end warning tests use `history` arrays
+  and repeated `<phase>` elements instead of `owner` objects.
+- New fixtures: `json/paths.json`, `json/skipped.json`,
+  `json/path-collision.json`, `xml/paths.xml`, `xml/skipped.xml`,
+  `xml/path-collision.xml`, `profiles/valid/path-mapping.json`.
+- New test file `tests/Unit/Sources/FieldPaths.Tests.ps1` (tasks 4.1, 4.2):
+  dry runs with `-IncludeValuesInReport -Verbose`; `owner.mail` from JSON
+  and XML matches `OwnerMail` ("Owner Mail") by normalized name, manual
+  `-Mapping @{ 'owner.mail' = 'Contact' }` and a profile with the same key
+  work, and the converted values (locator stripped) are identical for both
+  formats.
+- `build/Measure-Import.ps1`: `-Format json` and `-Nested` (implies json;
+  `Title` plus `plan: { Budget, Start, status: { name } }`, mapped with
+  `-Mapping`).
+- Docs: `docs/sources/json.md`, `docs/sources/xml.md` (path fields, still
+  skipped, collisions, behavior change; the `jq` example now flattens an
+  array of objects), `docs/mapping.md` (new "Field paths" section,
+  `owner.mail` → `ownermail`), README (JSON and XML section, "Changed" note,
+  limitations), `docs/reports.md` and `docs/architecture/source-adapters.md`
+  (paths in `skippedNested`, anchors), report schema description.
+
+### Benchmark (task 4.3)
+
+`pwsh ./build/Measure-Import.ps1` in the Nix shell, 10,000 records, batch
+size 100, fake PnP. Machine: pwsh 7.6.9, Ubuntu 26.04.1 LTS, Intel Core
+Ultra 5 125U, 14 logical CPUs.
+
+| Variant | Read-ImportSource | Total | Records/s |
+|---|---|---|---|
+| `-Format csv` (baseline check) | 7.28 s | 45.5 s | 220 |
+| `-Format json` (flat) | 11.64 s | 57.1 s | 175 |
+| `-Nested` (json) | 12.95 s | 58.7 s | 170 |
+
+The CSV run matches the part-16 baseline (220 records/s). The nested walk
+costs about 1.3 s per 10,000 records (about 0.13 ms per record) in the read
+stage. No action needed.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed; Pester 853 passed (817
+  before), PSScriptAnalyzer clean, profiles valid (incl. `path-mapping.json`),
+  `openspec validate --all --strict` 17/17.
+
+### Not done
+
+- Not archived: waits for the user's review and merge (no tenant needed;
+  archive afterwards with `/openspec-archive-change add-nested-field-paths`).
+
 ## 2026-12-11 (part 24): add-nested-field-paths proposed
 
 ### Done

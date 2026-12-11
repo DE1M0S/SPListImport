@@ -222,6 +222,88 @@ function Assert-UniqueSourceFieldName {
     $trimmed
 }
 
+function Test-SourcePathDelivered {
+    <#
+    .SYNOPSIS
+        Field paths in hierarchical sources (change add-nested-field-paths,
+        design D5): $true when the skipped path is itself a field of the source
+        or a field lies below it ('history' covers 'history' and 'history.at',
+        not 'historyNote'). A record that skips content there would otherwise
+        lose a value silently.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [string] $Path,
+
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]] $FieldName
+    )
+
+    $prefix = "$Path."
+    foreach ($name in $FieldName) {
+        if ($name -ceq $Path -or $name.StartsWith($prefix, [System.StringComparison]::Ordinal)) { return $true }
+    }
+    $false
+}
+
+function Get-SourcePathText {
+    # Describes how a field name was formed from its shape (design D4): the
+    # length of each name on the path, e.g. 'owner.mail' with shape '5,4' is
+    # "the path 'owner' > 'mail'"; with shape '10' "the name 'owner.mail'".
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [string] $Name, [Parameter(Mandatory)] [string] $Shape)
+    $lengths = @($Shape.Split(',') | ForEach-Object { [int] $_ })
+    if ($lengths.Count -eq 1) { return "the name '$Name'" }
+    $segments = [System.Collections.Generic.List[string]]::new()
+    $start = 0
+    foreach ($length in $lengths) {
+        $segments.Add("'$($Name.Substring($start, $length))'")
+        $start += $length + 1
+    }
+    "the path $($segments -join ' > ')"
+}
+
+function Register-SourceFieldPath {
+    <#
+    .SYNOPSIS
+        Records a field name with its shape (design D4) and returns $true the
+        first time the name is seen. Throws DuplicateFieldName when the same
+        name was formed differently before, e.g. a literal name 'owner.mail'
+        and the path owner > mail.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        # Name -> shape, compared ordinally.
+        [Parameter(Mandatory)]
+        [System.Collections.Generic.Dictionary[string, string]] $Index,
+
+        [Parameter(Mandatory)]
+        [string] $Name,
+
+        # The length of each name on the path, comma-separated.
+        [Parameter(Mandatory)]
+        [string] $Shape,
+
+        [string] $Source
+    )
+
+    $existing = $null
+    if (-not $Index.TryGetValue($Name, [ref] $existing)) {
+        $Index[$Name] = $Shape
+        return $true
+    }
+    if ($existing -ceq $Shape) { return $false }
+    $where = if ($Source) { " in '$Source'" } else { '' }
+    throw (New-ImportError -Name 'DuplicateFieldName' -Category InvalidData -TargetObject $Source `
+            -Message ("Duplicate field names$where`: the field '$Name' comes from $(Get-SourcePathText -Name $Name -Shape $existing) " +
+            "and from $(Get-SourcePathText -Name $Name -Shape $Shape). Rename one of them in the source."))
+}
+
 function Test-SourceRecordEmpty {
     [CmdletBinding()]
     [OutputType([bool])]
