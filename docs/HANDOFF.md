@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 12): Reserved parameters rejected
+
+- **Done:** `reject-unimplemented-parameters` 6/6: the five Phase 3
+  parameters stop the run with `SPListImport.ParameterNotImplemented`
+  before anything is read. Needs no tenant run, so it can be archived after
+  the merge.
+- **State of the tree:** `feat/reject-unimplemented-parameters`, PR against
+  `main`. The user merges.
+- **Next session should:** archive this change (sync `import-command`);
+  then the minimum-pwsh OpenSpec change (7.4.6); with the tenant:
+  integration tests and the waiting archives.
+
 ### 2026-12-11 (part 11): User guide in the README
 
 - **Done:** `README.md` is now a user guide (install, app registration,

@@ -383,6 +383,7 @@ re-importing. Keep reports private if your data is. Details:
 | `SPListImport.MappingInvalid` | a manual mapping names a field that does not exist, or uses a display name: use the internal name |
 | `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |
 | `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
+| `SPListImport.ParameterNotImplemented` | a parameter for a planned feature (see [Limitations](#limitations)): run without it |
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
 | `user-identifier-invalid` | a person was given by display name: use the e-mail address |
@@ -405,9 +406,10 @@ V1 deliberately does **not**:
 - write version history or act as a migration tool.
 
 The parameters `-InteractiveMapping`, `-Preview`, `-SaveProfile`,
-`-ResumeFrom` and `-IncludeUnknown` are **reserved for planned features and
-have no effect yet**. In particular, `-ResumeFrom` does not resume a run:
-with `-Execute`, every valid record is imported again.
+`-ResumeFrom` and `-IncludeUnknown` are **reserved for planned features**.
+Until those features exist, using any of them stops the run with
+`SPListImport.ParameterNotImplemented` before anything is read. In
+particular, `-ResumeFrom` cannot re-import a whole file by accident.
 
 ## Reference documentation
 

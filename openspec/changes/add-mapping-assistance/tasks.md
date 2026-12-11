@@ -26,6 +26,7 @@ resolvers and PnP cmdlets mocked.
 
 - [ ] 4.1 Implement `-SaveProfile` (D5) with overwrite confirmation and `-WhatIf` support. Verify with Pester tests: the new file content matches the expected JSON, an existing file is untouched on decline, and no key matching the secret deny list is written
 - [ ] 4.2 Verify with a Pester test that a saved profile, loaded again, produces the identical mapping without any prompt (round trip)
+- [ ] 4.3 Take `-InteractiveMapping`, `-Preview` and `-SaveProfile` off the reserved-parameter table (`src/Core/ReservedParameters.ps1`, change `reject-unimplemented-parameters`) and remove the "Not implemented yet" marker from their help. Verify with `tests/Unit/Core/ReservedParameters.Tests.ps1` (update its expected parameter list)
 
 ## 5. Documentation
 
