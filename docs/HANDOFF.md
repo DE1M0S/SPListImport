@@ -30,6 +30,20 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 23): XML source archived
+
+- **Done:** `add-xml-source-adapter` archived; new main spec
+  `openspec/specs/xml-source/spec.md`. V1, V2 (JSON) and V3 (XML) are
+  implemented.
+- **State of the tree:** `chore/archive-add-xml-source-adapter`, PR against
+  `main`. The user merges.
+- **Next session should:**
+  - with the tenant: all integration tests and the waiting archives
+    (schema discovery, field resolvers, record validation, execution +
+    reporting, safety, import-resume), plus the `Invoke-PnPBatch` ID spike;
+  - without it: ask the user which "Later (no CR yet)" idea to propose next
+    (TODO P2), since no tenant-free change is left.
+
 ### 2026-12-11 (part 22): XML source implemented
 
 - **Done:** `add-xml-source-adapter` 10/10 (V3): `.xml` sources, secure
