@@ -14,5 +14,5 @@
 
 ## 3. Verify and record
 
-- [ ] 3.1 Run `pwsh ./build/Invoke-Checks.ps1` and confirm all checks pass; confirm the CI jobs `checks` and `oldest-pwsh` (7.4.6) pass on the pull request
+- [x] 3.1 Run `pwsh ./build/Invoke-Checks.ps1` and confirm all checks pass; confirm the CI jobs `checks` and `oldest-pwsh` (7.4.6) pass on the pull request
 - [x] 3.2 Update TODO.md: move the "Raise the minimum PowerShell version" item to Done with a one-line summary
