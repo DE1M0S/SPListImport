@@ -56,8 +56,8 @@ function Write-ImportFailedRecord {
         $row = [ordered]@{
             Locator       = $record.Locator.Display
             Status        = $record.Status
-            IssueCodes    = (@($record.Issues | ForEach-Object Code) -join '; ')
-            IssueMessages = (@($record.Issues | ForEach-Object Message) -join ' | ')
+            IssueCodes    = (@($record.Issues | ForEach-Object { $_.Code }) -join '; ')
+            IssueMessages = (@($record.Issues | ForEach-Object { $_.Message }) -join ' | ')
         }
         foreach ($name in $sourceFields) {
             $value = if ($record.Fields.Contains($name)) { $record.Fields[$name] } else { $null }

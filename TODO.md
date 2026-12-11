@@ -79,13 +79,6 @@ None open.
 
 ## P2: later versions
 
-- [ ] **`-WhatIf` noise from `ForEach-Object <Member>`:** under `-WhatIf`,
-      `ForEach-Object Name` prints "What if: Retrieve the value for property"
-      lines. Pre-existing uses: `src/Core/ValidationStage.ps1` (ambiguous
-      lookups), `src/Reporting/FailedRecords.ps1`,
-      `src/Sources/XlsxSource.ps1`, `src/SharePoint/SchemaDiscovery.ps1`.
-      Replace them with `ForEach-Object { $_.Name }` and add a test that a
-      `-WhatIf` dry run prints no such line. `[todo-only]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
@@ -111,6 +104,12 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: No "What if:" noise from internal steps.** The last
+      four `ForEach-Object <Member>` calls (validation, failed records,
+      schema discovery, XLSX worksheets) use the script block form, so a
+      `-WhatIf` run no longer prints "Retrieve the value for property"
+      lines. Guard: `tests/Unit/Safety/WhatIfOutput.Tests.ps1` scans `src`
+      with the PowerShell AST.
 - [x] **2026-12-11: Implemented `add-mapping-assistance`** (13/13 tasks, no
       tenant needed). Unmapped, ambiguous and conflicting source columns get
       up to three similar-name suggestions (Levenshtein on two name forms,

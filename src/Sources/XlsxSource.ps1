@@ -91,7 +91,7 @@ function Open-XlsxWorksheet {
                 -InnerException $_.Exception -Message "'$source' cannot be read as an XLSX workbook.")
     }
 
-    $names = @($sheets | ForEach-Object Name)
+    $names = @($sheets | ForEach-Object { $_.Name })
     $sheet = if ($Worksheet) { $sheets | Where-Object Name -EQ $Worksheet | Select-Object -First 1 } else { $sheets | Select-Object -First 1 }
     if (-not $sheet) {
         $package.Dispose()

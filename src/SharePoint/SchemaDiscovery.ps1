@@ -101,7 +101,7 @@ function ConvertTo-ImportFieldDescriptor {
 
     switch -Regex ($type) {
         '^(Choice|MultiChoice)$' {
-            $descriptor.Choices = @(if ($element) { $element.SelectNodes('CHOICES/CHOICE') | ForEach-Object InnerText })
+            $descriptor.Choices = @(if ($element) { $element.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText } })
             $descriptor.FillInChoice = [bool] (ConvertFrom-SharePointBoolean (& $attribute 'FillInChoice'))
         }
         '^Text$' { $descriptor.MaxLength = ConvertFrom-SharePointNumber (& $attribute 'MaxLength') }
