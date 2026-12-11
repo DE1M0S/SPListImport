@@ -79,8 +79,6 @@ None open.
 
 ## P2: later versions
 
-- [ ] **Archive `add-mapping-assistance`** after its PR is merged (13/13
-      tasks, no tenant needed). `[todo-only]`
 - [ ] **`-WhatIf` noise from `ForEach-Object <Member>`:** under `-WhatIf`,
       `ForEach-Object Name` prints "What if: Retrieve the value for property"
       lines. Pre-existing uses: `src/Core/ValidationStage.ps1` (ambiguous
@@ -124,7 +122,9 @@ None open.
       any confirmation, `-SaveProfile` writes the confirmed mapping as a
       profile. The reserved-parameter table is now empty. Code in
       `src/Core/MappingAssistance.ps1`, decisions in design D6, docs in
-      `docs/mapping.md` § Mapping assistance.
+      `docs/mapping.md` § Mapping assistance. Archived on 2026-12-11 to
+      `openspec/changes/archive/2026-12-11-add-mapping-assistance/` (new
+      main spec `openspec/specs/mapping-assistance/spec.md`).
 
 - [x] **2026-12-11: Implemented `add-import-resume`** (11/12 tasks; 5.2,
       the integration test, is written but needs the test tenant).
