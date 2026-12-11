@@ -62,12 +62,12 @@ comes from the command line or from the defaults.
 | `siteUrl` | https URL | — | SharePoint site |
 | `listName` | string | — | target list (title or URL) |
 | `source.path` | string | — | source file; relative to the **profile's directory** |
-| `source.format` | string | from the extension | `xlsx`, `csv`, `tsv` |
+| `source.format` | string | from the extension | `xlsx`, `csv`, `tsv`, `json` |
 | `source.worksheet` | string | first worksheet | XLSX only |
 | `source.headerRow` | integer ≥ 1 | first non-empty row | |
 | `source.delimiter` | one character or `tab` | `,`/`;` detected (CSV), tab (TSV) | |
 | `source.encoding` | string | BOM, else strict UTF-8 | e.g. `windows-1252` |
-| `source.recordPath` | string | — | JSON (V2) and XML (V3) sources |
+| `source.recordPath` | string | root array | JSON: dot-separated property names to the record array, e.g. `export.projects` ([JSON sources](sources/json.md)) |
 | `mapping` | object | automatic mapping | source field → target internal name, or `null` to skip the field |
 | `options.culture` | `invariant` or a name like `de-DE` | `invariant` | numbers and dates in text sources |
 | `options.multiValueDelimiter` | non-empty string | `;` | several values in one cell |

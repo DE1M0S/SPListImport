@@ -10,7 +10,7 @@
 #
 # Context keys:
 #   Options     read-only options object (Core/Options.ps1)
-#   Format      resolved source format (xlsx, csv, tsv)
+#   Format      resolved source format (xlsx, csv, tsv, json)
 #   IsDryRun    $true unless -Execute was given and confirmed
 #   SourceFields  source field names in source order (set by the read stage)
 #   Records     list of records (set by the read stage; the conversion stage sets

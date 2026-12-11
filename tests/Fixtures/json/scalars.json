@@ -1,0 +1,13 @@
+[
+  {
+    "title": "Alpha",
+    "budget": 12.50,
+    "count": 3,
+    "ratio": 1.5e2,
+    "active": true,
+    "archived": false,
+    "note": null,
+    "due": "2024-03-01T00:00:00Z",
+    "code": "007"
+  }
+]

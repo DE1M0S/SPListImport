@@ -7,6 +7,55 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 20): add-json-source-adapter implemented
+
+### Done
+
+- `add-json-source-adapter` 10/10 in `src/Sources/JsonSource.ps1`, one
+  registry line, no new dependency:
+  - strict `JsonDocument` parse (no comments or trailing commas), a
+    strict UTF-8 check first (`SourceEncodingInvalid`), invalid JSON as
+    `SourceUnreadable` with a 1-based line and position;
+  - record selection: root array, or a dot-separated, case-sensitive
+    `recordPath` (`RecordPathRequired`, `RecordPathInvalid`);
+  - values: strings unchanged, numbers via `[decimal]::Parse` of the raw
+    text (`12.50` keeps its scale), booleans, null; arrays of scalars as
+    lists; overflow as `read-number-out-of-range`;
+  - read issues `read-record-not-object`, `read-duplicate-property`,
+    `read-property-name-empty`, `read-value-nested` (a property that is a
+    value elsewhere but nested in this record);
+  - nested content: counted in the source info (`Details.skippedNested`),
+    added to the read statistics, warned once per property
+    (`source-nested-skipped`), and reported as `source.skippedNested` plus a
+    note (report schema updated, `reportVersion` stays 1);
+  - locators `<file>, $.path[i]` with parts `{ path; index }`.
+- Design D6 records these details. Help, manifest description and the
+  profile schema descriptions list `json`.
+- Tests: `tests/Unit/Sources/JsonSource.Tests.ps1` (49), fixtures in
+  `tests/Fixtures/json/`. The end-to-end test writes `tasks.json` and
+  `tasks.csv` (`Red;Blue`) with `-Execute -BatchSize 1` against mocks and
+  compares the values sent to `Add-PnPListItem`: identical.
+  `tests/Unit/ImportEngine.Tests.ps1` used `json` as its example of an
+  unsupported profile format; it now uses `parquet`.
+- Docs: `docs/sources/json.md` (new), README (common task, file types,
+  limitations, reference), profiles, reports, architecture.
+
+### Findings
+
+- `JsonDocument.Parse` accepts invalid UTF-8 inside strings; `GetString()`
+  then throws `InvalidOperationException` ("Cannot transcode invalid UTF-8").
+  Hence the up-front check.
+- `JsonException` positions are 0-based (`LineNumber`,
+  `BytePositionInLine`); the message is rewritten to 1-based.
+- `"a" + 'b' -f $x` applies `-f` only to `'b'`: the format string needs its
+  own parentheses (caught by the warning test).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (773 tests, 16/16 OpenSpec).
+
+---
+
 ## 2026-12-11 (part 19): -WhatIf noise fixed
 
 ### Done

@@ -155,7 +155,7 @@ Describe 'Import engine' {
 
         It 'stops on an unsupported profile format with SPListImport.UnsupportedFormat' {
             $profilePath = Join-Path $TestDrive 'profile.json'
-            @{ schemaVersion = 1; siteUrl = $siteUrl; listName = 'Projects'; source = @{ path = $source; format = 'json' } } |
+            @{ schemaVersion = 1; siteUrl = $siteUrl; listName = 'Projects'; source = @{ path = $source; format = 'parquet' } } |
                 ConvertTo-Json | Set-Content $profilePath
             { Import-SPListData -ProfilePath $profilePath } | Should -Throw -ErrorId 'SPListImport.UnsupportedFormat*'
             Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly

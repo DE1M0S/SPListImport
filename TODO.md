@@ -84,9 +84,8 @@ None open.
       46% and reading 16%. SharePoint writes are slower than that, so there
       is no need yet. Levers if a real import shows one: see
       `add-import-resume` design D6. `[todo-only]`
-- [ ] **V2: JSON source**: change `add-json-source-adapter`. Flat records only;
-      nested content is skipped with a warning. It sets the policy for
-      hierarchical sources. `[spec]`
+- [ ] **Archive `add-json-source-adapter`** after its PR is merged (10/10
+      tasks, no tenant needed). `[todo-only]`
 - [ ] **V3: XML source**: change `add-xml-source-adapter`. Mirrors the JSON
       flat-field policy. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
@@ -104,6 +103,15 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `add-json-source-adapter`** (V2, 10/10
+      tasks, no tenant needed). `.json` files are read with
+      `System.Text.Json` (no date inference, exact decimals, duplicate keys
+      visible). The root array, or the array at `-RecordPath export.projects`,
+      holds the records; arrays of scalars become lists; nested content is
+      skipped with a `source-nested-skipped` warning and listed in the report
+      (`source.skippedNested`). Locators are JSON paths
+      (`$.export.projects[4]`). Code `src/Sources/JsonSource.ps1`, decisions
+      in design D6, docs `docs/sources/json.md`.
 - [x] **2026-12-11: No "What if:" noise from internal steps.** The last
       four `ForEach-Object <Member>` calls (validation, failed records,
       schema discovery, XLSX worksheets) use the script block form, so a

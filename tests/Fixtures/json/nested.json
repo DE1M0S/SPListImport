@@ -1,0 +1,5 @@
+[
+  { "title": "Alpha", "owner": { "mail": "adele@contoso.example.com" }, "history": [ { "at": "2026-01-01" } ] },
+  { "title": "Beta", "owner": { "mail": "lee@contoso.example.com" } },
+  { "title": "Gamma", "owner": null }
+]

@@ -157,6 +157,12 @@ function Update-ImportReportCount {
 
     $notes = [System.Collections.Generic.List[string]]::new()
     if ($Model.run.mode -eq 'DryRun') { $notes.Add('Dry run: nothing was written to the list.') }
+    $source = $Model['source']
+    if ($source -is [System.Collections.IDictionary] -and $source.Contains('skippedNested')) {
+        foreach ($entry in @($source['skippedNested'])) {
+            $notes.Add("The source property '$($entry.name)' was not imported: it holds nested content in $($entry.records) record(s).")
+        }
+    }
     if ($Model.Contains('mappingSuggestions')) {
         foreach ($suggestion in @($Model['mappingSuggestions'])) {
             $targets = (@($suggestion.suggestions) | ForEach-Object { "'$($_.displayName)' ($($_.internalName))" }) -join ', '
@@ -247,6 +253,11 @@ function New-ImportReportModel {
     foreach ($record in $Context.Records) {
         if ($record.Status -eq 'Empty') { continue }
         $model.records.Add((ConvertTo-ImportReportRecord -Context $Context -Record $record))
+    }
+    # Hierarchical sources: properties skipped as nested content (json-source).
+    $skippedNested = @(Get-ObjectPropertyValue $Context['ReadStatistic'] 'SkippedNested' | Where-Object { $null -ne $_ })
+    if ($skippedNested.Count -gt 0) {
+        $model.source.skippedNested = @(foreach ($entry in $skippedNested) { [ordered]@{ name = "$($entry.Name)"; records = [int] $entry.Records } })
     }
     # A resume (import-resume, D7): the earlier run, what was skipped, and the
     # Unknown records excluded pending verification (after the processed

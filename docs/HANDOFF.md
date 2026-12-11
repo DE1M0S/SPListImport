@@ -30,6 +30,21 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 20): JSON source implemented
+
+- **Done:** `add-json-source-adapter` 10/10 (V2): `.json` sources with
+  `-RecordPath`, list values, nested content skipped and reported. Details
+  in SESSION_LOG part 20 and design D6.
+- **Open:** nothing for this change; it needs no tenant, so archive it after
+  the merge.
+- **State of the tree:** `feat/add-json-source-adapter`, PR against `main`.
+  The user merges.
+- **Next session should:**
+  - archive `add-json-source-adapter`;
+  - with the tenant: all integration tests and the waiting archives;
+  - without it: the XML source adapter (`add-xml-source-adapter`, V3), which
+    reuses the record-path option and the nested-content hook.
+
 ### 2026-12-11 (part 19): -WhatIf noise fixed
 
 - **Done:** the last four `ForEach-Object <Member>` calls in `src` use the

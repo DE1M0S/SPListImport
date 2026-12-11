@@ -1,6 +1,6 @@
 # SPListImport
 
-Import rows from Excel, CSV or TSV files into an **existing SharePoint Online
+Import rows from Excel, CSV, TSV or JSON files into an **existing SharePoint Online
 list**, safely. The tool reads the list's own field definitions and uses them
 to match columns, convert values and check every record **before anything is
 written**. It only ever **adds** new items: it never updates or deletes items
@@ -121,8 +121,9 @@ with a list `Projects`, and the placeholder client ID
 - Put **one header row** above the data. Name the columns like the list's
   fields. The display name (`Due Date`) and the internal name (`DueDate`) both
   match, and so do variations such as `due_date`.
-- Use `.xlsx`, `.csv` or `.tsv`. Save `.xls` and other formats as `.xlsx` or
-  `.csv` first.
+- Use `.xlsx`, `.csv`, `.tsv` or `.json`. Save `.xls` and other formats as
+  `.xlsx` or `.csv` first. JSON files need no header row (see
+  [JSON files](#json-files)).
 - For people, use **e-mail addresses** or login names, not display names
   (two people can have the same name).
 - Put several values for a multi-value field in one cell, separated by `;`.
@@ -261,6 +262,21 @@ Import-SPListData -Path ./export.csv -Encoding windows-1252 -Delimiter ';' -Site
 ```
 
 Details: [docs/sources/tabular.md](docs/sources/tabular.md).
+
+### JSON files
+
+A JSON file is read as an array of objects: each object is one record, and
+its properties are the columns. If the array sits below a wrapper object,
+name the way to it:
+
+```powershell
+# { "export": { "projects": [ { "title": "Alpha", "tags": ["Red", "Blue"] }, ... ] } }
+Import-SPListData -Path ./export.json -RecordPath export.projects -SiteUrl $site -List Projects -ClientId $app
+```
+
+Arrays of values such as `["Red", "Blue"]` fill multi-value fields. Nested
+objects (`"owner": {"mail": ...}`) are skipped with a warning. Details:
+[docs/sources/json.md](docs/sources/json.md).
 
 ### Avoid importing the same rows twice
 
@@ -433,7 +449,7 @@ V1 deliberately does **not**:
 - update or delete existing items, or sync a list with a file;
 - create or change lists, fields, content types or views;
 - import into document libraries, or upload attachments;
-- import JSON or XML files (planned for later versions);
+- import XML files (planned), or JSON Lines and nested JSON values;
 - write version history or act as a migration tool.
 
 ## Reference documentation
@@ -443,6 +459,7 @@ V1 deliberately does **not**:
 - [SharePoint connection](docs/sharepoint-connection.md): sign-in methods,
   app registration, which fields are written
 - [Tabular sources](docs/sources/tabular.md): XLSX, CSV and TSV options
+- [JSON sources](docs/sources/json.md): record path, value mapping, nested content
 - [Import profiles](docs/profiles.md): every key
 - [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
   [people, lookups and terms](docs/resolvers.md), [validation](docs/validation.md)
