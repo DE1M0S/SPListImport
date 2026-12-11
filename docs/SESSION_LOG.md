@@ -7,6 +7,53 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 22): add-xml-source-adapter implemented
+
+### Done
+
+- Branched from `chore/archive-add-json-source-adapter` (PR #29, still open
+  then), so the XML PR shows that commit until #29 is merged.
+- Re-checked the task list (written before V1): prerequisites held (list
+  values convert; the read stage has the `Details.skippedNested` hook from
+  JSON). Applied the JSON decisions: `.ps1` file, `read-value-nested`.
+- `add-xml-source-adapter` 10/10 in `src/Sources/XmlSource.ps1`:
+  - secure `XmlReader` (`DtdProcessing = Prohibit`, no resolver, comments
+    and PIs ignored); DTDs as `DtdNotSupported`, malformed files as
+    `SourceUnreadable` with line and position;
+  - streaming record selection: root children, or a slash-separated
+    local-name path from the root (NCName segments, case-sensitive;
+    `RecordPathInvalid` for a bad path, a root mismatch or no match);
+  - fields: text-only children, `@` attributes, repeated elements as lists
+    (empty ones omitted), `xsi:nil` and empty elements as null; local names;
+    a namespace clash in one record is `DuplicateFieldName`;
+  - nested elements counted and reported through the shared hook;
+    `read-value-nested` for mixed records;
+  - locators `<file>, record N, line L`, parts `{ record; line }`.
+- The shared nested-content warning and report note are now
+  format-neutral; JSON docs and test updated.
+- Tests: `tests/Unit/Sources/XmlSource.Tests.ps1` (43), fixtures in
+  `tests/Fixtures/xml/` (including XXE and billion-laughs, and a locator
+  fixture whose fifth record starts on line 88). The XXE test holds the
+  target file locked and checks that the error is the DTD refusal, not a
+  sharing violation. The end-to-end test writes `tasks.xml`, `tasks.json`
+  and `tasks.csv` against mocks: identical values.
+- Docs: `docs/sources/xml.md` (new), README (JSON and XML section, file
+  types, limitations, reference), profiles, reports, architecture; help,
+  manifest and profile-schema descriptions list `xml`.
+
+### Findings
+
+- `R` is a built-in alias of `Invoke-History`: a probe helper named `R`
+  never ran and its loop spun on a null reader. Name helpers with a verb.
+- `DtdProcessing = Prohibit` raises a plain `XmlException` (no distinct
+  type or code), so the DTD case is recognized by its message.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (817 tests, 16/16 OpenSpec).
+
+---
+
 ## 2026-12-11 (part 21): add-json-source-adapter archived
 
 ### Done

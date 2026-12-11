@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project><title>Alpha</title><tag>Red</tag><tag>Blue</tag></project>
+  <project><title>Beta</title><tag>Green</tag></project>
+  <project><title>Gamma</title><tag>Red</tag><tag/><tag>  </tag></project>
+</projects>

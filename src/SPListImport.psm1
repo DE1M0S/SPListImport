@@ -22,7 +22,7 @@ function Import-SPListData {
         Imports records from a structured data file into an existing SharePoint Online list.
 
     .DESCRIPTION
-        Import-SPListData reads a source file (XLSX, CSV, TSV or JSON), reads the
+        Import-SPListData reads a source file (XLSX, CSV, TSV, JSON or XML), reads the
         target list's field schema, maps source fields to list fields,
         converts values by field type, validates every record and writes a
         report.
@@ -63,7 +63,8 @@ function Import-SPListData {
         are resolved against the profile's directory.
 
     .PARAMETER Format
-        Source format, overriding the file extension: xlsx, csv, tsv or json.
+        Source format, overriding the file extension: xlsx, csv, tsv, json or
+        xml.
         Default: derived from the file extension (case-insensitive).
 
     .PARAMETER Worksheet
@@ -79,9 +80,11 @@ function Import-SPListData {
         CSV/TSV text encoding. Default: strict UTF-8.
 
     .PARAMETER RecordPath
-        JSON only: dot-separated property names leading to the array of
-        records, for example export.projects. Default: the root value must be
-        an array of records.
+        Where the records are in a hierarchical source. JSON: dot-separated
+        property names leading to the array of records, for example
+        export.projects (default: the root array). XML: slash-separated
+        element names from the root element to the record elements, for
+        example export/projects/project (default: the root's child elements).
 
     .PARAMETER Mapping
         Hashtable of source field name to target field internal name, or to

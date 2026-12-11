@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects xmlns:a="urn:contoso:a" xmlns:b="urn:contoso:b">
+  <project><a:title>Alpha</a:title><b:title>Beta</b:title></project>
+</projects>

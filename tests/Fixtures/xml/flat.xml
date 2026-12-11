@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project>
+    <title>Alpha</title>
+    <budget>12.50</budget>
+    <due>2024-03-01T00:00:00Z</due>
+  </project>
+  <project>
+    <title>Beta</title>
+    <budget>250.75</budget>
+  </project>
+  <project>
+    <title>Gamma</title>
+  </project>
+</projects>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project>
+    <title>Alpha</title>
+    <owner><mail>adele@contoso.example.com</mail></owner>
+    <note>Text <b>bold</b></note>
+  </project>
+  <project>
+    <title>Beta</title>
+    <owner><mail>lee@contoso.example.com</mail></owner>
+  </project>
+  <project>
+    <title>Gamma</title>
+    <owner>unknown</owner>
+  </project>
+</projects>

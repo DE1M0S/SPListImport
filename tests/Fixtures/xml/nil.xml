@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <project xsi:type="Project">
+    <title>Alpha</title>
+    <budget xsi:nil="true"/>
+    <note></note>
+    <code>007</code>
+  </project>
+</projects>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<p:projects xmlns:p="urn:contoso:projects" xmlns:x="urn:contoso:extra">
+  <p:project x:id="P-1">
+    <p:title>Alpha</p:title>
+    <p:status>Active</p:status>
+  </p:project>
+</p:projects>

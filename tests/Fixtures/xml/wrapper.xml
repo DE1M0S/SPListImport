@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<export>
+  <meta>
+    <generated>2026-12-11T08:00:00Z</generated>
+  </meta>
+  <projects>
+    <project><title>Alpha</title></project>
+    <project><title>Beta</title></project>
+  </projects>
+</export>

@@ -35,7 +35,7 @@
           "minLength": 1
         },
         "format": {
-          "description": "Source format (xlsx, csv, tsv, json). Default: from the file extension.",
+          "description": "Source format (xlsx, csv, tsv, json, xml). Default: from the file extension.",
           "type": "string",
           "pattern": "^[A-Za-z0-9]+$"
         },
@@ -60,7 +60,7 @@
           "minLength": 1
         },
         "recordPath": {
-          "description": "JSON: dot-separated property names leading to the record array, e.g. export.projects. Default: the root array.",
+          "description": "JSON: dot-separated property names to the record array, e.g. export.projects (default: the root array). XML: slash-separated element names from the root to the record elements, e.g. export/projects/project (default: the root's child elements).",
           "type": "string",
           "minLength": 1
         }

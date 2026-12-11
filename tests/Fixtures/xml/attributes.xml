@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project id="P-7" status="Active"><title>Alpha</title></project>
+  <project id="P-8"><title>Beta</title><id>internal-8</id></project>
+</projects>

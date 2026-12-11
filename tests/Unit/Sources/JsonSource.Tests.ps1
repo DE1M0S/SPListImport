@@ -303,12 +303,12 @@ Describe 'JSON source in an import' {
             '[ { "Title": "A", "owner": { "mail": "a@contoso.example.com" } }, { "Title": "B", "owner": { "mail": "b@contoso.example.com" } } ]')
         $warnings = $null
         $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -WarningVariable warnings 3>$null 6>$null
-        @($warnings | Where-Object { "$_" -like "source-nested-skipped: The property 'owner' was skipped in 2 record(s)*" }).Count | Should -Be 1
+        @($warnings | Where-Object { "$_" -like "source-nested-skipped: 'owner' was skipped in 2 record(s)*" }).Count | Should -Be 1
         $report = Get-Content -Raw -LiteralPath $result.ReportPath | ConvertFrom-Json
         $report.source.format | Should -Be 'json'
         $report.source.skippedNested[0].name | Should -Be 'owner'
         $report.source.skippedNested[0].records | Should -Be 2
-        $report.notes -join ' ' | Should -BeLike "*The source property 'owner' was not imported: it holds nested content in 2 record(s).*"
+        $report.notes -join ' ' | Should -BeLike "*'owner' in the source was not imported: it holds nested content in 2 record(s).*"
         Test-Json -Json (Get-Content -Raw $result.ReportPath) -SchemaFile (Join-Path $RepoRoot 'schemas/import-report.schema.json') | Should -BeTrue
         $result.Valid | Should -Be 2
     }

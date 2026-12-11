@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tasks>
+  <task><Title>Kickoff</Title><Tags>Red</Tags><Tags>Blue</Tags><Budget>1200.50</Budget></task>
+  <task><Title>Review</Title><Tags>Green</Tags><Budget>80</Budget></task>
+</tasks>

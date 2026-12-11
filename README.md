@@ -1,6 +1,6 @@
 # SPListImport
 
-Import rows from Excel, CSV, TSV or JSON files into an **existing SharePoint Online
+Import rows from Excel, CSV, TSV, JSON or XML files into an **existing SharePoint Online
 list**, safely. The tool reads the list's own field definitions and uses them
 to match columns, convert values and check every record **before anything is
 written**. It only ever **adds** new items: it never updates or deletes items
@@ -121,9 +121,9 @@ with a list `Projects`, and the placeholder client ID
 - Put **one header row** above the data. Name the columns like the list's
   fields. The display name (`Due Date`) and the internal name (`DueDate`) both
   match, and so do variations such as `due_date`.
-- Use `.xlsx`, `.csv`, `.tsv` or `.json`. Save `.xls` and other formats as
-  `.xlsx` or `.csv` first. JSON files need no header row (see
-  [JSON files](#json-files)).
+- Use `.xlsx`, `.csv`, `.tsv`, `.json` or `.xml`. Save `.xls` and other
+  formats as `.xlsx` or `.csv` first. JSON and XML files need no header row
+  (see [JSON and XML files](#json-and-xml-files)).
 - For people, use **e-mail addresses** or login names, not display names
   (two people can have the same name).
 - Put several values for a multi-value field in one cell, separated by `;`.
@@ -263,20 +263,27 @@ Import-SPListData -Path ./export.csv -Encoding windows-1252 -Delimiter ';' -Site
 
 Details: [docs/sources/tabular.md](docs/sources/tabular.md).
 
-### JSON files
+### JSON and XML files
 
 A JSON file is read as an array of objects: each object is one record, and
-its properties are the columns. If the array sits below a wrapper object,
-name the way to it:
+its properties are the columns. An XML file is read as a list of elements:
+by default each child element of the root is one record, and its text-only
+child elements and its attributes (as `@name`) are the columns. If the
+records sit deeper, name the way to them:
 
 ```powershell
 # { "export": { "projects": [ { "title": "Alpha", "tags": ["Red", "Blue"] }, ... ] } }
 Import-SPListData -Path ./export.json -RecordPath export.projects -SiteUrl $site -List Projects -ClientId $app
+
+# <export><projects><project><title>Alpha</title><tag>Red</tag><tag>Blue</tag></project>...
+Import-SPListData -Path ./export.xml -RecordPath export/projects/project -SiteUrl $site -List Projects -ClientId $app
 ```
 
-Arrays of values such as `["Red", "Blue"]` fill multi-value fields. Nested
-objects (`"owner": {"mail": ...}`) are skipped with a warning. Details:
-[docs/sources/json.md](docs/sources/json.md).
+Lists such as `["Red", "Blue"]` or repeated `<tag>` elements fill
+multi-value fields. Nested objects and elements (`owner` with a `mail`
+inside) are skipped with a warning. XML files with a DOCTYPE are refused for
+security reasons. Details: [docs/sources/json.md](docs/sources/json.md),
+[docs/sources/xml.md](docs/sources/xml.md).
 
 ### Avoid importing the same rows twice
 
@@ -449,7 +456,7 @@ V1 deliberately does **not**:
 - update or delete existing items, or sync a list with a file;
 - create or change lists, fields, content types or views;
 - import into document libraries, or upload attachments;
-- import XML files (planned), or JSON Lines and nested JSON values;
+- import nested JSON or XML values (`owner.mail`), JSON Lines, or XML with a DTD;
 - write version history or act as a migration tool.
 
 ## Reference documentation
@@ -459,7 +466,8 @@ V1 deliberately does **not**:
 - [SharePoint connection](docs/sharepoint-connection.md): sign-in methods,
   app registration, which fields are written
 - [Tabular sources](docs/sources/tabular.md): XLSX, CSV and TSV options
-- [JSON sources](docs/sources/json.md): record path, value mapping, nested content
+- [JSON sources](docs/sources/json.md) and [XML sources](docs/sources/xml.md):
+  record path, value mapping, nested content
 - [Import profiles](docs/profiles.md): every key
 - [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
   [people, lookups and terms](docs/resolvers.md), [validation](docs/validation.md)
