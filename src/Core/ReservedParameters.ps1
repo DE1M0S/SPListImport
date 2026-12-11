@@ -14,8 +14,6 @@ $script:ReservedImportParameters = [ordered]@{
     InteractiveMapping = 'mapping assistance'
     Preview            = 'mapping assistance'
     SaveProfile        = 'mapping assistance'
-    ResumeFrom         = 'import resume'
-    IncludeUnknown     = 'import resume'
 }
 
 function Assert-ImportParameterImplemented {

@@ -5,7 +5,7 @@
 #      JsonSchema.Net (bundled with PowerShell) in list output mode, so every
 #      error is reported with its JSON pointer.
 #   2. Rule layer: what JSON Schema cannot say clearly. Secret-like keys and
-#      dryRun/execute get their own messages, culture names and date formats are
+#      dryRun/execute and includeUnknown/resumeFrom get their own messages, culture names and date formats are
 #      checked with .NET.
 # Errors are merged by pointer; the rule message wins because it explains why.
 # Messages never contain profile values (design D3).
@@ -195,6 +195,12 @@ function Get-ImportProfileRuleError {
                         Pointer = $childPointer
                         Message = 'A profile cannot switch the dry run on or off. Every import is a dry run ' +
                             'unless Import-SPListData is called with -Execute. Remove this key.'
+                    }
+                } elseif (-not $isMapping -and $normalized -in 'includeUnknown', 'resumeFrom') {
+                    [pscustomobject]@{
+                        Pointer = $childPointer
+                        Message = 'A profile cannot start or steer a resume. Use -ResumeFrom and -IncludeUnknown on ' +
+                            'the command line; -IncludeUnknown states that you checked the list yourself. Remove this key.'
                     }
                 } elseif (-not $isUserData -and $normalized -match $script:ProfileSecretKeyPattern) {
                     [pscustomobject]@{

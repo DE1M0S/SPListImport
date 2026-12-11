@@ -32,6 +32,8 @@
 #   RunStatus, AbortReason  Completed, or Aborted with the reason
 #   Journal     open journal of a real import (import-reporting D2), or $null
 #   ReportPath  path of the JSON report; ReportFiles: all report files
+#   ResumeReport  the earlier report of a resume, or $null; Resume: the record
+#               selection of a resume (Core/Resume.ps1), set after reading
 
 $script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
 
@@ -45,7 +47,10 @@ function Invoke-ImportEngine {
 
         # The calling cmdlet, for ShouldProcess on the real import.
         [Parameter(Mandatory)]
-        [System.Management.Automation.PSCmdlet] $Cmdlet
+        [System.Management.Automation.PSCmdlet] $Cmdlet,
+
+        # The earlier report of a resume (Core/Resume.ps1), or $null.
+        [object] $ResumeReport
     )
 
     $context = @{
@@ -70,12 +75,15 @@ function Invoke-ImportEngine {
         Journal    = $null
         ReportPath = $null
         ReportFiles = @()
+        ResumeReport = $ResumeReport
+        Resume     = $null
     }
     Initialize-ImportRunIdentity -Context $context
 
     # Checks that need no SharePoint access come first.
     $context.Format = Assert-ImportSource -Options $Options
     Assert-ImportTargetSite -Options $Options
+    if ($ResumeReport) { Assert-ImportResume -Options $Options -ResumeReport $ResumeReport }
 
     # A crashed earlier run may have left a journal: render its report first.
     try { Complete-ImportLeftoverJournal -Context $context }
@@ -84,33 +92,12 @@ function Invoke-ImportEngine {
     # From here on every run writes a report, also when it aborts.
     try {
         Read-ImportSource -Context $context
-        $context.Connection = Connect-ImportTarget -Context $context
-        Get-ImportTargetSchema -Context $context
-        Invoke-ImportMapping -Context $context
-        ConvertTo-ImportValue -Context $context
-        Test-ImportRecord -Context $context
-
-        # Dry run unless -Execute was given on the command line. Profiles cannot
-        # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
-        if ($Options.run.execute) {
-            $validCount = @($context.Records | Where-Object Status -EQ 'Valid').Count
-            $site = if ($Options.connection.connection) { $Options.connection.connection.Url } else { $Options.siteUrl }
-            $target = "list '$($Options.listName)' at $site"
-            # A re-run is never silent (import-safety D5): without duplicate
-            # detection, the prompt states how many items the list already has.
-            $action = "Create $validCount list item(s)"
-            $existing = [int] (Get-ObjectPropertyValue (Get-ObjectPropertyValue $context.Schema 'List') 'ItemCount')
-            if ($existing -gt 0 -and @($Options.options.duplicateCheckFields).Count -eq 0) {
-                $action += " (the list already has $existing item(s); duplicate detection is off, so they are not " +
-                    'compared with the source: see -DuplicateCheckFields)'
-            }
-            if ($Cmdlet.ShouldProcess($target, $action)) {
-                $context.IsDryRun = $false
-                Complete-ImportUserResolution -Context $context
-                Start-ImportJournal -Context $context
-                Write-ImportRecord -Context $context
-                $context.FailedRecordsPath = Write-ImportFailedRecord -Context $context
-            }
+        if ($ResumeReport) { Select-ImportResumeRecord -Context $context }
+        $nothingLeft = $ResumeReport -and @($context.Records | Where-Object Status -NE 'Empty').Count -eq 0
+        if ($nothingLeft) {
+            Write-Information -MessageData "Nothing remains to import: run $($context.Resume.PreviousRunId) left no record to process." -Tags 'SPListImport', 'Resume'
+        } else {
+            Invoke-ImportPipeline -Context $context -Cmdlet $Cmdlet
         }
 
         # The dry run skips the write stage only; everything before it ran.
@@ -136,6 +123,55 @@ function Invoke-ImportEngine {
     New-ImportResult -Context $context
 }
 
+function Invoke-ImportPipeline {
+    # Stages 2 to 6, after reading: schema discovery, mapping, conversion,
+    # validation and, with -Execute and confirmation, the write stage.
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '',
+        Justification = 'Calls ShouldProcess on the calling cmdlet (Import-SPListData), once the number of items to create is known.')]
+    param(
+        [Parameter(Mandatory)] [hashtable] $Context,
+        [Parameter(Mandatory)] [System.Management.Automation.PSCmdlet] $Cmdlet
+    )
+    $options = $Context.Options
+    $Context.Connection = Connect-ImportTarget -Context $Context
+    Get-ImportTargetSchema -Context $Context
+    Invoke-ImportMapping -Context $Context
+    ConvertTo-ImportValue -Context $Context
+    Test-ImportRecord -Context $Context
+
+    # Dry run unless -Execute was given on the command line. Profiles cannot
+    # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
+    if (-not $options.run.execute) { return }
+
+    $validCount = @($Context.Records | Where-Object Status -EQ 'Valid').Count
+    $site = if ($options.connection.connection) { $options.connection.connection.Url } else { $options.siteUrl }
+    $target = "list '$($options.listName)' at $site"
+    # A re-run is never silent (import-safety D5): without duplicate
+    # detection, the prompt states how many items the list already has.
+    $action = "Create $validCount list item(s)"
+    $resume = $Context['Resume']
+    if ($resume) {
+        $action += " (resuming run $($resume.PreviousRunId): $($resume.SkippedCreated) record(s) it created are skipped"
+        if ($resume.IncludedUnknown -gt 0) {
+            $action += "; $($resume.IncludedUnknown) record(s) with the earlier outcome Unknown are included because of -IncludeUnknown"
+        }
+        $action += ')'
+    }
+    $existing = [int] (Get-ObjectPropertyValue (Get-ObjectPropertyValue $Context.Schema 'List') 'ItemCount')
+    if ($existing -gt 0 -and @($options.options.duplicateCheckFields).Count -eq 0) {
+        $action += " (the list already has $existing item(s); duplicate detection is off, so they are not " +
+            'compared with the source: see -DuplicateCheckFields)'
+    }
+    if ($Cmdlet.ShouldProcess($target, $action)) {
+        $Context.IsDryRun = $false
+        Complete-ImportUserResolution -Context $Context
+        Start-ImportJournal -Context $Context
+        Write-ImportRecord -Context $Context
+        $Context.FailedRecordsPath = Write-ImportFailedRecord -Context $Context
+    }
+}
+
 function New-ImportResult {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
@@ -158,6 +194,9 @@ function New-ImportResult {
     foreach ($status in $script:RecordStatuses) {
         $result[$status] = @($Context.Records | Where-Object Status -EQ $status).Count
     }
+    $resume = $Context['Resume']
+    if ($resume) { $result.Unknown += $resume.ExcludedUnknown.Count }
+    $result.ResumedFrom = if ($resume) { $resume.PreviousRunId } else { $null }
     $result.ReportPath = $Context.ReportPath
     $result.ReportFiles = @($Context['ReportFiles'])
     $result.FailedRecordsPath = $Context.FailedRecordsPath

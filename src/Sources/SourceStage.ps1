@@ -44,6 +44,11 @@ function Read-ImportSource {
     $info = Get-ImportSourceInfo -Path $path -Format $Context.Format -Options $Context.Options.source
     $Context.SourceFields = @($info.FieldNames)
     $records = @(Read-ImportSourceRecord -Path $path -Format $Context.Format -Options $Context.Options.source)
+    if (Test-ImportFailedRecordSource -FieldName $Context.SourceFields) {
+        $Context.SourceFields = @(Remove-ImportFailedRecordColumn -FieldName $Context.SourceFields -Record $records)
+        Write-Information -MessageData ("'{0}' is a failed-records file: its columns {1} are not imported." -f
+            (Split-Path -Leaf $path), ($script:FailedRecordColumns -join ', ')) -Tags 'SPListImport', 'Read'
+    }
 
     foreach ($record in $records) {
         if (Test-SourceRecordEmpty -Record $record) { $record.Status = 'Empty' }

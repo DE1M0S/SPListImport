@@ -119,6 +119,9 @@ Example (fictional):
 - `usersAdded` lists the users SharePoint added to the site's user list
   because person fields refer to them (real imports only; see
   [safety](safety.md#the-one-side-effect-users-added-to-the-site)).
+- `resume` is present only in a resumed run: the earlier run, its report,
+  and how many records were selected, skipped or excluded
+  ([resume.md](resume.md#the-report-of-a-resume)).
 - `source.path` (the full local path) is only in the JSON report, because
   resume needs it. CSV and XLSX show only the file name; forward those.
 - Issue codes are stable and kebab-case; they are documented with the stage

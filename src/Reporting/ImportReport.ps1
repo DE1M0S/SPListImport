@@ -156,6 +156,18 @@ function Update-ImportReportCount {
 
     $notes = [System.Collections.Generic.List[string]]::new()
     if ($Model.run.mode -eq 'DryRun') { $notes.Add('Dry run: nothing was written to the list.') }
+    $resume = if ($Model.Contains('resume')) { $Model['resume'] } else { $null }
+    if ($resume) {
+        $notes.Add("Resumed from run $($resume.previousRunId): $($resume.skippedCreated) record(s) created by that run were skipped.")
+        if ($resume.selected -eq 0) { $notes.Add('Nothing remains to import.') }
+        if ($resume.excludedUnknown -gt 0) {
+            $notes.Add("$($resume.excludedUnknown) record(s) were excluded pending verification (Unknown in run $($resume.previousRunId)): " +
+                'check the list, then resume with -IncludeUnknown if their items do not exist.')
+        }
+        if ($resume.includedUnknown -gt 0) {
+            $notes.Add("$($resume.includedUnknown) record(s) with the earlier outcome Unknown were included (-IncludeUnknown).")
+        }
+    }
     if ($counts.unknown -gt 0) {
         $notes.Add("$($counts.unknown) record(s) have the status Unknown: their items may or may not exist in the list. " +
             'Check the list for them before any retry; they were not retried.')
@@ -228,6 +240,30 @@ function New-ImportReportModel {
     foreach ($record in $Context.Records) {
         if ($record.Status -eq 'Empty') { continue }
         $model.records.Add((ConvertTo-ImportReportRecord -Context $Context -Record $record))
+    }
+    # A resume (import-resume, D7): the earlier run, what was skipped, and the
+    # Unknown records excluded pending verification (after the processed
+    # records, so journal positions stay valid).
+    $resume = $Context['Resume']
+    if ($resume) {
+        foreach ($record in $resume.ExcludedUnknown) {
+            $model.records.Add((ConvertTo-ImportReportRecord -Context $Context -Record $record))
+        }
+        $resumeSection = [ordered]@{
+            previousRunId    = "$($resume.PreviousRunId)"
+            previousReport   = "$($resume.PreviousReport)"
+            selected         = [int] $resume.Selected
+            skippedCreated   = [int] $resume.SkippedCreated
+            skippedNotListed = [int] $resume.SkippedNotListed
+            includedUnknown  = [int] $resume.IncludedUnknown
+            excludedUnknown  = [int] $resume.ExcludedUnknown.Count
+        }
+        $ordered = [ordered]@{}
+        foreach ($key in $model.Keys) {
+            if ($key -eq 'notes') { $ordered.resume = $resumeSection }
+            $ordered[$key] = $model[$key]
+        }
+        $model = $ordered
     }
     Update-ImportReportCount -Model $model
     $model

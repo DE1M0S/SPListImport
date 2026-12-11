@@ -68,3 +68,53 @@ function Write-ImportFailedRecord {
     $path = Write-ImportCsvFile -Context $Context -Kind 'failed.csv' -Columns @($script:FailedRecordColumns + @($columnNames.Values)) -Rows @($rows)
     $path
 }
+
+# --- Re-import of a failed-records file (import-resume, design D5) ------------
+
+function Test-ImportFailedRecordSource {
+    # A source whose first four field names are exactly the fixed columns of
+    # a failed-records file (any tabular format: it may have been saved from
+    # Excel as a workbook).
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowEmptyCollection()] [string[]] $FieldName = @())
+    if ($FieldName.Count -lt $script:FailedRecordColumns.Count) { return $false }
+    for ($i = 0; $i -lt $script:FailedRecordColumns.Count; $i++) {
+        if ($FieldName[$i] -cne $script:FailedRecordColumns[$i]) { return $false }
+    }
+    $true
+}
+
+function Remove-ImportFailedRecordColumn {
+    <#
+    .SYNOPSIS
+        Removes the fixed columns of a failed-records file from the field
+        names and from every record, and gives a column the writer renamed
+        to '<name> (source)' its original name back. Returns the field names.
+    #>
+    [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
+        Justification = 'Changes in-memory records only.')]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)] [string[]] $FieldName,
+        [AllowEmptyCollection()] [object[]] $Record = @()
+    )
+    $renamed = [ordered]@{}
+    foreach ($name in $FieldName) {
+        if ($name -cin $script:FailedRecordColumns) { continue }
+        $original = $name
+        foreach ($column in $script:FailedRecordColumns) {
+            if ($name -ceq "$column (source)") { $original = $column }
+        }
+        $renamed[$name] = $original
+    }
+    foreach ($item in $Record) {
+        $fields = [ordered]@{}
+        foreach ($name in @($item.Fields.Keys)) {
+            if ($renamed.Contains($name)) { $fields[$renamed[$name]] = $item.Fields[$name] }
+        }
+        $item.Fields = $fields
+    }
+    [string[]] @($renamed.Values)
+}

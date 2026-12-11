@@ -80,8 +80,14 @@ None open.
 ## P2: later versions
 
 - [ ] **Phase 3 (after V1 is usable):** `add-mapping-assistance` (fuzzy
-      suggestions, interactive mapping, preview, save profile) and
-      `add-import-resume`. `[spec]`
+      suggestions, interactive mapping, preview, save profile). `[spec]`
+      (`add-import-resume` is implemented: see Done; it waits only for its
+      integration test.)
+- [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
+      `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
+      46% and reading 16%. SharePoint writes are slower than that, so there
+      is no need yet. Levers if a real import shows one: see
+      `add-import-resume` design D6. `[todo-only]`
 - [ ] **V2: JSON source**: change `add-json-source-adapter`. Flat records only;
       nested content is skipped with a warning. It sets the policy for
       hierarchical sources. `[spec]`
@@ -102,6 +108,16 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `add-import-resume`** (11/12 tasks; 5.2,
+      the integration test, is written but needs the test tenant).
+      `-ResumeFrom <report>` processes only the records the earlier report
+      does not mark `Created`, and `Unknown` records only with
+      `-IncludeUnknown`. It refuses a changed source (SHA-256), a different
+      site or list, or changed source options before reading or connecting.
+      Failed-records files are recognized by their first four columns and
+      re-import cleanly. `build/Measure-Import.ps1` is the benchmark.
+      Decisions settled during implementation: design D7. Archive after the
+      integration test (`tests/Integration/ImportResume.Tests.ps1`) has run.
 - [x] **2026-12-11: Implemented `raise-minimum-powershell-version`** (8/8
       tasks, no tenant needed). The manifest requires PowerShell 7.4.6
       (`#Requires` can't express a patch level, so those lines stay at 7.4

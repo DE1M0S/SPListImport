@@ -98,3 +98,19 @@ with `it-safety-<run id>-`.
 To see the test fail as intended, change one existing item (for example its
 title) in the list between the snapshot and the comparison, e.g. with a
 breakpoint after the import.
+
+## `ImportResume.Tests.ps1`
+
+**Writes to the test list.** Interrupts an import and resumes it. Right
+before the first write, the test creates its own item with a unique `ItCode`
+value. SharePoint then rejects the second of three records (`ItCode` must
+enforce unique values), and with `-ContinueOnError $false` the third is not
+attempted. The test deletes **only that item it created**, resumes from the
+first run's report, and checks three things:
+
+- the two remaining records are created;
+- each of the three records exists exactly once;
+- every item that existed before is unchanged.
+
+It also checks that a resume with an edited source is refused. The new items
+stay in the list; their `ItText` starts with `it-resume-<run id>-`.

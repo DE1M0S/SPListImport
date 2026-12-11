@@ -107,6 +107,21 @@
         }
       }
     },
+    "resume": {
+      "description": "Only in a resumed run (Import-SPListData -ResumeFrom): the earlier run and how its records were selected. Optional, so reports without it stay valid.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["previousRunId", "previousReport", "selected", "skippedCreated", "skippedNotListed", "includedUnknown", "excludedUnknown"],
+      "properties": {
+        "previousRunId": { "type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{4}$" },
+        "previousReport": { "description": "Path of the earlier run's JSON report.", "type": "string", "minLength": 1 },
+        "selected": { "description": "Records processed again: Invalid, Valid, NotProcessed or Failed before, plus included Unknown records.", "type": "integer", "minimum": 0 },
+        "skippedCreated": { "description": "Records the earlier run created; never processed again.", "type": "integer", "minimum": 0 },
+        "skippedNotListed": { "description": "Records the earlier report does not list; not processed.", "type": "integer", "minimum": 0 },
+        "includedUnknown": { "description": "Unknown records processed because of -IncludeUnknown.", "type": "integer", "minimum": 0 },
+        "excludedUnknown": { "description": "Unknown records not processed; listed in records with status Unknown.", "type": "integer", "minimum": 0 }
+      }
+    },
     "notes": {
       "description": "Summary statements for the reader, e.g. the warning about Unknown records.",
       "type": "array",

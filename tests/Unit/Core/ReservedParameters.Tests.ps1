@@ -1,5 +1,6 @@
 # Reserved parameters fail until implemented (import-command; change
-# reject-unimplemented-parameters).
+# reject-unimplemented-parameters). -ResumeFrom and -IncludeUnknown left the
+# table with add-import-resume (tests/Unit/Core/Resume.Tests.ps1).
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '../TestHelpers/Initialize-TestEnvironment.ps1')
@@ -24,15 +25,13 @@ BeforeAll {
 
 Describe 'Assert-ImportParameterImplemented' {
     It 'lists exactly the parameters of the planned features' {
-        @($script:Reserved.Keys) | Should -Be @('InteractiveMapping', 'Preview', 'SaveProfile', 'ResumeFrom', 'IncludeUnknown')
+        @($script:Reserved.Keys) | Should -Be @('InteractiveMapping', 'Preview', 'SaveProfile')
     }
 
     It 'rejects -<Name> on its own, naming it and its feature' -ForEach @(
         @{ Name = 'InteractiveMapping'; Value = [switch] $true; Feature = 'mapping assistance' }
         @{ Name = 'Preview'; Value = [switch] $true; Feature = 'mapping assistance' }
         @{ Name = 'SaveProfile'; Value = './profiles/new.json'; Feature = 'mapping assistance' }
-        @{ Name = 'ResumeFrom'; Value = './reports/20261209T143012Z-7f3a.report.json'; Feature = 'import resume' }
-        @{ Name = 'IncludeUnknown'; Value = [switch] $true; Feature = 'import resume' }
     ) {
         $err = Get-AssertError @{ $Name = $Value }
         $err | Should -Not -BeNullOrEmpty
@@ -41,22 +40,22 @@ Describe 'Assert-ImportParameterImplemented' {
     }
 
     It 'never puts the parameter value into the message' {
-        $err = Get-AssertError @{ ResumeFrom = '/home/adele/reports/secret-run.report.json' }
+        $err = Get-AssertError @{ SaveProfile = '/home/adele/profiles/secret-run.json' }
         $err.Exception.Message | Should -Not -BeLike '*adele*'
         $err.Exception.Message | Should -Not -BeLike '*secret-run*'
     }
 
     It 'names every requested parameter in one error' {
-        $err = Get-AssertError @{ Preview = [switch] $true; ResumeFrom = 'r.json' }
-        $err.Exception.Message | Should -BeLike '*-Preview (mapping assistance), -ResumeFrom (import resume)*'
+        $err = Get-AssertError @{ Preview = [switch] $true; SaveProfile = 'p.json' }
+        $err.Exception.Message | Should -BeLike '*-Preview (mapping assistance), -SaveProfile (mapping assistance)*'
     }
 
-    It 'treats an empty -ResumeFrom as a request' {
-        (Get-AssertError @{ ResumeFrom = '' }).FullyQualifiedErrorId | Should -Be 'SPListImport.ParameterNotImplemented'
+    It 'treats an empty -SaveProfile as a request' {
+        (Get-AssertError @{ SaveProfile = '' }).FullyQualifiedErrorId | Should -Be 'SPListImport.ParameterNotImplemented'
     }
 
     It 'accepts a reserved switch set to $false' {
-        Get-AssertError @{ Preview = [switch] $false; IncludeUnknown = [switch] $false } | Should -BeNullOrEmpty
+        Get-AssertError @{ Preview = [switch] $false; InteractiveMapping = [switch] $false } | Should -BeNullOrEmpty
     }
 
     It 'accepts a run without reserved parameters' {
@@ -76,11 +75,11 @@ Describe 'Import-SPListData with a reserved parameter' {
         $script:reportDirectory = Join-Path $TestDrive "reports-$([guid]::NewGuid())"
     }
 
-    It 'stops -ResumeFrom with -Execute before reading, connecting or writing' {
+    It 'stops -SaveProfile with -Execute before reading, connecting or writing' {
         $source = New-Source
         { Import-SPListData -Path $source -SiteUrl $script:siteUrl -List 'Projects' -Execute -Confirm:$false `
-                -ResumeFrom './reports/20261209T143012Z-7f3a.report.json' -ReportDirectory $script:reportDirectory } |
-            Should -Throw -ErrorId 'SPListImport.ParameterNotImplemented,*' -ExpectedMessage '*-ResumeFrom*'
+                -SaveProfile './profiles/new.json' -ReportDirectory $script:reportDirectory } |
+            Should -Throw -ErrorId 'SPListImport.ParameterNotImplemented,*' -ExpectedMessage '*-SaveProfile*'
         Should -Invoke -ModuleName SPListImport Read-ImportSource -Times 0 -Exactly
         Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
         Should -Invoke -ModuleName SPListImport Get-PnPList -Times 0 -Exactly

@@ -116,6 +116,10 @@ puts its path in the result's `FailedRecordsPath`. Like every
 [report file](reports.md), it is named with the run ID and never overwrites a
 file. No file is written for a dry run or when every record was created.
 
+To import corrected records, edit the file and import it as the source: its
+first four columns are recognized and never mapped
+([resume.md](resume.md#re-import-a-failed-records-file)).
+
 Columns: `Locator`, `Status`, `IssueCodes` (joined with `; `),
 `IssueMessages` (joined with ` | `), then the **original** source columns in
 source order. Lists are joined with `multiValueDelimiter`. A source column
