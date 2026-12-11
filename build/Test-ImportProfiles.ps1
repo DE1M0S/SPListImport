@@ -1,4 +1,6 @@
 #Requires -Version 7.4
+# The real minimum is 7.4.6, enforced by the module manifest this script imports;
+# #Requires compares only major.minor, so it cannot express the patch level.
 <#
 .SYNOPSIS
     Validates import profiles with the tool's own validator (add-import-profiles D7).

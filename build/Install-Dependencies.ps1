@@ -1,4 +1,6 @@
 #Requires -Version 7.4
+# Installing works on any 7.4. The module itself needs 7.4.6 (its manifest);
+# #Requires compares only major.minor, so it cannot express the patch level.
 <#
 .SYNOPSIS
     Installs the pinned PowerShell modules from build/dependencies.psd1 into

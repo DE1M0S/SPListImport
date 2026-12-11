@@ -12,7 +12,7 @@ pwsh ./build/Install-Dependencies.ps1    # pinned PS modules → .modules/
 pwsh ./build/Invoke-Checks.ps1           # default verification
 ```
 
-Without Nix (Windows/macOS): install PowerShell ≥ 7.4 and Node ≥ 22.20, run
+Without Nix (Windows/macOS): install PowerShell ≥ 7.4.6 and Node ≥ 22.20, run
 the same three commands, then put the modules on your path:
 `$env:PSModulePath = "$PWD/.modules$([IO.Path]::PathSeparator)$env:PSModulePath"`.
 

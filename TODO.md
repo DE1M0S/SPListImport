@@ -65,12 +65,6 @@ None open.
       The offline part is done (see Done). The writer already handles both
       answers (no ID → `Unknown`); record the captured output in
       `docs/SESSION_LOG.md`. `[todo-only]`
-- [ ] **Raise the minimum PowerShell version from 7.4 to 7.4.6** (OpenSpec
-      change: runtime support). pwsh 7.4.0-7.4.5 bundle JsonSchema.Net 5.2.x,
-      which nothing tests; 7.4.6 (JsonSchema.Net 7.0.4) is tested in CI (see
-      Done). Touches `src/SPListImport.psd1` `PowerShellVersion`, the
-      `#Requires` lines in `build/`, README, CONTRIBUTING, AGENTS. Recommended
-      over a `Test-Json` fallback (first error only). `[spec]`
 - [ ] **Integration test environment** (needs the user): a dedicated
       SharePoint Online test site, the test list described in
       `tests/Integration/README.md`, and an app registration (credentials kept
@@ -108,6 +102,11 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `raise-minimum-powershell-version`** (8/8
+      tasks, no tenant needed). The manifest requires PowerShell 7.4.6
+      (`#Requires` can't express a patch level, so those lines stay at 7.4
+      with a comment); `build/Invoke-Checks.ps1` stops early on older pwsh;
+      README/CONTRIBUTING/AGENTS updated. Archive after the merge.
 - [x] **2026-12-11: Implemented `reject-unimplemented-parameters`** (6/6
       tasks, no tenant needed). `-InteractiveMapping`, `-Preview`,
       `-SaveProfile`, `-ResumeFrom`, `-IncludeUnknown` now stop the run with

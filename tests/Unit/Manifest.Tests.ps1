@@ -9,7 +9,8 @@ BeforeDiscovery {
 BeforeAll {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
     $script:pins = Import-PowerShellDataFile (Join-Path $repoRoot 'build/dependencies.psd1')
-    $script:manifestModules = (Import-PowerShellDataFile (Join-Path $repoRoot 'src/SPListImport.psd1')).RequiredModules
+    $script:manifestData = Import-PowerShellDataFile (Join-Path $repoRoot 'src/SPListImport.psd1')
+    $script:manifestModules = $manifestData.RequiredModules
 }
 
 Describe 'Module manifest' {
@@ -20,5 +21,9 @@ Describe 'Module manifest' {
 
     It 'pins every runtime dependency (PnP.PowerShell, ImportExcel)' {
         $manifestModules.ModuleName | Should -Be @('PnP.PowerShell', 'ImportExcel')
+    }
+
+    It 'requires PowerShell 7.4.6, the oldest tested version' {
+        $manifestData.PowerShellVersion | Should -Be '7.4.6'
     }
 }

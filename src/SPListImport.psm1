@@ -1,4 +1,6 @@
 #Requires -Version 7.4
+# The real minimum is 7.4.6, enforced by the manifest (PowerShellVersion);
+# #Requires compares only major.minor, so it cannot express the patch level.
 # SPListImport module root. Loads the internal stage functions from the
 # subfolders into the module scope and defines the only public command,
 # Import-SPListData. Internal functions are not exported (see the manifest).

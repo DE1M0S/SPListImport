@@ -7,6 +7,29 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 14): raise-minimum-powershell-version
+
+### Done
+
+- Proposed and implemented `raise-minimum-powershell-version` (8/8).
+  `import-command` gets the requirement "Supported PowerShell versions".
+- `src/SPListImport.psd1` `PowerShellVersion = '7.4.6'`; unit test in
+  `tests/Unit/Manifest.Tests.ps1` pins it (verified it fails on `7.4`).
+- `build/Invoke-Checks.ps1` exits 1 with one message below 7.4.6 (verified
+  by temporarily raising the threshold to 99.0.0).
+- README requirements + troubleshooting row, CONTRIBUTING, AGENTS.
+
+### Findings
+
+- `#Requires -Version 7.6.99` does not stop a script on 7.6.9: `#Requires`
+  compares only major.minor. A manifest `PowerShellVersion` does compare the
+  patch level ("requires a minimum PowerShell version of '7.6.99'"). So the
+  `#Requires -Version 7.4` lines stay, each with a comment.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (633 tests, 17/17 OpenSpec).
+
 ## 2026-12-11 (part 13): reject-unimplemented-parameters archived
 
 ### Done
