@@ -79,6 +79,11 @@ None open.
 
 ## P2: later versions
 
+- [ ] **Nested field paths:** change `add-nested-field-paths` (proposed
+      2026-12-11, 0/12 tasks, no tenant needed). JSON objects and XML
+      elements below a record become path fields (`owner.mail`,
+      `owner.@id`), matched and mapped like any field; arrays of objects,
+      repeated nested elements and mixed content stay skipped. `[spec]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
@@ -87,7 +92,6 @@ None open.
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
-      - nested field paths for XML/JSON (one shared path syntax)
       - REST/JSON endpoint source, SQL query source
       - update/upsert (needs a key-field concept; it breaks the V1 insert-only
         guarantee, so it needs its own safety review)

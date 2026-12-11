@@ -7,6 +7,43 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 24): add-nested-field-paths proposed
+
+### Done
+
+- PR #31 merged by the user. Proposed `add-nested-field-paths`
+  (`/openspec-propose`), all four artifacts, `openspec validate --strict`
+  passes. Planning only: no code changed.
+- User decisions (asked before writing):
+  - **auto-flatten**: every nested value outside arrays of objects becomes a
+    path field, so automatic matching works on it (rejected: opt-in per
+    mapped path);
+  - **dots for both formats**: `owner.mail`, XML attributes `owner.@id`
+    (rejected: `owner/mail` for XML). `-RecordPath` keeps its released
+    per-format syntax.
+- Deltas: `source-adapters` ADDED "Field paths in hierarchical sources";
+  `json-source` and `xml-source` REMOVED "Nested content is not imported",
+  ADDED the flattening and the still-skipped cases, MODIFIED "Field set
+  across records" (and `xml-source` "Fields from attributes": attributes of
+  child elements become `amount.@currency`).
+- Design: one recursive walk per adapter (D3), origin-aware collision check
+  for literal dotted names (D4), `read-value-nested` generalized to "skipped
+  where other records deliver a field" (D5), attribute lists for repeated
+  elements (D6).
+- Finding: the shell's `openspec` on PATH was a stale global install
+  (1.13.1, `~/.local/bin`), not the pinned 2.3.0. It lacks
+  `instructions create` and is more lenient: CI (`npx`, 2.3.0) failed the
+  first push of this PR on three "requirement text is very long (>500
+  characters)" warnings, which `--strict` turns into errors. The three
+  requirements were split. Use `npx openspec` (or the Nix shell) in this
+  repo.
+
+### Checks
+
+- `npx openspec validate --all --strict` (2.3.0): 17/17, no warnings.
+
+---
+
 ## 2026-12-11 (part 23): add-xml-source-adapter archived
 
 ### Done
