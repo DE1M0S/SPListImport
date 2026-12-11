@@ -155,3 +155,139 @@ import.
 PowerShell displays information records only when asked to, for example
 with `-InformationAction Continue` or `$InformationPreference = 'Continue'`.
 Warnings and errors are shown regardless.
+
+## Mapping assistance
+
+Three optional helpers make the mapping easier to get right. None of them
+changes the automatic matching above, and none writes to SharePoint.
+Normative behavior: the `mapping-assistance` delta spec of the change
+[`add-mapping-assistance`](../openspec/changes/add-mapping-assistance/).
+
+### Suggestions
+
+When a source column stays unmapped (or is `ambiguous` or a `conflict`), the
+importer looks for similar field names among the writable fields that have no
+source column yet. It compares the column name with each field's display
+name and decoded internal name, ignoring case, spaces and punctuation, and
+treating `ä`/`ae`, `ö`/`oe`, `ü`/`ue` and `ß`/`ss` as equal. Up to three
+fields with a similarity of at least 75 % are suggested, best first. Names
+shorter than four characters are only suggested when they are equal after
+normalization.
+
+A suggestion is never applied on its own. A dry run reports it as a warning
+and in the report (section `mappingSuggestions` and a note):
+
+```text
+WARNING: mapping-suggestion: Suggestion for the unmapped source field 'Responsible Persn': 'Responsible Person' (ResponsiblePerson, 94%), 'Responsible Team' (ResponsibleTeam, 76%). Not applied: confirm it with -InteractiveMapping or -Mapping @{ 'Responsible Persn' = 'ResponsiblePerson' }.
+```
+
+To use a suggestion, add it to `-Mapping` or the profile, or answer it in the
+interactive dialog.
+
+### Interactive mapping (`-InteractiveMapping`)
+
+With `-InteractiveMapping`, the importer asks about each unresolved source
+column, in source order, after the automatic and manual mapping. For each
+column you can accept a suggestion, pick any other free writable field from a
+numbered list, ignore the column, or ignore it and all remaining ones. A field
+you have picked is not offered again, and neither is a field that
+`-Mapping` or the profile already uses: those always take precedence over
+the dialog. The answers then go through the same checks as a manual mapping.
+
+The dialog needs a person at the console. In a non-interactive session (for
+example `pwsh -NonInteractive`, a scheduled task or CI), the run stops with
+`InteractiveHostRequired` before the source is read.
+
+Example: the source has the columns `Title`, `Responsible Persn`,
+`Faellig am`, `Proj. Lead`, `Internal Notes` and `Comment`. `Title` matches
+on its own; the answers below accept the first two suggestions, pick `Status`
+for `Proj. Lead` from the list, ignore `Internal Notes` and then everything
+that remains:
+
+```text
+PS> Import-SPListData -Path .\projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -InteractiveMapping
+[1/5] Source field 'Responsible Persn' is not mapped.
+
+Map source field
+Map 'Responsible Persn' to:
+[1] 1 Responsible Person  [2] 2 Responsible Team  [O] Other field  [I] Ignore
+[A] Ignore all remaining  [?] Help (default is "1"): 1
+[2/5] Source field 'Faellig am' is not mapped.
+
+Map source field
+Map 'Faellig am' to:
+[1] 1 Fällig am  [O] Other field  [I] Ignore  [A] Ignore all remaining  [?] Help (default is "1"): 1
+[3/5] Source field 'Proj. Lead' is not mapped.
+
+Map source field
+Map 'Proj. Lead' to:
+[1] 1 Project Lead  [O] Other field  [I] Ignore  [A] Ignore all remaining  [?] Help (default is "1"): O
+    1  Project Lead (ProjectLead, Text)
+    2  Responsible Team (ResponsibleTeam, Text)
+    3  Status (Status, Text)
+Field number (empty to ignore 'Proj. Lead'): 3
+[4/5] Source field 'Internal Notes' is not mapped.
+
+Map source field
+Map 'Internal Notes' to:
+[O] Other field  [I] Ignore  [A] Ignore all remaining  [?] Help (default is "I"): I
+[5/5] Source field 'Comment' is not mapped.
+
+Map source field
+Map 'Comment' to:
+[O] Other field  [I] Ignore  [A] Ignore all remaining  [?] Help (default is "I"): A
+```
+
+The mapping table marks these answers as `interactive` or
+`ignored (interactive)`, and the report's `options.mapping` lists them like a
+manual mapping. The same answers are scripted in
+`tests/Unit/Core/MappingAssistance.Tests.ps1` ("applies accept, choose
+another, ignore, and ignore all remaining").
+
+### Preview (`-Preview`)
+
+`-Preview` shows the first records as SharePoint would receive them, after
+conversion and validation: one row per record with its locator and status,
+and one column per mapped field. Values longer than 40 characters are cut off
+with `...`, a cell with an error is marked `!` and shows the source value,
+and the issues of the shown records follow below the table. `-PreviewCount`
+sets the number of records (1 to 1000, default 10).
+
+```text
+Preview of 3 record(s) (converted values; '!' marks a field with an error):
+Record               Status  Title   ResponsiblePerson         Budget Notes
+------               ------  -----   -----------------         ------ -----
+projects.csv, line 2 Valid   Kickoff adele@contoso.example.com 100    short
+projects.csv, line 3 Invalid Review  lee@contoso.example.com   !n/a   This note is much longer than forty c...
+projects.csv, line 4 Valid   Launch  alex@contoso.example.com  300
+  projects.csv, line 3 [Budget] Error number-invalid: The value for the number field 'Budget' is not a number in the notation of the culture 'invariant'.
+```
+
+The preview is written to the information stream (tags `SPListImport`,
+`Preview`) and is shown even without `-InformationAction Continue`. With
+`-Execute`, it comes before the confirmation prompt, so you can look at the
+data before you agree to write it.
+
+### Saving the mapping as a profile (`-SaveProfile`)
+
+`-SaveProfile <path>` writes the site, the list, the source options you set
+(worksheet, header row, delimiter, encoding; not the source path) and the
+confirmed mapping (from the profile, `-Mapping` and the dialog) to an import
+profile. Use it with `-ProfilePath` for the next import of the same kind, and
+no question is asked again:
+
+```json
+{
+  "schemaVersion": 1,
+  "siteUrl": "https://contoso.sharepoint.com/sites/Projects",
+  "listName": "Projects",
+  "mapping": {
+    "Responsible Persn": "ResponsiblePerson",
+    "Internal Notes": null
+  }
+}
+```
+
+The profile never contains credentials, a client ID or a tenant. It is
+validated against the profile schema before it is written. Overwriting an
+existing file asks for confirmation; under `-WhatIf` nothing is written.

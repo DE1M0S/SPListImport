@@ -30,6 +30,21 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 17): Mapping assistance implemented
+
+- **Done:** `add-mapping-assistance` 13/13: suggestions, `-InteractiveMapping`,
+  `-Preview`/`-PreviewCount`, `-SaveProfile`. No reserved parameters remain.
+  Details in SESSION_LOG part 17 and design D6.
+- **Open:** nothing for this change; it needs no tenant, so archive it after
+  the merge. New TODO item: `-WhatIf` noise from `ForEach-Object <Member>`.
+- **State of the tree:** `feat/add-mapping-assistance`, PR against `main`.
+  The user merges.
+- **Next session should:**
+  - archive `add-mapping-assistance`;
+  - with the tenant: all integration tests and the waiting archives;
+  - without it: the `-WhatIf` cleanup or the JSON source adapter, as the
+    user chooses.
+
 ### 2026-12-11 (part 16): Import resume implemented
 
 - **Done:** `add-import-resume` 11/12.

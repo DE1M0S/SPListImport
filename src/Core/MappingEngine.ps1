@@ -22,6 +22,7 @@ $script:MappingRunErrorCodes = @(
 $script:MappingOriginLabel = @{
     InternalName = 'internal name'; DisplayName = 'display name'; Normalized = 'normalized name'
     Profile = 'profile'; Parameter = 'parameter'; Ignored = 'ignored'
+    Interactive = 'interactive'; InteractiveIgnored = 'ignored (interactive)'
     Unmapped = 'unmapped'; Ambiguous = 'ambiguous'; Conflict = 'conflict'
 }
 
@@ -101,7 +102,7 @@ function Invoke-ImportColumnMapping {
     .PARAMETER Manual
         Manual mappings: source field -> target internal name, or $null to ignore.
     .PARAMETER ManualOrigin
-        Source field -> 'profile' | 'parameter'.
+        Source field -> 'profile' | 'parameter' | 'interactive'.
     #>
     [CmdletBinding()]
     param(
@@ -134,10 +135,11 @@ function Invoke-ImportColumnMapping {
     }
     foreach ($key in @($presentKeys)) {
         $source = $SourceField | Where-Object { $ignoreCase.Equals($_, $key) } | Select-Object -First 1
-        $originName = if ($ManualOrigin[$key] -eq 'parameter') { 'Parameter' } else { 'Profile' }
+        $originName = switch ($ManualOrigin[$key]) { 'parameter' { 'Parameter' } 'interactive' { 'Interactive' } default { 'Profile' } }
         $targetName = $Manual[$key]
         if ($null -eq $targetName) {
-            $decision[$source] = @{ Target = $null; Origin = 'Ignored'; Manual = $true }
+            $ignored = if ($originName -eq 'Interactive') { 'InteractiveIgnored' } else { 'Ignored' }
+            $decision[$source] = @{ Target = $null; Origin = $ignored; Manual = $true }
             continue
         }
         $targetName = [string] $targetName

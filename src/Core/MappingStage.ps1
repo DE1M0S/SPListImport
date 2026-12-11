@@ -39,9 +39,31 @@ function Invoke-ImportMapping {
             })
     }
 
-    $mapping = Invoke-ImportColumnMapping -SourceField $sourceFields -Field @($Context.Schema.Fields) `
-        -Manual $options.mapping -ManualOrigin $options.run.mappingOrigin
+    $fields = @($Context.Schema.Fields)
+    $manual = [ordered]@{}
+    foreach ($key in $options.mapping.Keys) { $manual[$key] = $options.mapping[$key] }
+    $origin = @{}
+    foreach ($key in $options.run.mappingOrigin.Keys) { $origin[$key] = $options.run.mappingOrigin[$key] }
+    $mapping = Invoke-ImportColumnMapping -SourceField $sourceFields -Field $fields -Manual $manual -ManualOrigin $origin
+
+    # Mapping assistance (D2, D3): the dialog answers become 'interactive'
+    # manual mappings and go through the same validation. Parameter and
+    # profile mappings are never asked about, so they keep precedence.
+    if ($options.run.interactiveMapping -and -not $mapping.HasRunErrors -and @(Get-ImportUnresolvedSourceField -Mapping $mapping).Count -gt 0) {
+        $suggestions = @(Get-ImportMappingSuggestion -Mapping $mapping -Field $fields)
+        $answers = Invoke-ImportMappingDialog -Mapping $mapping -Field $fields -Suggestion $suggestions `
+            -PromptFunction { param($Request) Read-ImportMappingDecision -Request $Request }
+        foreach ($key in $answers.Keys) {
+            if ($manual.Contains($key)) { continue }
+            $manual[$key] = $answers[$key]
+            $origin[$key] = 'interactive'
+        }
+        $mapping = Invoke-ImportColumnMapping -SourceField $sourceFields -Field $fields -Manual $manual -ManualOrigin $origin
+    }
     $Context.Mapping = $mapping
+    $Context.ManualMapping = $manual
+    # Suggestions never change the mapping (mapping-assistance).
+    $Context.MappingSuggestions = @(if (-not $mapping.HasRunErrors) { Get-ImportMappingSuggestion -Mapping $mapping -Field $fields })
 
     $runErrors = @($mapping.Issues | Where-Object { $_.Severity -eq 'Error' -and $_.Code -in $script:MappingRunErrorCodes })
     if ($runErrors.Count -gt 0) {
@@ -59,6 +81,9 @@ function Invoke-ImportMapping {
     foreach ($issue in $mapping.Issues) {
         $prefix = if ($issue.Severity -eq 'Error') { 'Mapping error: ' } else { '' }
         Write-Warning "$prefix$($issue.Message)"
+    }
+    foreach ($suggestion in $Context.MappingSuggestions) {
+        Write-Warning "mapping-suggestion: $(Format-ImportMappingSuggestion -Suggestion $suggestion)"
     }
 
     if ($mapping.HasErrors -and $options.run.execute) {

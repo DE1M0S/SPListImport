@@ -79,10 +79,15 @@ None open.
 
 ## P2: later versions
 
-- [ ] **Phase 3 (after V1 is usable):** `add-mapping-assistance` (fuzzy
-      suggestions, interactive mapping, preview, save profile). `[spec]`
-      (`add-import-resume` is implemented: see Done; it waits only for its
-      integration test.)
+- [ ] **Archive `add-mapping-assistance`** after its PR is merged (13/13
+      tasks, no tenant needed). `[todo-only]`
+- [ ] **`-WhatIf` noise from `ForEach-Object <Member>`:** under `-WhatIf`,
+      `ForEach-Object Name` prints "What if: Retrieve the value for property"
+      lines. Pre-existing uses: `src/Core/ValidationStage.ps1` (ambiguous
+      lookups), `src/Reporting/FailedRecords.ps1`,
+      `src/Sources/XlsxSource.ps1`, `src/SharePoint/SchemaDiscovery.ps1`.
+      Replace them with `ForEach-Object { $_.Name }` and add a test that a
+      `-WhatIf` dry run prints no such line. `[todo-only]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
@@ -107,6 +112,19 @@ None open.
       - `.txt` → TSV as a default
 
 ## Done
+
+- [x] **2026-12-11: Implemented `add-mapping-assistance`** (13/13 tasks, no
+      tenant needed). Unmapped, ambiguous and conflicting source columns get
+      up to three similar-name suggestions (Levenshtein on two name forms,
+      umlaut transliteration, threshold 0.75); a dry run reports them as
+      `mapping-suggestion` warnings and in the report (`mappingSuggestions`).
+      `-InteractiveMapping` asks per column (stops with
+      `InteractiveHostRequired` in a non-interactive session before
+      reading), `-Preview`/`-PreviewCount` shows converted records before
+      any confirmation, `-SaveProfile` writes the confirmed mapping as a
+      profile. The reserved-parameter table is now empty. Code in
+      `src/Core/MappingAssistance.ps1`, decisions in design D6, docs in
+      `docs/mapping.md` § Mapping assistance.
 
 - [x] **2026-12-11: Implemented `add-import-resume`** (11/12 tasks; 5.2,
       the integration test, is written but needs the test tenant).

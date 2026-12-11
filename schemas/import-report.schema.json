@@ -107,6 +107,33 @@
         }
       }
     },
+    "mappingSuggestions": {
+      "description": "Only when source fields stayed unmapped and similar list fields exist: suggestions that were NOT applied (mapping-assistance). Optional, so reports without it stay valid.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sourceField", "suggestions"],
+        "properties": {
+          "sourceField": { "type": "string", "minLength": 1 },
+          "suggestions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["internalName", "displayName", "score"],
+              "properties": {
+                "internalName": { "type": "string", "minLength": 1 },
+                "displayName": { "type": "string" },
+                "score": { "description": "Name similarity, 0.75 to 1.", "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
     "resume": {
       "description": "Only in a resumed run (Import-SPListData -ResumeFrom): the earlier run and how its records were selected. Optional, so reports without it stay valid.",
       "type": "object",

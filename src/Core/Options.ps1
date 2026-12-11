@@ -49,6 +49,7 @@ $script:ImportOptionMap = [ordered]@{
     IncludeValuesInReport = 'run.includeValuesInReport'
     InteractiveMapping    = 'run.interactiveMapping'
     Preview               = 'run.preview'
+    PreviewCount          = 'run.previewCount'
     SaveProfile           = 'run.saveProfile'
     ResumeFrom            = 'run.resumeFrom'
     IncludeUnknown        = 'run.includeUnknown'
@@ -104,6 +105,7 @@ function Get-ImportOptionDefault {
             includeValuesInReport = $false
             interactiveMapping    = $false
             preview               = $false
+            previewCount          = 10
             saveProfile           = $null
             resumeFrom            = $null
             includeUnknown        = $false
