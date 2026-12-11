@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 18): Mapping assistance archived
+
+- **Done:** `add-mapping-assistance` archived; new main spec
+  `openspec/specs/mapping-assistance/spec.md`. Phase 3 has no open change
+  left apart from `add-import-resume`, which waits for its integration test.
+- **State of the tree:** `chore/archive-add-mapping-assistance`, PR against
+  `main`. The user merges.
+- **Next session should:**
+  - with the tenant: all integration tests and the waiting archives;
+  - without it: the `-WhatIf` cleanup (TODO P2) or the JSON source adapter
+    (`add-json-source-adapter`), as the user chooses.
+
 ### 2026-12-11 (part 17): Mapping assistance implemented
 
 - **Done:** `add-mapping-assistance` 13/13: suggestions, `-InteractiveMapping`,

@@ -160,8 +160,8 @@ Warnings and errors are shown regardless.
 
 Three optional helpers make the mapping easier to get right. None of them
 changes the automatic matching above, and none writes to SharePoint.
-Normative behavior: the `mapping-assistance` delta spec of the change
-[`add-mapping-assistance`](../openspec/changes/add-mapping-assistance/).
+Normative behavior: the
+[`mapping-assistance` spec](../openspec/specs/mapping-assistance/spec.md).
 
 ### Suggestions
 

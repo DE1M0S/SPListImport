@@ -7,6 +7,23 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 18): add-mapping-assistance archived
+
+### Done
+
+- PR #25 merged by the user. Archived `add-mapping-assistance` to
+  `openspec/changes/archive/2026-12-11-add-mapping-assistance/`.
+- Synced the delta: new main spec `openspec/specs/mapping-assistance/spec.md`
+  (7 requirements, ADDED only, Purpose copied from the delta).
+- `docs/mapping.md` now links to the main spec instead of the change.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1` before the move: all passed (684 tests).
+- After the move: `openspec validate --all --strict` 16/16 (7 specs).
+
+---
+
 ## 2026-12-11 (part 17): add-mapping-assistance implemented
 
 ### Done
