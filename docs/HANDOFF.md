@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 14): Minimum PowerShell 7.4.6
+
+- **Done:** `raise-minimum-powershell-version` 8/8: the manifest requires
+  7.4.6; Invoke-Checks stops early below it. `#Requires` can't express a
+  patch level (it stays at 7.4 with a comment).
+- **State of the tree:** `spec/raise-minimum-powershell-version`, PR against
+  `main`. The user merges.
+- **Next session should:** archive this change (sync `import-command`; no
+  tenant needed); with the tenant: integration tests and the waiting
+  archives (schema discovery, field resolvers, record validation,
+  execution + reporting, safety).
+
 ### 2026-12-11 (part 13): reject-unimplemented-parameters archived
 
 - **Done:** archived to `openspec/changes/archive/2026-12-11-reject-unimplemented-parameters/`;

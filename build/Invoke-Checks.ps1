@@ -1,4 +1,6 @@
 #Requires -Version 7.4
+# The real minimum is 7.4.6, checked below before any step runs;
+# #Requires compares only major.minor, so it cannot express the patch level.
 <#
 .SYNOPSIS
     Runs the default verification checklist from CONTRIBUTING.md.
@@ -12,6 +14,14 @@
 param()
 
 $ErrorActionPreference = 'Stop'
+
+$minimumPowerShell = [version]'7.4.6'
+if ($PSVersionTable.PSVersion -lt $minimumPowerShell) {
+    Write-Host ("PowerShell $($PSVersionTable.PSVersion) is too old: SPListImport requires " +
+        "$minimumPowerShell or later. Update PowerShell and run the checks again.") -ForegroundColor Red
+    exit 1
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 $failed = @()

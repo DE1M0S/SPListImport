@@ -49,8 +49,10 @@ source file ─► read ─► connect ─► list schema ─► column mapping 
 
 ## Requirements
 
-- **PowerShell 7.4 or later** (Windows, macOS or Linux). Use 7.4.6 or later:
-  CI tests 7.4.6 and 7.6, while 7.4.0–7.4.5 are untested.
+- **PowerShell 7.4.6 or later** (Windows, macOS or Linux). CI tests 7.4.6
+  and 7.6. On an older version, `Import-Module SPListImport` fails with
+  "requires a minimum PowerShell version of '7.4.6'"; update PowerShell
+  (from 7.4.0–7.4.5 this is a patch update within the 7.4 LTS line).
 - **PnP.PowerShell 3.5.0** and **ImportExcel 7.8.10**, these exact versions.
 - **SharePoint Online.** SharePoint Server and national clouds are not
   supported.
@@ -374,6 +376,7 @@ re-importing. Keep reports private if your data is. Details:
 
 | Message or error ID | Cause and fix |
 |---|---|
+| "requires a minimum PowerShell version of '7.4.6'" | your PowerShell is older than 7.4.6: update it (`$PSVersionTable.PSVersion` shows the version) |
 | `SPListImport.ClientIdRequired` | no `-ClientId` and no existing connection: pass your app registration's client ID |
 | `SPListImport.SiteNotSupported` | the URL is not `https://<tenant>.sharepoint.com/...` |
 | `SPListImport.ListNotFound` | check the list title; the URL or ID of the list also works |

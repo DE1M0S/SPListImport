@@ -69,7 +69,7 @@ delta specs of the active changes in `openspec/changes/`.
 
 | Component | Version pin | Why |
 |---|---|---|
-| PowerShell | 7.6.x via `flake.lock` (code targets ≥ 7.4) | Native host for PnP.PowerShell; admins already script SharePoint in it |
+| PowerShell | 7.6.x via `flake.lock` (code targets ≥ 7.4.6, enforced by the manifest) | Native host for PnP.PowerShell; admins already script SharePoint in it |
 | PnP.PowerShell | 3.5.0 | Mature SharePoint Online cmdlets for schema, users, items, batching |
 | ImportExcel | 7.8.10 | Reads/writes XLSX without Excel installed |
 | Pester | 6.3.0 | Unit/integration tests; converters are tested in isolation |
