@@ -1,53 +1,434 @@
 # SPListImport
-A tool to import data into SharePoint (Online) lists from structured data
 
-Status: early development. The V1 pipeline (XLSX/CSV/TSV → existing
-SharePoint Online list, dry run by default) is implemented and unit-tested
-with mocked SharePoint; it has not yet been verified against a real tenant.
-Requirements are specified as OpenSpec changes in
-[`openspec/changes/`](openspec/changes/) (living specs: [`openspec/specs/`](openspec/specs/)).
+Import rows from Excel, CSV or TSV files into an **existing SharePoint Online
+list**, safely. The tool reads the list's own field definitions and uses them
+to match columns, convert values and check every record **before anything is
+written**. It only ever **adds** new items: it never updates or deletes items
+and never changes the list.
+
+> **Status: early development.** The V1 pipeline is implemented and covered by
+> unit tests with a mocked SharePoint. It has **not yet been run against a
+> real tenant**. Try it on a test list first, and always start with a dry run.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [One-time setup: an app registration](#one-time-setup-an-app-registration)
+- [Your first import, step by step](#your-first-import-step-by-step)
+- [Common tasks](#common-tasks)
+- [Understanding the results](#understanding-the-results)
+- [Troubleshooting](#troubleshooting)
+- [Limitations](#limitations)
+- [Reference documentation](#reference-documentation)
+- [Contributing](#contributing)
+
+## How it works
+
+```text
+source file ─► read ─► connect ─► list schema ─► column mapping ─► conversion
+                                                                      │
+                     people, lookups, terms resolved (read-only) ◄────┘
+                                      │
+                                 validation ─► dry run: report, nothing written
+                                      │
+                                      └──► -Execute + confirmation:
+                                           add items for valid records only, report
+```
+
+- **Dry run by default.** Without `-Execute`, nothing is written. The dry
+  run does all the reading, matching, conversion and validation a real import
+  would do, so it predicts exactly which records a real import would write.
+- **Schema-driven.** There is no hard-coded mapping. Each column is matched to
+  a list field by name, and each value is converted according to that field's
+  SharePoint type (number, date, choice, person, lookup, managed metadata, ...).
+- **Every record is traceable.** Each run writes a report that says, for
+  every source row, whether it was created (with the new item ID), rejected
+  (with the reason) or not processed.
+
+## Requirements
+
+- **PowerShell 7.4 or later** (Windows, macOS or Linux). Use 7.4.6 or later:
+  CI tests 7.4.6 and 7.6, while 7.4.0–7.4.5 are untested.
+- **PnP.PowerShell 3.5.0** and **ImportExcel 7.8.10**, these exact versions.
+- **SharePoint Online.** SharePoint Server and national clouds are not
+  supported.
+- An **Entra ID app registration** in your tenant (see
+  [below](#one-time-setup-an-app-registration)) and permission to add items
+  to the target list.
+- The target **list must already exist** with the fields you want to fill.
+  Document libraries are not supported.
+
+## Installation
+
+SPListImport is not published to the PowerShell Gallery yet. Install the two
+dependencies, then load the module from a clone of this repository:
+
+```powershell
+Install-Module PnP.PowerShell -RequiredVersion 3.5.0 -Scope CurrentUser
+Install-Module ImportExcel    -RequiredVersion 7.8.10 -Scope CurrentUser
+
+git clone https://github.com/DE1M0S/SPListImport.git
+Import-Module ./SPListImport/src/SPListImport.psd1
+
+Get-Help Import-SPListData -Full     # every parameter, with examples
+```
+
+If you prefer not to install modules into your user scope, run
+`pwsh ./build/Install-Dependencies.ps1` in the clone instead. It installs the
+pinned versions into the repository's `.modules/` folder. Then put that folder
+on the module path before importing:
+
+```powershell
+$env:PSModulePath = "$PWD/.modules$([IO.Path]::PathSeparator)$env:PSModulePath"
+Import-Module ./src/SPListImport.psd1
+```
+
+## One-time setup: an app registration
+
+PnP PowerShell no longer offers a shared sign-in app, so every sign-in needs
+**your tenant's own app registration**. You pass its client ID with
+`-ClientId`. An admin creates it once:
+
+1. In the Microsoft Entra admin center, open **App registrations → New
+   registration**, name it (for example "SPListImport") and choose single
+   tenant.
+2. For **sign-in as a user** (interactive or device code):
+   - Under **Authentication**, add the platform *Mobile and desktop
+     applications* with the redirect URI `http://localhost`.
+   - For device code sign-in, also enable *Allow public client flows*.
+   - Under **API permissions → SharePoint → Delegated**, add `AllSites.Write`
+     and grant admin consent.
+3. For **unattended runs** (app-only, with a certificate), see
+   [docs/sharepoint-connection.md](docs/sharepoint-connection.md#the-entra-id-app-registration).
+   Client secrets are not supported: SharePoint Online rejects them for
+   app-only access.
+
+`Register-PnPEntraIDApp` from PnP PowerShell can create the registration in
+one step.
+
+## Your first import, step by step
+
+The examples use a fictional site `https://contoso.sharepoint.com/sites/pmo`
+with a list `Projects`, and the placeholder client ID
+`00000000-0000-0000-0000-000000000000`. Replace them with your own.
+
+### 1. Prepare the source file
+
+- Put **one header row** above the data. Name the columns like the list's
+  fields. The display name (`Due Date`) and the internal name (`DueDate`) both
+  match, and so do variations such as `due_date`.
+- Use `.xlsx`, `.csv` or `.tsv`. Save `.xls` and other formats as `.xlsx` or
+  `.csv` first.
+- For people, use **e-mail addresses** or login names, not display names
+  (two people can have the same name).
+- Put several values for a multi-value field in one cell, separated by `;`.
+
+### 2. Run a dry run
+
+```powershell
+$site = 'https://contoso.sharepoint.com/sites/pmo'
+$app  = '00000000-0000-0000-0000-000000000000'
+
+Import-SPListData -Path ./projects.xlsx -SiteUrl $site -List Projects `
+    -ClientId $app -InformationAction Continue
+```
+
+A browser window opens for sign-in. Use `-DeviceLogin` on a machine without a
+browser.
+
+`-InformationAction Continue` makes PowerShell show the tool's progress
+messages. Without it you only see the result object and any warnings.
+
+### 3. Read the dry-run output
+
+The output has four parts, in this order:
+
+1. **Field overview:** every field of the list, and whether the tool can
+   write it. Read-only, hidden, system and calculated fields are never
+   written.
+2. **Column mapping:** which source column goes to which field, and how the
+   match was found. Check rows marked `normalized name (check)` carefully,
+   because these are the likeliest to pair the wrong columns.
+3. **Issues:** one line per problem, with the row it is in, for example
+   `projects.xlsx, worksheet Import, row 17 [Status] Error choice-invalid: ...`.
+   An **error** keeps that record from being imported. A **warning** does not.
+4. **Summary and report:** for example
+   `Dry run: 120 record(s) read: 117 valid, 3 invalid, 0 empty. Nothing was written.`,
+   followed by the path of the report files in `./reports`.
+
+Messages and reports never quote your data unless you ask for it with
+`-IncludeValuesInReport`.
+
+### 4. Fix and repeat
+
+Correct the source file, or adjust the import (see
+[Common tasks](#common-tasks)), and run the dry run again until it shows what
+you expect. Invalid records are never written, so you can also import the
+valid records now and deal with the rest later.
+
+### 5. Run the real import
+
+Add `-Execute` to the same command:
+
+```powershell
+Import-SPListData -Path ./projects.xlsx -SiteUrl $site -List Projects `
+    -ClientId $app -InformationAction Continue -Execute
+```
+
+PowerShell asks for confirmation first. The prompt also warns you if the list
+already has items and duplicate detection is off. The tool then creates one
+new item per **valid** record and writes a report, for example
+`Created 117 item(s); 0 failed; 0 unknown.`
+
+### 6. Check the result
+
+Open the `.records.csv` report in Excel. It has one row per source record,
+with its status and, for created records, the new item ID. If any records
+failed, the tool also writes a `.failed.csv` file. That file holds those
+records with their original values, so you can fix them and import that file
+on its own.
+
+## Common tasks
+
+### Map a column by hand
+
+If a column has no match, or the wrong one, map it explicitly to the field's
+**internal name**. The field overview of a dry run lists the internal names.
+`$null` skips a column.
+
+```powershell
+Import-SPListData -Path ./projects.csv -SiteUrl $site -List Projects -ClientId $app `
+    -Mapping @{ 'Lead' = 'ProjectLead'; 'Internal notes' = $null }
+```
+
+The other columns are still matched automatically. Details:
+[docs/mapping.md](docs/mapping.md).
+
+### Numbers and dates in local notation
+
+Text values (all values from CSV and TSV files) are read with the
+**invariant** culture by default, so `1,5` is rejected rather than guessed.
+Set the culture of the file, and the date formats it uses if they differ from
+that culture's standard formats:
+
+```powershell
+Import-SPListData -Path ./projects.csv -SiteUrl $site -List Projects -ClientId $app `
+    -Culture de-DE -DateFormats 'dd.MM.yyyy'
+```
+
+Values from Excel number and date cells are used as they are. Dates without a
+time zone are read as the **site's** local time, not your computer's. Details:
+[docs/conversion.md](docs/conversion.md).
+
+### People, lookups and managed metadata
+
+| Field type | Write values as | Example |
+|---|---|---|
+| Person | e-mail, user principal name or login name | `adele.vance@contoso.example.com` |
+| Lookup | the value of the lookup list's shown field, or another key field set with `-LookupKeyFields` | `Contoso Ltd` |
+| Managed metadata | a term label, a path of labels, or the term GUID | `Europe > Germany > Berlin` |
+
+These are looked up in SharePoint during the dry run, so unknown users,
+missing lookup items and wrong terms show up before anything is written. The
+tool never creates terms, lookup items or groups. It does add a person who
+exists in your organization but has not used the site yet to the site's user
+list, which is what SharePoint itself does when you pick that person. Details:
+[docs/resolvers.md](docs/resolvers.md).
+
+### Excel worksheets, header rows and CSV quirks
+
+```powershell
+# Worksheet "Data", header in row 3 below a title
+Import-SPListData -Path ./projects.xlsx -Worksheet Data -HeaderRow 3 -SiteUrl $site -List Projects -ClientId $app
+
+# Legacy semicolon CSV in Windows-1252
+Import-SPListData -Path ./export.csv -Encoding windows-1252 -Delimiter ';' -SiteUrl $site -List Projects -ClientId $app
+```
+
+Details: [docs/sources/tabular.md](docs/sources/tabular.md).
+
+### Avoid importing the same rows twice
+
+Running the same file again would create every item again. Name the fields
+that identify an item, and the dry run warns about each record that matches
+an existing item or another record:
+
+```powershell
+Import-SPListData -Path ./projects.xlsx -SiteUrl $site -List Projects -ClientId $app `
+    -DuplicateCheckFields Title, DueDate
+```
+
+These are warnings only: the records are still imported if you run with
+`-Execute`. Remove the duplicates from the source first. Details:
+[docs/validation.md](docs/validation.md#duplicate-detection-opt-in).
+
+### Save the settings of a recurring import in a profile
+
+An import profile is a JSON file with everything except credentials:
+
+```json
+{
+  "$schema": "../schemas/import-profile.schema.json",
+  "schemaVersion": 1,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": { "path": "projects.xlsx", "worksheet": "Import" },
+  "mapping": { "Project Name": "Title", "Internal notes": null },
+  "options": {
+    "culture": "de-DE",
+    "dateFormats": ["dd.MM.yyyy"],
+    "duplicateCheckFields": ["Title", "DueDate"]
+  }
+}
+```
+
+```powershell
+Import-SPListData -ProfilePath ./profiles/weekly.json -ClientId $app            # dry run
+Import-SPListData -ProfilePath ./profiles/weekly.json -ClientId $app -Execute   # real import
+```
+
+- Values on the command line override the profile.
+- `source.path` is relative to the profile's own folder.
+- A profile **cannot** start a real import. Only `-Execute` on the command
+  line can.
+- A profile **cannot** hold passwords, secrets, tokens, certificates or even
+  the client ID. Such keys are rejected, so profiles are safe to share and to
+  keep in version control.
+- With the `$schema` line, VS Code checks the file and completes key names
+  while you type.
+
+Details and every key: [docs/profiles.md](docs/profiles.md).
+
+### Run unattended
+
+Use app-only sign-in with a certificate. A scheduled job has no one to answer
+the prompt, so add `-Confirm:$false`:
+
+```powershell
+Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false `
+    -ClientId $app -Tenant contoso.onmicrosoft.com -CertificatePath ./import-app.pfx `
+    -CertificatePassword (Get-Secret ImportCertPassword)
+```
+
+`-CertificatePassword` takes a `SecureString` only. `Get-Secret` comes from
+the SecretManagement module; any `SecureString` source works. On Windows,
+`-CertificateThumbprint` uses a certificate from the certificate store instead.
+You can also connect yourself with `Connect-PnPOnline -ReturnConnection` and
+pass the result with `-Connection`. Details:
+[docs/sharepoint-connection.md](docs/sharepoint-connection.md).
+
+### Use the result in a script
+
+`Import-SPListData` returns one object per run:
+
+```powershell
+$result = Import-SPListData -ProfilePath ./profiles/weekly.json -ClientId $app -Execute -Confirm:$false
+if ($result.Failed -or $result.Unknown) {
+    Write-Warning "Check $($result.FailedRecordsPath)"
+}
+```
+
+Its properties are `IsDryRun`, the counts (`Empty`, `Invalid`, `Valid`,
+`Created`, `Failed`, `Unknown`), `FailedRecordsPath`, `RunId`, `ReportPath`
+and `ReportFiles`.
+
+## Understanding the results
+
+### Record statuses
+
+| Status | Meaning | What to do |
+|---|---|---|
+| `Empty` | the row has no values | nothing; skipped |
+| `Invalid` | at least one error; **never written** | fix the source and import the record again |
+| `Valid` | passed every check (dry run) | run with `-Execute` to import it |
+| `Created` | the item exists; the report has its ID | — |
+| `Failed` | SharePoint rejected the item; nothing was created | see the error; fix and re-import from the `.failed.csv` file |
+| `Unknown` | the connection broke at the wrong moment; the item **may or may not** exist | check the list **before** importing it again |
+| `NotProcessed` | the run stopped before writing this record (an error, or `-ContinueOnError $false` after a failed batch) | import it again |
+
+The tool never retries `Unknown` records by itself, because a retry could
+create a duplicate.
+
+### Report files
+
+Every run writes its report into `./reports` (change it with
+`-ReportDirectory`). The file names start with the run ID, for example
+`20261209T143012Z-7f3a`, and never overwrite older reports.
+
+| File | Content |
+|---|---|
+| `<runId>.records.csv` | one row per record: status, item ID, issue codes |
+| `<runId>.issues.csv` | one row per issue |
+| `<runId>.report.json` | everything, machine-readable |
+| `<runId>.failed.csv` | failed and unknown records with their **original values** (real imports only) |
+| `<runId>.report.xlsx` | the same as an Excel workbook, with `-XlsxReport` |
+
+Reports contain no source values unless you pass `-IncludeValuesInReport`.
+The `.failed.csv` file is the exception, because its purpose is
+re-importing. Keep reports private if your data is. Details:
+[docs/reports.md](docs/reports.md).
+
+## Troubleshooting
+
+| Message or error ID | Cause and fix |
+|---|---|
+| `SPListImport.ClientIdRequired` | no `-ClientId` and no existing connection: pass your app registration's client ID |
+| `SPListImport.SiteNotSupported` | the URL is not `https://<tenant>.sharepoint.com/...` |
+| `SPListImport.ListNotFound` | check the list title; the URL or ID of the list also works |
+| `SPListImport.ListIsLibrary` | the target is a document library; only lists are supported |
+| `SPListImport.AddPermissionMissing` | your account (or the app) may not add items to the list |
+| `SPListImport.ProfileInvalid` | the message lists every problem in the profile, with its location |
+| `SPListImport.MappingInvalid` | a manual mapping names a field that does not exist, or uses a display name: use the internal name |
+| `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |
+| `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
+| `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
+| A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
+| `user-identifier-invalid` | a person was given by display name: use the e-mail address |
+| `number-invalid` / `date-invalid` | set `-Culture` (and `-DateFormats`) to the notation of the file |
+| `choice-invalid` | the value is not one of the field's choices (the message lists them) |
+| Warning "ImportExcel Module Cannot Autosize" on Linux | harmless: the tool does not use autosize |
+| No progress output | add `-InformationAction Continue` |
+
+Every issue code is explained in the reference documentation of the stage
+that raises it (see below).
+
+## Limitations
+
+V1 deliberately does **not**:
+
+- update or delete existing items, or sync a list with a file;
+- create or change lists, fields, content types or views;
+- import into document libraries, or upload attachments;
+- import JSON or XML files (planned for later versions);
+- write version history or act as a migration tool.
+
+The parameters `-InteractiveMapping`, `-Preview`, `-SaveProfile`,
+`-ResumeFrom` and `-IncludeUnknown` are **reserved for planned features and
+have no effect yet**. In particular, `-ResumeFrom` does not resume a run:
+with `-Execute`, every valid record is imported again.
+
+## Reference documentation
+
+- [Safety guarantees](docs/safety.md): what the tool will never do, and how
+  that is tested
+- [SharePoint connection](docs/sharepoint-connection.md): sign-in methods,
+  app registration, which fields are written
+- [Tabular sources](docs/sources/tabular.md): XLSX, CSV and TSV options
+- [Import profiles](docs/profiles.md): every key
+- [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
+  [people, lookups and terms](docs/resolvers.md), [validation](docs/validation.md)
+- [Dry run and import execution](docs/import-execution.md): batches,
+  continue on error, unknown outcomes
+- [Reports](docs/reports.md): file formats, privacy, the crash journal
+
+## Contributing
 
 - Contributors and AI assistants: start with [`docs/HANDOFF.md`](docs/HANDOFF.md)
   and [`AGENTS.md`](AGENTS.md).
 - Workflow and checks: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- Requirements are OpenSpec changes in [`openspec/changes/`](openspec/changes/);
+  living specs are in [`openspec/specs/`](openspec/specs/).
 
-## Usage
-
-Requires PowerShell 7.4+ with PnP.PowerShell 3.5.0 and ImportExcel 7.8.10
-(see `build/dependencies.psd1`).
-
-```powershell
-Import-Module ./src/SPListImport.psd1
-
-# 1. Dry run (the default): reads the file, checks it against the list and
-#    writes a validation report. Nothing is written to SharePoint.
-Import-SPListData -Path ./projects.xlsx `
-    -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
-
-# 2. Real import after reviewing the report. Asks for confirmation and only
-#    creates new items (no updates, no deletes, no schema changes).
-Import-SPListData -Path ./projects.xlsx `
-    -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -Execute
-
-# Unattended run with settings from an import profile (no secrets in profiles).
-Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false
-```
-
-Command-line values override the profile, and the profile overrides the
-built-in defaults. Each run returns one result object with the number of
-records per status (`Empty`, `Invalid`, `Valid`, `Created`, `Failed`,
-`Unknown`) and the report path. Full help: `Get-Help Import-SPListData -Full`.
-
-## Safety
-
-Insert only, dry run by default, confirmation before writing, validation
-before the first write, no secrets in profiles or reports: see
-[`docs/safety.md`](docs/safety.md) for every guarantee and how it is tested.
-
-## Documentation
-
-- [Safety guarantees](docs/safety.md)
-- [Import profiles](docs/profiles.md), [SharePoint connection](docs/sharepoint-connection.md)
-- [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
-  [resolvers](docs/resolvers.md), [validation](docs/validation.md)
-- [Dry run and import execution](docs/import-execution.md), [reports](docs/reports.md)
+License: MIT.

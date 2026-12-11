@@ -7,6 +7,46 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 11): User guide in the README
+
+**Context:** while #18's CI ran, the user asked (in German) for "a CR for
+documentation; I want a good guide, the README is fine". Read as: a pull
+request with a user guide in `README.md`. README prose is TODO-only work
+(CONTRIBUTING), so no OpenSpec change. Branch `docs/user-guide`, stacked on
+`chore/jsonschema-spike` (#18) to avoid TODO/handoff conflicts.
+
+### What changed
+
+- `README.md` rewritten as a user guide: how it works, requirements,
+  installation, app registration, first import step by step (dry run,
+  reading the output, real import, checking the report), common tasks
+  (manual mapping, culture/date formats, people/lookups/terms, worksheets
+  and CSV quirks, duplicate detection, profiles, unattended runs, scripting
+  with the result object), statuses and report files, troubleshooting,
+  limitations, reference docs.
+- Every claim was checked against `docs/*` and the code.
+
+### Found while writing
+
+- The old quick start could not work: `Import-Module ./src/SPListImport.psd1`
+  fails without PnP.PowerShell/ImportExcel on the module path, and the
+  examples lacked `-ClientId` (`ClientIdRequired`).
+- Progress output (field overview, mapping table, issues) is on the
+  information stream, hidden by default: the guide uses
+  `-InformationAction Continue`.
+- `-InteractiveMapping`, `-Preview`, `-SaveProfile`, `-ResumeFrom`,
+  `-IncludeUnknown` are accepted and ignored. New TODO item: reject them
+  until implemented. The README says they have no effect.
+- In the report, valid records not attempted by a real import are
+  `NotProcessed`; `docs/import-execution.md` says they "stay Valid" (true for
+  the result object counts). The guide follows the report.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+
+---
+
 ## 2026-12-11 (part 10): JsonSchema.Net spike on pwsh 7.4
 
 **Context:** after PR #17 the user said "Go" without picking an item. The
