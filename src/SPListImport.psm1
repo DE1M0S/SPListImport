@@ -158,12 +158,17 @@ function Import-SPListData {
         import profile at this path (change add-mapping-assistance).
 
     .PARAMETER ResumeFrom
-        Not implemented yet: using it stops the run. Planned: path of a previous run's report to
-        resume from (change add-import-resume).
+        Path of an earlier run's JSON report (<runId>.report.json) to resume
+        from. The run reads the same, unchanged source file into the same
+        list and processes only the records that report does not mark as
+        Created or Unknown. Source, site, list and source options default to
+        the report's values; a different value stops the run. Still a dry
+        run unless -Execute is given. Command line only.
 
     .PARAMETER IncludeUnknown
-        Not implemented yet: using it stops the run. Planned: when resuming, also retry records
-        whose outcome was Unknown (change add-import-resume).
+        With -ResumeFrom: also process the records whose earlier outcome was
+        Unknown. Give it only after checking that their items do not exist
+        in the list. Command line only; no profile can set it.
 
     .EXAMPLE
         Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
@@ -176,6 +181,12 @@ function Import-SPListData {
 
         Real import of the same file after reviewing the dry-run report.
         Asks for confirmation, then creates one item per valid record.
+
+    .EXAMPLE
+        Import-SPListData -ResumeFrom ./reports/20261209T143012Z-7f3a.report.json -Execute
+
+        Resumes an import that stopped part-way: processes only the records
+        that run did not create, in the same file and list.
 
     .EXAMPLE
         Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false
@@ -286,12 +297,20 @@ function Import-SPListData {
         # before anything is read (src/Core/ReservedParameters.ps1).
         Assert-ImportParameterImplemented -BoundParameters $PSBoundParameters
 
+        $resumeReport = $null
+        if ($PSBoundParameters.ContainsKey('ResumeFrom')) {
+            $resumeReport = Read-ImportResumeReport -Path $ResumeFrom
+        } elseif ($IncludeUnknown) {
+            throw (New-ImportError -Name 'OptionInvalid' -Category InvalidArgument `
+                    -Message '-IncludeUnknown only applies to a resume: use it together with -ResumeFrom.')
+        }
+
         $importProfile = $null
         if ($PSBoundParameters.ContainsKey('ProfilePath')) {
             $importProfile = Read-ImportProfile -Path $ProfilePath
         }
 
-        $options = Get-ImportOption -BoundParameters $PSBoundParameters -ImportProfile $importProfile
+        $options = Get-ImportOption -BoundParameters $PSBoundParameters -ImportProfile $importProfile -ResumeReport $resumeReport
 
         # Required inputs are checked before the source is read.
         $missing = @()
@@ -305,7 +324,7 @@ function Import-SPListData {
                     -Message "Missing required input: $($missing -join '; ').")
         }
 
-        Invoke-ImportEngine -Options $options -Cmdlet $PSCmdlet
+        Invoke-ImportEngine -Options $options -Cmdlet $PSCmdlet -ResumeReport $resumeReport
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }

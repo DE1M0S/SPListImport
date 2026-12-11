@@ -1,6 +1,8 @@
 # The options object (design D4).
 #
-# Precedence: built-in defaults <- import profile <- bound parameters.
+# Precedence: built-in defaults <- import profile <- bound parameters. In a
+# resume (-ResumeFrom), the earlier report's source and target sit between
+# the defaults and the profile (import-resume, design D7).
 # Only parameters present in $PSBoundParameters override, so an explicitly
 # passed $false wins and an unbound parameter does not. Dictionary options
 # (mapping, lookupKeyFields) are merged key by key.
@@ -204,10 +206,20 @@ function Get-ImportOption {
         [Parameter(Mandatory)]
         [System.Collections.IDictionary] $BoundParameters,
 
-        [System.Collections.IDictionary] $ImportProfile
+        [System.Collections.IDictionary] $ImportProfile,
+
+        # The earlier report of a resume (Read-ImportResumeReport).
+        [object] $ResumeReport
     )
 
     $tree = Get-ImportOptionDefault
+
+    if ($ResumeReport) {
+        $layer = Get-ImportResumeOptionLayer -ResumeReport $ResumeReport
+        foreach ($optionPath in $layer.Keys) {
+            Set-ImportOptionValue -Tree $tree -OptionPath $optionPath -Value $layer[$optionPath]
+        }
+    }
 
     if ($ImportProfile) {
         foreach ($parameterName in $script:ImportOptionMap.Keys) {

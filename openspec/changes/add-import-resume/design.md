@@ -76,6 +76,54 @@ converters that avoid per-value regex compilation, `List[object]` instead of
 array `+=`, and batch size. The benchmark is not part of `Invoke-Checks`, and
 no timing is a gate, because CI and developer machines vary too much.
 
+### D7: Details settled during implementation (2026-12-11)
+
+- **Code location:** `src/Core/Resume.ps1`, dot-sourced like every other
+  stage file. The module has no nested `.psm1` files.
+- **Defaults from the report:** in a resume, the report supplies the source
+  path, the site URL, the list and the source options. These sit below the
+  profile and the command line, so `-ResumeFrom <report> -Execute` alone is
+  enough. Precedence is defaults ← report ← profile ← command line.
+- **Comparisons before anything is read or connected:**
+  - Any effective source option (format, worksheet, header row, delimiter,
+    encoding, record path) that differs from the report stops the run with
+    `SPListImport.ResumeOptionNotAllowed`. A profile that repeats the same
+    values is accepted. This is D4's "refuse source-option overrides",
+    applied to every layer.
+  - A differing site or list stops the run with
+    `SPListImport.ResumeTargetMismatch`, naming both values. A changed
+    source hash stops it with `SPListImport.ResumeSourceChanged`.
+  - All three checks run before the source is read and before connecting.
+    That is earlier than the spec's "before writing".
+- **Other options are not reused.** Mapping, conversion and write options
+  follow normal precedence and do not come from the previous report (D4).
+  The user repeats the same profile or parameters. Re-validation makes a
+  different setting safe: it can only reject records, never re-create
+  them.
+- **Selection by inclusion.** A record is processed only if the previous
+  report lists its locator with status `Invalid`, `Valid`, `NotProcessed` or
+  `Failed`, or `Unknown` with `-IncludeUnknown`. A record missing from the
+  report is skipped, including one that was `Empty` before (it stays
+  `Empty`). Resuming from a resumed run's report is therefore safe: records
+  created two runs ago are not in that report.
+- **Excluded `Unknown` records** are listed in the new report with status
+  `Unknown` and the warning `resume-unknown-excluded`. A further resume
+  still excludes them. The result object counts them as `Unknown`.
+- **Nothing left:** when no record is selected, the run stops after
+  reading. It does not connect, it writes its report with the note "Nothing
+  remains to import", and it creates no item.
+- **Report:** a new optional `resume` section holds the previous run ID,
+  the previous report path, and the skipped and excluded counts. The report
+  schema gets the section, and older reports stay valid.
+- **`-IncludeUnknown` without `-ResumeFrom`** stops with
+  `SPListImport.OptionInvalid`. A profile key `includeUnknown` or
+  `resumeFrom` (outside `mapping`) is rejected with its own message, like
+  `dryRun`.
+- **D5 for every tabular format:** the failed-records header check applies
+  to XLSX and TSV too, because users often save the corrected CSV from
+  Excel as a workbook. A source column that the failed-records writer
+  renamed to `<name> (source)` gets its original name back.
+
 ## Risks / Trade-offs
 
 - [The report format is owned by another change] → task 1.1 checks the

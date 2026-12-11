@@ -86,11 +86,13 @@ prompt states how many items the list already has, so a re-run is never
 silent. Making the check mandatory was rejected: many lists legitimately get
 identical entries.
 
-Resuming an interrupted import is planned (`add-import-resume`) but not
-implemented. Until it is, `-ResumeFrom` and `-IncludeUnknown` stop the run
-with `SPListImport.ParameterNotImplemented` before anything is read, so a
-command that looks like a resume can never import the whole file again
-(tested in `tests/Unit/Core/ReservedParameters.Tests.ps1`).
+To finish an interrupted import, `-ResumeFrom <report>` processes only the
+records the earlier run did not create ([resume.md](resume.md)). It never
+processes a `Created` record again. It refuses a changed source file, a
+different list or changed source options before anything is read or
+connected. It skips `Unknown` records unless `-IncludeUnknown` states that
+you checked the list, and no profile can set that switch (tested in
+`tests/Unit/Core/Resume.Tests.ps1`).
 
 ## No secrets
 

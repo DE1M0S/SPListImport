@@ -266,6 +266,22 @@ These are warnings only: the records are still imported if you run with
 `-Execute`. Remove the duplicates from the source first. Details:
 [docs/validation.md](docs/validation.md#duplicate-detection-opt-in).
 
+### Finish an import that stopped part-way
+
+If a real import ended with `Failed`, `Unknown` or not attempted records
+(throttling, a timeout, `-ContinueOnError $false`), do **not** run the same
+file again. Resume from the run's report instead: it processes only the
+records that were not created, and refuses to run if the file changed.
+
+```powershell
+Import-SPListData -ResumeFrom ./reports/20261209T143012Z-7f3a.report.json -ClientId $app -Execute
+```
+
+`Unknown` records are skipped until you have checked the list and add
+`-IncludeUnknown`. To import **corrected** data, edit the run's
+`<runId>.failed.csv` and import that file as the source. Details:
+[docs/resume.md](docs/resume.md).
+
 ### Save the settings of a recurring import in a profile
 
 An import profile is a JSON file with everything except credentials:
@@ -386,6 +402,7 @@ re-importing. Keep reports private if your data is. Details:
 | `SPListImport.MappingInvalid` | a manual mapping names a field that does not exist, or uses a display name: use the internal name |
 | `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |
 | `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
+| `SPListImport.ResumeSourceChanged` | the file changed since the run you resume from: import the corrected rows from its `<runId>.failed.csv` instead ([resume](docs/resume.md)) |
 | `SPListImport.ParameterNotImplemented` | a parameter for a planned feature (see [Limitations](#limitations)): run without it |
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
@@ -408,11 +425,10 @@ V1 deliberately does **not**:
 - import JSON or XML files (planned for later versions);
 - write version history or act as a migration tool.
 
-The parameters `-InteractiveMapping`, `-Preview`, `-SaveProfile`,
-`-ResumeFrom` and `-IncludeUnknown` are **reserved for planned features**.
-Until those features exist, using any of them stops the run with
-`SPListImport.ParameterNotImplemented` before anything is read. In
-particular, `-ResumeFrom` cannot re-import a whole file by accident.
+The parameters `-InteractiveMapping`, `-Preview` and `-SaveProfile` are
+**reserved for planned features**. Until those features exist, using any of
+them stops the run with `SPListImport.ParameterNotImplemented` before
+anything is read.
 
 ## Reference documentation
 
@@ -424,6 +440,8 @@ particular, `-ResumeFrom` cannot re-import a whole file by accident.
 - [Import profiles](docs/profiles.md): every key
 - [Column mapping](docs/mapping.md), [value conversion](docs/conversion.md),
   [people, lookups and terms](docs/resolvers.md), [validation](docs/validation.md)
+- [Resume and failed-records re-import](docs/resume.md): finishing an
+  import that stopped part-way, `Unknown` records
 - [Dry run and import execution](docs/import-execution.md): batches,
   continue on error, unknown outcomes
 - [Reports](docs/reports.md): file formats, privacy, the crash journal

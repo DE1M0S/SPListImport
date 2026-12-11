@@ -30,6 +30,25 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 16): Import resume implemented
+
+- **Done:** `add-import-resume` 11/12.
+  - `-ResumeFrom` and `-IncludeUnknown` work; a corrected failed-records
+    file re-imports cleanly.
+  - Benchmark `build/Measure-Import.ps1`, baseline 220 records/s (see
+    SESSION_LOG part 16).
+  - Implementation decisions are in design D7.
+- **Open:** task 5.2, the integration test
+  `tests/Integration/ImportResume.Tests.ps1`. It is written and needs the
+  test tenant. Archive after it has run.
+- **State of the tree:** `feat/add-import-resume`, PR against `main`. The
+  user merges.
+- **Next session should:**
+  - with the tenant: all integration tests and the waiting archives (now
+    including this change);
+  - without it: `add-mapping-assistance` or the JSON source adapter, as the
+    user chooses.
+
 ### 2026-12-11 (part 15): Minimum-pwsh change archived
 
 - **Done:** `raise-minimum-powershell-version` archived; `import-command`

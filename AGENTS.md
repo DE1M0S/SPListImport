@@ -101,7 +101,7 @@ docs/
   architecture/           how the parts fit (e.g. source-adapters.md)
   sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md,
                           resolvers.md, validation.md, import-execution.md,
-                          reports.md, safety.md   user docs
+                          reports.md, resume.md, safety.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
@@ -111,6 +111,7 @@ build/
   Install-Dependencies.ps1  installs pins into .modules/
   Invoke-Checks.ps1       default verification checklist
   Test-ImportProfiles.ps1 validates profiles/ and profile fixtures (run by Invoke-Checks)
+  Measure-Import.ps1      local performance benchmark with fake PnP (never run by Invoke-Checks)
 src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
                           Import-SPListData only); internal .ps1 files dot-sourced
                           from Core/ (engine, options, profile), Sources/ (source

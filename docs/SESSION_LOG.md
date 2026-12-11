@@ -7,6 +7,79 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 16): add-import-resume implemented
+
+### Done
+
+- `add-import-resume` 11/12. `src/Core/Resume.ps1` holds the report reading,
+  the source and target checks, and the record selection.
+  - Engine: `Assert-ImportResume` runs before reading;
+    `Select-ImportResumeRecord` runs after reading. The stages after reading
+    moved into `Invoke-ImportPipeline`, so "nothing remains" skips the
+    connection.
+  - Options: report layer between the defaults and the profile.
+  - Report: optional `resume` section (schema updated, `reportVersion` stays
+    1).
+  - Result: `ResumedFrom`.
+  - Profile rule against `includeUnknown` and `resumeFrom`.
+  - Failed-records detection (`Test-ImportFailedRecordSource`,
+    `Remove-ImportFailedRecordColumn`).
+  - The reserved-parameter table lost `-ResumeFrom` and `-IncludeUnknown`.
+- Design D7 records what the artifacts left open:
+  - the report as a defaults layer;
+  - all checks before reading;
+  - selection by inclusion, keyed on locator parts and not the display text
+    (that contains the file name);
+  - excluded `Unknown` records listed in the report;
+  - failed-records detection for every format;
+  - `docs/resume.md` instead of `docs/usage/resume.md`.
+- Tests: `tests/Unit/Core/Resume.Tests.ps1` (22). Integration test
+  `tests/Integration/ImportResume.Tests.ps1`: it forces a server-side
+  failure with a unique `ItCode` conflict that the test creates right before
+  the first write. Written, skipped here (no tenant).
+- Docs: `docs/resume.md` (new), README (common task, troubleshooting,
+  limitations, reference), safety, reports, import-execution, AGENTS layout.
+
+### Benchmark baseline (task 4.1)
+
+`pwsh ./build/Measure-Import.ps1` uses fake PnP, 10,000 CSV records,
+batch size 100, and `-Execute`. Machine: pwsh 7.6.9, Ubuntu 26.04.1 LTS,
+Intel Core Ultra 5 125U, 14 logical CPUs. Total 45.4 s, about 220
+records/s.
+
+| Stage | Seconds | Share |
+|---|---|---|
+| Read-ImportSource | 7.41 | 16.3% |
+| Get-ImportTargetSchema | 0.09 | 0.2% |
+| Invoke-ImportMapping | 0.10 | 0.2% |
+| ConvertTo-ImportValue | 20.83 | 45.9% |
+| Test-ImportRecord | 1.86 | 4.1% |
+| Start-ImportJournal | 1.64 | 3.6% |
+| Write-ImportRecord | 4.12 | 9.1% |
+| New-ImportRunOutput | 0.82 | 1.8% |
+| Write-ImportReport | 2.98 | 6.6% |
+
+The rest is outside the stages (module calls, summary). The script also
+runs in the Nix dev shell (`nix develop path:. -c pwsh
+./build/Measure-Import.ps1 -Count 1000`: 157 records/s, with a larger
+start-up share). The obvious lever is conversion (about 2 ms per record). A
+real import spends more time in SharePoint round trips, so nothing is
+optimized yet (TODO P2 item).
+
+### Findings
+
+- In this repo's Pester setup, a mock of `Add-PnPListItem` defined in a test
+  file sees neither `$Values` nor `$PesterBoundParameters`. `-Values` is
+  probably a dynamic parameter. Use `Register-PnPMock`'s own mock, which
+  records the parameters, and read them with `Get-PnPMockCall`.
+- A top-level `BeforeEach` in a test file fails in Pester 6 ("not supported
+  in root"). Wrap the blocks in an outer `Describe`.
+- The CSV locator part is `line`; XLSX uses `worksheet` and `row`.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (653 tests, 16/16 OpenSpec).
+
 ## 2026-12-11 (part 15): raise-minimum-powershell-version archived
 
 - PR #22 merged. Archived to
