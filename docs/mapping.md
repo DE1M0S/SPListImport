@@ -48,6 +48,7 @@ Normalization makes names comparable that differ only in spelling details:
 | `Straße` | `strasse` |
 | `Café` | `cafe` |
 | `ID` | `id` |
+| `owner.mail` (a [field path](#field-paths)) | `ownermail` |
 | `--- / ---` | *(empty: never matches)* |
 
 The rule is language-neutral on purpose: `Fällig am` and `Faellig am` do
@@ -99,6 +100,34 @@ Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/s
   internal names.
 - An entry whose source column is not in the source is skipped with a
   warning, so one profile can serve exports that differ slightly.
+
+## Field paths
+
+In [JSON](sources/json.md#nested-objects-path-fields) and
+[XML](sources/xml.md#nested-elements-path-fields) sources, a value below the
+record is a source field named by its path: `owner.mail`,
+`owner.address.city`, or `owner.@id` for an XML attribute. The path is the
+source field name everywhere, with the same syntax for both formats:
+
+- **Automatic matching** normalizes it like any name: `owner.mail` becomes
+  `ownermail` and matches a list field `OwnerMail` or one displayed as
+  `Owner Mail` (stage 3, normalized name).
+- **Manual mappings and profiles** use the path as the key:
+
+  ```json
+  "mapping": {
+    "owner.mail": "ProjectLead",
+    "owner.@id": null
+  }
+  ```
+
+  ```powershell
+  Import-SPListData -Path ./projects.json -SiteUrl https://contoso.sharepoint.com/sites/pmo -List Projects `
+      -Mapping @{ 'owner.mail' = 'ProjectLead' }
+  ```
+
+- The mapping table and the report show the path in the source field
+  column.
 
 ## Errors and warnings
 

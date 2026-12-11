@@ -5,11 +5,11 @@
 # keep their exact digits. The document is held in memory and disposed after
 # each read.
 #
-# Flat-field policy (shared with XML in V3): the properties of each record
-# object become fields; arrays of scalars become lists; objects and arrays
-# that contain objects or arrays are nested content and are skipped and
-# counted. The field set is the union over all records, in order of first
-# occurrence.
+# Field policy (shared with XML; change add-nested-field-paths): the
+# properties of each record object become fields; objects are flattened into
+# path fields at any depth ('owner.mail'); arrays of scalars become lists;
+# arrays that contain objects or arrays are skipped and counted. The field set
+# is the union over all records, in order of first occurrence.
 
 $script:JsonNumberStyle = [System.Globalization.NumberStyles]::Float
 
@@ -149,52 +149,76 @@ function ConvertFrom-JsonScalar {
 }
 
 function Test-JsonNested {
-    # $true for an object, or an array that contains an object or an array.
+    # $true for an array that contains an object or an array (not imported).
     [CmdletBinding()]
     [OutputType([bool])]
     param([Parameter(Mandatory)] [System.Text.Json.JsonElement] $Element)
-    if ($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) { return $true }
-    if ($Element.ValueKind -ne [System.Text.Json.JsonValueKind]::Array) { return $false }
     foreach ($item in $Element.EnumerateArray()) {
         if ($item.ValueKind -in [System.Text.Json.JsonValueKind]::Object, [System.Text.Json.JsonValueKind]::Array) { return $true }
     }
     $false
 }
 
+function Add-JsonObjectEntry {
+    # One level of the record walk (design D3): adds the values of an object to
+    # $State, recursing into objects with the path as the prefix.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $State,
+        [Parameter(Mandatory)] [System.Text.Json.JsonElement] $Element,
+        [AllowEmptyString()] [string] $Prefix,
+        [AllowEmptyString()] [string] $Shape
+    )
+
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($property in $Element.EnumerateObject()) {
+        $name = $property.Name.Trim()
+        if (-not $name) { $State.EmptyName = $true; continue }
+        $path = if ($Prefix) { "$Prefix.$name" } else { $name }
+        if (-not $seen.Add($name)) {
+            if (-not $State.Duplicates.Contains($path)) { $State.Duplicates.Add($path) }
+            continue
+        }
+        $shape = if ($Prefix) { "$Shape,$($name.Length)" } else { "$($name.Length)" }
+        $value = $property.Value
+        if ($value.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
+            Add-JsonObjectEntry -State $State -Element $value -Prefix $path -Shape $shape
+        } elseif ($value.ValueKind -eq [System.Text.Json.JsonValueKind]::Array -and (Test-JsonNested -Element $value)) {
+            $State.Skipped.Add($path)
+        } else {
+            $State.Entries.Add([pscustomobject]@{ Name = $path; Shape = $shape; Element = $value })
+        }
+    }
+}
+
 function Get-JsonRecordProperty {
     <#
     .SYNOPSIS
-        Walks one record object: returns @{ Values (ordered name -> JsonElement,
-        flat properties only, first occurrence); Nested (names of nested
-        properties); Duplicates (names seen more than once) }. Names are
-        trimmed; duplicates compare case-sensitively (design D2).
+        Walks one record object (design D3): returns @{ Entries (list of
+        @{ Name; Shape; Element } in document order: path fields, first
+        occurrence); Skipped (paths of arrays of objects or arrays);
+        Duplicates (paths of keys seen more than once in one object);
+        EmptyName }. Names are trimmed; duplicates compare case-sensitively.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)] [System.Text.Json.JsonElement] $Element)
 
-    $values = [ordered]@{}
-    $nested = [System.Collections.Generic.List[string]]::new()
-    $duplicates = [System.Collections.Generic.List[string]]::new()
-    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    $emptyName = $false
-    foreach ($property in $Element.EnumerateObject()) {
-        $name = $property.Name.Trim()
-        if (-not $name) { $emptyName = $true; continue }
-        if (-not $seen.Add($name)) {
-            if (-not $duplicates.Contains($name)) { $duplicates.Add($name) }
-            continue
-        }
-        if (Test-JsonNested -Element $property.Value) { $nested.Add($name) } else { $values[$name] = $property.Value }
+    $state = [pscustomobject]@{
+        Entries    = [System.Collections.Generic.List[object]]::new()
+        Skipped    = [System.Collections.Generic.List[string]]::new()
+        Duplicates = [System.Collections.Generic.List[string]]::new()
+        EmptyName  = $false
     }
-    [pscustomobject]@{ Values = $values; Nested = $nested; Duplicates = $duplicates; EmptyName = $emptyName }
+    Add-JsonObjectEntry -State $state -Element $Element -Prefix '' -Shape ''
+    $state
 }
 
 function Read-JsonDocumentRecord {
     <#
     .SYNOPSIS
         Shared JSON implementation. With -InfoOnly it returns the source info
-        (field union and the nested properties with their record counts,
-        design D5); otherwise it emits one record per element of the record array.
+        (field union and the skipped paths with their record counts); otherwise
+        it emits one record per element of the record array.
     #>
     [CmdletBinding()]
     param(
@@ -209,36 +233,37 @@ function Read-JsonDocumentRecord {
         $selected = Get-JsonRecordArray -Root $document.RootElement -RecordPath $Options['recordPath'] -Source $source
 
         # Pass 1 over the parsed document: the field union in order of first
-        # occurrence, and per nested property the number of records it is in.
+        # occurrence (a name formed in two ways stops the read, design D4),
+        # and per skipped path the number of records it is in.
         $fieldNames = [System.Collections.Generic.List[string]]::new()
-        $known = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-        $nestedCount = [ordered]@{}
+        $index = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+        $skippedCount = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
         $walked = [System.Collections.Generic.List[object]]::new()
         foreach ($element in $selected.Array.EnumerateArray()) {
             if ($element.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) { $walked.Add($null); continue }
             $properties = Get-JsonRecordProperty -Element $element
             $walked.Add($properties)
-            foreach ($name in $properties.Values.Keys) {
-                if ($known.Add($name)) { $fieldNames.Add($name) }
+            foreach ($entry in $properties.Entries) {
+                if (Register-SourceFieldPath -Index $index -Name $entry.Name -Shape $entry.Shape -Source $source) { $fieldNames.Add($entry.Name) }
             }
-            foreach ($name in $properties.Nested) { $nestedCount[$name] = 1 + [int] $nestedCount[$name] }
+            foreach ($skipped in $properties.Skipped) { $skippedCount[$skipped] = 1 + [int] $skippedCount[$skipped] }
         }
         $names = @(Assert-UniqueSourceFieldName -Name ([string[]] $fieldNames.ToArray()) -Source $source)
 
         if ($InfoOnly) {
-            $skipped = @(foreach ($name in $nestedCount.Keys) { [pscustomobject]@{ Name = $name; Records = [int] $nestedCount[$name] } })
+            $skipped = @(foreach ($name in $skippedCount.Keys) { [pscustomobject]@{ Name = $name; Records = [int] $skippedCount[$name] } })
             return [pscustomobject]@{
                 FieldNames = [string[]] $names
                 Details    = [ordered]@{ recordPath = $selected.Path; records = $walked.Count; skippedNested = $skipped }
             }
         }
 
-        $index = 0
+        $position = 0
         foreach ($element in $selected.Array.EnumerateArray()) {
-            $jsonPath = "$($selected.Path)[$index]"
-            $record = New-SourceRecord -Source $source -Display "$source, $jsonPath" -Parts ([ordered]@{ path = $jsonPath; index = $index })
-            $properties = $walked[$index]
-            $index++
+            $jsonPath = "$($selected.Path)[$position]"
+            $record = New-SourceRecord -Source $source -Display "$source, $jsonPath" -Parts ([ordered]@{ path = $jsonPath; index = $position })
+            $properties = $walked[$position]
+            $position++
             foreach ($name in $names) { $record.Fields[$name] = $null }
 
             if ($null -eq $properties) {
@@ -254,16 +279,17 @@ function Read-JsonDocumentRecord {
             if ($properties.EmptyName) {
                 Add-SourceRecordIssue -Record $record -Code 'read-property-name-empty' -Message 'The record contains a property with an empty name.'
             }
-            foreach ($name in $properties.Nested) {
-                # A property that is a field in other records but nested here
-                # would silently lose this record's value.
-                if ($known.Contains($name)) {
-                    Add-SourceRecordIssue -Record $record -Field $name -Code 'read-value-nested' `
-                        -Message "The property '$name' holds nested content (an object or an array of objects or arrays) in this record; only values and lists of values can be imported."
+            foreach ($skipped in $properties.Skipped) {
+                # Content skipped here where other records deliver a field
+                # would silently lose this record's value (design D5).
+                if (Test-SourcePathDelivered -Path $skipped -FieldName $names) {
+                    Add-SourceRecordIssue -Record $record -Field $skipped -Code 'read-value-nested' `
+                        -Message "The property '$skipped' holds an array of objects or arrays in this record; only values and lists of values can be imported."
                 }
             }
-            foreach ($name in $properties.Values.Keys) {
-                $value = $properties.Values[$name]
+            foreach ($entry in $properties.Entries) {
+                $name = $entry.Name
+                $value = $entry.Element
                 if ($value.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
                     $items = [System.Collections.Generic.List[object]]::new()
                     $failed = $null

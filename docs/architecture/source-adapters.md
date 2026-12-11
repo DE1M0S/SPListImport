@@ -103,9 +103,17 @@ After reading, `ReadStatistic` in the run context holds `Read`, `Empty`,
 `WithIssues` and `Candidates` (`Read - Empty - WithIssues`), and the stage
 writes them to the Information stream.
 
-`SkippedNested` lists the properties a hierarchical source did not import
-because they hold nested content, each with its record count. An adapter
-reports them in its source info as `Details.skippedNested` (a list of
-`{ Name; Records }`); the stage warns once per property
+`SkippedNested` lists the paths a hierarchical source did not import
+(arrays of objects, repeated nested elements, mixed content), each with its
+record count. An adapter reports them in its source info as
+`Details.skippedNested` (a list of `{ Name; Records }`, `Name` a field path
+such as `owner.roles`); the stage warns once per path
 (`source-nested-skipped`) and the report keeps them in
 `source.skippedNested`. JSON and XML fill it.
+
+Hierarchical sources name values below the record by their field path
+(`owner.mail`, `owner.@id`; change add-nested-field-paths). The adapters use
+two shared helpers from `SourceRecord.ps1`: `Register-SourceFieldPath`
+stops the read when one name is formed in two ways (a literal `owner.mail`
+and the path owner > mail), and `Test-SourcePathDelivered` decides whether
+a record that skips a path gets `read-value-nested`.

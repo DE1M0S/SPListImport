@@ -6,10 +6,12 @@
 # XElement), so memory stays flat. The field union needs one pass before the
 # records are emitted (D2).
 #
-# Flat-field policy (as JSON, V2): text-only child elements and the record
-# element's attributes (as '@name') become fields; repeated text-only
-# elements become a list; child elements with child elements of their own are
-# nested content, skipped and counted. Names are local names (D3).
+# Field policy (as JSON; change add-nested-field-paths): text-only child
+# elements and attributes become fields; elements with child elements are
+# flattened into path fields at any depth ('owner.mail', 'owner.@id');
+# repeated text-only elements and their attributes become lists; repeated
+# elements with child elements, and mixed content, are skipped and counted.
+# Names are local names (D3).
 
 $script:XsiNamespace = 'http://www.w3.org/2001/XMLSchema-instance'
 
@@ -134,13 +136,128 @@ function Test-XmlNil {
     $null -ne $nil -and $nil.Value.Trim() -in 'true', '1'
 }
 
+function Get-XmlFieldAttribute {
+    # The attributes of an element that become fields, in document order:
+    # namespace declarations and XML Schema instance attributes are left out.
+    # Throws DuplicateFieldName for one local name in two namespaces.
+    [CmdletBinding()]
+    [OutputType([System.Xml.Linq.XAttribute])]
+    param(
+        [Parameter(Mandatory)] [System.Xml.Linq.XElement] $Element,
+        [AllowEmptyString()] [string] $Path,
+        [Parameter(Mandatory)] [string] $Source,
+        [Parameter(Mandatory)] [string] $Display
+    )
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($attribute in $Element.Attributes()) {
+        if ($attribute.IsNamespaceDeclaration -or $attribute.Name.NamespaceName -eq $script:XsiNamespace) { continue }
+        if (-not $seen.Add($attribute.Name.LocalName)) {
+            $where = if ($Path) { " of '$Path'" } else { '' }
+            throw (New-ImportError -Name 'DuplicateFieldName' -Category InvalidData -TargetObject $Source `
+                    -Message "Duplicate field names in '$Source' ($Display): two attributes$where are named '$($attribute.Name.LocalName)' in different namespaces.")
+        }
+        $attribute
+    }
+}
+
+function Test-XmlMixedContent {
+    # $true when an element holds non-whitespace text next to child elements.
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)] [System.Xml.Linq.XElement] $Element)
+    foreach ($node in $Element.Nodes()) {
+        if ($node -is [System.Xml.Linq.XText] -and $node.Value.Trim()) { return $true }
+    }
+    $false
+}
+
+function Add-XmlElementContent {
+    # One level of the record walk (design D3): adds the attributes and the
+    # content of an element to $State, recursing into single elements with
+    # child elements with the path as the prefix.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [object] $State,
+        [Parameter(Mandatory)] [System.Xml.Linq.XElement] $Element,
+        [AllowEmptyString()] [string] $Prefix,
+        [AllowEmptyString()] [string] $Shape,
+        [Parameter(Mandatory)] [string] $Source,
+        [Parameter(Mandatory)] [string] $Display
+    )
+
+    $join = { param($name) if ($Prefix) { "$Prefix.$name" } else { $name } }
+    $joinShape = { param($name) if ($Prefix) { "$Shape,$($name.Length)" } else { "$($name.Length)" } }
+
+    foreach ($attribute in Get-XmlFieldAttribute -Element $Element -Path $Prefix -Source $Source -Display $Display) {
+        $name = '@' + $attribute.Name.LocalName
+        $State.Entries.Add([pscustomobject]@{ Name = (& $join $name); Shape = (& $joinShape $name); Value = $attribute.Value })
+    }
+
+    $groups = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+    $namespaces = @{}
+    foreach ($child in $Element.Elements()) {
+        $name = $child.Name.LocalName
+        if (-not $groups.Contains($name)) {
+            $groups[$name] = [System.Collections.Generic.List[object]]::new()
+            $namespaces[$name] = $child.Name.NamespaceName
+        } elseif ($namespaces[$name] -cne $child.Name.NamespaceName) {
+            throw (New-ImportError -Name 'DuplicateFieldName' -Category InvalidData -TargetObject $Source `
+                    -Message "Duplicate field names in '$Source' ($Display): two child elements are named '$(& $join $name)' in different namespaces.")
+        }
+        $groups[$name].Add($child)
+    }
+
+    foreach ($name in $groups.Keys) {
+        $children = $groups[$name]
+        $path = & $join $name
+        $shape = & $joinShape $name
+        if (@($children | Where-Object { $_.HasElements }).Count -gt 0) {
+            if ($children.Count -gt 1 -or (Test-XmlMixedContent -Element $children[0])) {
+                $State.Skipped.Add($path)
+            } else {
+                Add-XmlElementContent -State $State -Element $children[0] -Prefix $path -Shape $shape -Source $Source -Display $Display
+            }
+            continue
+        }
+
+        # A text-only element: its attributes first (lists for repeated
+        # elements, design D6), then its text.
+        if ($children.Count -eq 1) {
+            foreach ($attribute in Get-XmlFieldAttribute -Element $children[0] -Path $path -Source $Source -Display $Display) {
+                $attributeName = '@' + $attribute.Name.LocalName
+                $State.Entries.Add([pscustomobject]@{ Name = "$path.$attributeName"; Shape = "$shape,$($attributeName.Length)"; Value = $attribute.Value })
+            }
+        } else {
+            $lists = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+            foreach ($child in $children) {
+                foreach ($attribute in Get-XmlFieldAttribute -Element $child -Path $path -Source $Source -Display $Display) {
+                    $attributeName = '@' + $attribute.Name.LocalName
+                    if (-not $lists.Contains($attributeName)) { $lists[$attributeName] = [System.Collections.Generic.List[object]]::new() }
+                    $lists[$attributeName].Add($attribute.Value)
+                }
+            }
+            foreach ($attributeName in $lists.Keys) {
+                $State.Entries.Add([pscustomobject]@{ Name = "$path.$attributeName"; Shape = "$shape,$($attributeName.Length)"; Value = [object[]] $lists[$attributeName].ToArray() })
+            }
+        }
+        $texts = @(foreach ($child in $children) { if (-not (Test-XmlNil -Element $child)) { $child.Value } })
+        $value = if ($children.Count -eq 1) {
+            if ($texts.Count) { $texts[0] } else { $null }
+        } else {
+            , [object[]] $texts
+        }
+        $State.Entries.Add([pscustomobject]@{ Name = $path; Shape = $shape; Value = $value })
+    }
+}
+
 function Get-XmlRecordContent {
     <#
     .SYNOPSIS
-        Splits one record element (D3, D4): returns @{ Values (ordered field
-        name -> raw value: string, $null or object[]); Nested (element names) }.
-        Throws DuplicateFieldName when two children or attributes share a
-        local name but differ in namespace.
+        Walks one record element (design D3): returns @{ Entries (list of
+        @{ Name; Shape; Value } in document order, Value a string, $null or
+        object[]); Skipped (paths of repeated elements with child elements and
+        of mixed content) }. Throws DuplicateFieldName when two children or
+        attributes share a local name but differ in namespace.
     #>
     [CmdletBinding()]
     param(
@@ -149,64 +266,36 @@ function Get-XmlRecordContent {
         [Parameter(Mandatory)] [string] $Display
     )
 
-    $values = [ordered]@{}
-    $nested = [System.Collections.Generic.List[string]]::new()
-    $namespaces = @{}
-    foreach ($attribute in $Element.Attributes()) {
-        if ($attribute.IsNamespaceDeclaration -or $attribute.Name.NamespaceName -eq $script:XsiNamespace) { continue }
-        $name = '@' + $attribute.Name.LocalName
-        if ($values.Contains($name)) {
-            throw (New-ImportError -Name 'DuplicateFieldName' -Category InvalidData -TargetObject $Source `
-                    -Message "Duplicate field names in '$Source' ($Display): two attributes are named '$($attribute.Name.LocalName)' in different namespaces.")
-        }
-        $values[$name] = $attribute.Value
+    $state = [pscustomobject]@{
+        Entries = [System.Collections.Generic.List[object]]::new()
+        Skipped = [System.Collections.Generic.List[string]]::new()
     }
-
-    $groups = [ordered]@{}
-    foreach ($child in $Element.Elements()) {
-        $name = $child.Name.LocalName
-        if (-not $groups.Contains($name)) {
-            $groups[$name] = [System.Collections.Generic.List[object]]::new()
-            $namespaces[$name] = $child.Name.NamespaceName
-        } elseif ($namespaces[$name] -cne $child.Name.NamespaceName) {
-            throw (New-ImportError -Name 'DuplicateFieldName' -Category InvalidData -TargetObject $Source `
-                    -Message "Duplicate field names in '$Source' ($Display): two child elements are named '$name' in different namespaces.")
-        }
-        $groups[$name].Add($child)
-    }
-    foreach ($name in $groups.Keys) {
-        $children = $groups[$name]
-        if (@($children | Where-Object { $_.HasElements }).Count -gt 0) { $nested.Add($name); continue }
-        $texts = @(foreach ($child in $children) { if (-not (Test-XmlNil -Element $child)) { $child.Value } })
-        $values[$name] = if ($children.Count -eq 1) {
-            if ($texts.Count) { $texts[0] } else { $null }
-        } else {
-            , [object[]] $texts
-        }
-    }
-    [pscustomobject]@{ Values = $values; Nested = $nested }
+    Add-XmlElementContent -State $state -Element $Element -Prefix '' -Shape '' -Source $Source -Display $Display
+    $state
 }
 
 function Get-XmlSourceSummary {
-    # Pass 1 (D2): field union in order of first occurrence and, per nested
-    # element name, the number of records it occurs in.
+    # Pass 1 (D2): field union in order of first occurrence (a name formed in
+    # two ways stops the read, design D4) and, per skipped path, the number of
+    # records it occurs in.
     [CmdletBinding()]
     param([Parameter(Mandatory)] [string] $Path, [System.Collections.IDictionary] $Options = @{})
     $source = Split-Path -Leaf $Path
     $fieldNames = [System.Collections.Generic.List[string]]::new()
-    $known = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    $nestedCount = [ordered]@{}
+    $index = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+    $skippedCount = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     $records = 0
     Get-XmlRecordElement -Path $Path -RecordPath $Options['recordPath'] | ForEach-Object {
         $records++
         $content = Get-XmlRecordContent -Element $_.Element -Source $source -Display "record $($_.Index), line $($_.Line)"
-        foreach ($name in $content.Values.Keys) { if ($known.Add($name)) { $fieldNames.Add($name) } }
-        foreach ($name in $content.Nested) { $nestedCount[$name] = 1 + [int] $nestedCount[$name] }
+        foreach ($entry in $content.Entries) {
+            if (Register-SourceFieldPath -Index $index -Name $entry.Name -Shape $entry.Shape -Source $source) { $fieldNames.Add($entry.Name) }
+        }
+        foreach ($skipped in $content.Skipped) { $skippedCount[$skipped] = 1 + [int] $skippedCount[$skipped] }
     }
     [pscustomobject]@{
         FieldNames = @(Assert-UniqueSourceFieldName -Name ([string[]] $fieldNames.ToArray()) -Source $source)
-        Known      = $known
-        Nested     = @(foreach ($name in $nestedCount.Keys) { [pscustomobject]@{ Name = $name; Records = [int] $nestedCount[$name] } })
+        Nested     = @(foreach ($name in $skippedCount.Keys) { [pscustomobject]@{ Name = $name; Records = [int] $skippedCount[$name] } })
         Records    = $records
     }
 }
@@ -226,24 +315,23 @@ function Read-XmlSource {
     param([Parameter(Mandatory)] [string] $Path, [System.Collections.IDictionary] $Options = @{})
     $source = Split-Path -Leaf $Path
     $summary = Get-XmlSourceSummary -Path $Path -Options $Options
-    $names = $summary.FieldNames
-    $known = $summary.Known
+    $names = [string[]] $summary.FieldNames
     # Pass 2: emit the records.
     Get-XmlRecordElement -Path $Path -RecordPath $Options['recordPath'] | ForEach-Object {
         $display = "$source, record $($_.Index), line $($_.Line)"
         $record = New-SourceRecord -Source $source -Display $display -Parts ([ordered]@{ record = $_.Index; line = $_.Line })
         foreach ($name in $names) { $record.Fields[$name] = $null }
         $content = Get-XmlRecordContent -Element $_.Element -Source $source -Display "record $($_.Index), line $($_.Line)"
-        foreach ($name in $content.Nested) {
-            # An element that is a field in other records but nested here
-            # would silently lose this record's value.
-            if ($known.Contains($name)) {
-                Add-SourceRecordIssue -Record $record -Field $name -Code 'read-value-nested' `
-                    -Message "The element '$name' has child elements in this record; only text and repeated text elements can be imported."
+        foreach ($skipped in $content.Skipped) {
+            # Content skipped here where other records deliver a field would
+            # silently lose this record's value (design D5).
+            if (Test-SourcePathDelivered -Path $skipped -FieldName $names) {
+                Add-SourceRecordIssue -Record $record -Field $skipped -Code 'read-value-nested' `
+                    -Message "The element '$skipped' is repeated with child elements, or holds text and child elements, in this record; only text, repeated text elements and single nested elements can be imported."
             }
         }
-        foreach ($name in $content.Values.Keys) {
-            Set-SourceRecordField -Record $record -Name $name -RawValue $content.Values[$name]
+        foreach ($entry in $content.Entries) {
+            Set-SourceRecordField -Record $record -Name $entry.Name -RawValue $entry.Value
         }
         $record
     }

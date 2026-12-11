@@ -46,6 +46,9 @@ Describe 'JSON adapter' {
             @{ Name = 'duplicate-key.json'; Valid = $true }
             @{ Name = 'optional-property.json'; Valid = $true }
             @{ Name = 'tasks.json'; Valid = $true }
+            @{ Name = 'paths.json'; Valid = $true }
+            @{ Name = 'skipped.json'; Valid = $true }
+            @{ Name = 'path-collision.json'; Valid = $true }
             @{ Name = 'trailing-comma.json'; Valid = $false }
         ) {
             Test-Json -Json (Get-Content -Raw -LiteralPath (Join-Path $json $Name)) -ErrorAction SilentlyContinue | Should -Be $Valid
@@ -186,30 +189,91 @@ Describe 'JSON adapter' {
             $record.Issues[0].Message | Should -BeLike "*'title' more than once*"
         }
 
-        It 'skips nested content and counts the records per property' {
+        It 'reads nested objects as path fields and skips arrays of objects' {
             $info = Get-FixtureInfo 'nested.json'
-            @($info.FieldNames) | Should -Be @('title', 'owner')
+            @($info.FieldNames) | Should -Be @('title', 'owner.mail', 'owner')
             $skipped = @($info.Details.skippedNested)
-            @($skipped.Name) | Should -Be @('owner', 'history')
-            @($skipped.Records) | Should -Be @(2, 1)
+            @($skipped.Name) | Should -Be @('history')
+            @($skipped.Records) | Should -Be @(1)
             $records = Read-Fixture 'nested.json'
-            @($records[2].Fields.Keys) | Should -Be @('title', 'owner')
+            $records[0].Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
+            $records[0].Fields['owner'] | Should -BeNullOrEmpty
+            ($records | ForEach-Object { $_.Issues.Count } | Measure-Object -Sum).Sum | Should -Be 0
+        }
+    }
+
+    Context 'field paths (change add-nested-field-paths, tasks 1.2, 2.1, 2.2)' {
+        It 'flattens objects at any depth into path fields in document order' {
+            $info = Get-FixtureInfo 'paths.json'
+            @($info.FieldNames) | Should -Be @('title', 'owner.mail', 'owner.address.city', 'owner.tags')
+            $record = (Read-Fixture 'paths.json')[0]
+            $record.Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
+            $record.Fields['owner.address.city'] | Should -BeExactly 'Seattle'
+            $record.Fields['owner.tags'] | Should -Be @('Red', 'Blue')
+            , $record.Fields['owner.tags'] | Should -BeOfType ([object[]])
+            $record.Fields.Contains('owner') | Should -BeFalse
+            $record.Issues.Count | Should -Be 0
         }
 
-        It 'marks a record whose value is nested where other records have a value' {
-            $records = Read-Fixture 'nested.json'
-            # 'owner' is null (a value) in the third record, so it is a field;
-            # the first two records lose their nested value and are marked.
-            @($records[0].Issues.Code) | Should -Be @('read-value-nested')
-            $records[0].Issues[0].Field | Should -Be 'owner'
+        It 'delivers no field for an empty object' {
+            @((Get-FixtureInfo 'paths.json').FieldNames) | Should -Not -Contain 'extra'
+            @((Get-FixtureInfo 'paths.json').Details.skippedNested).Count | Should -Be 0
+        }
+
+        It 'reports a duplicate key in a nested object with its full path' {
+            $record = (Read-Fixture 'paths.json')[1]
+            @($record.Issues.Code) | Should -Be @('read-duplicate-property')
+            $record.Issues[0].Field | Should -Be 'owner.mail'
+            $record.Issues[0].Message | Should -BeLike "*'owner.mail' more than once*"
+            $record.Fields['owner.mail'] | Should -BeExactly 'lee@contoso.example.com'
+        }
+
+        It 'skips an array of objects at a deeper level and counts the records per path' {
+            $info = Get-FixtureInfo 'skipped.json'
+            @($info.FieldNames) | Should -Be @('title', 'history', 'owner.mail', 'owner')
+            @($info.Details.skippedNested.Name) | Should -Be @('owner.roles', 'history')
+            @($info.Details.skippedNested.Records) | Should -Be @(1, 1)
+            (Read-Fixture 'skipped.json')[0].Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
+        }
+
+        It 'marks a record that skips content where other records deliver the field' {
+            $records = Read-Fixture 'skipped.json'
+            $records[0].Fields['history'] | Should -BeExactly 'none'
+            $records[0].Issues.Count | Should -Be 0   # owner.roles is no field anywhere
             @($records[1].Issues.Code) | Should -Be @('read-value-nested')
-            $records[2].Issues.Count | Should -Be 0
+            $records[1].Issues[0].Field | Should -Be 'history'
+            $records[1].Issues[0].Message | Should -BeLike "*'history' holds an array of objects or arrays*"
         }
 
-        It 'does not mark records when a property is nested in every record' {
-            $records = Read-Path (Write-TempJson '[ { "title": "A", "owner": { "mail": "a@contoso.example.com" } }, { "title": "B" } ]')
-            @($records[0].Fields.Keys) | Should -Be @('title')
-            $records[0].Issues.Count | Should -Be 0
+        It 'marks a record that skips content where other records deliver a field below it' {
+            $records = Read-Path (Write-TempJson '[ { "history": { "at": "2026-01-01" } }, { "history": [ { "at": "2026-02-01" } ] } ]')
+            $records[0].Fields['history.at'] | Should -BeExactly '2026-01-01'
+            @($records[1].Issues.Code) | Should -Be @('read-value-nested')
+            $records[1].Issues[0].Field | Should -Be 'history'
+        }
+
+        It 'reads an object in one record and null in another without an issue' {
+            $records = Read-Fixture 'skipped.json'
+            $records[1].Fields.Contains('owner') | Should -BeTrue
+            $records[1].Fields['owner'] | Should -BeNullOrEmpty
+            $records[1].Fields['owner.mail'] | Should -BeNullOrEmpty
+            $records[0].Fields['owner'] | Should -BeNullOrEmpty
+            @($records[1].Issues | Where-Object Field -Like 'owner*').Count | Should -Be 0
+        }
+
+        It 'fails when a literal name with a dot and a path form the same field name' {
+            { Read-Fixture 'path-collision.json' } | Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' `
+                -ExpectedMessage "*'path-collision.json'*the name 'owner.mail' and from the path 'owner' > 'mail'*"
+        }
+
+        It 'fails on the same collision within one record' {
+            { Read-Path (Write-TempJson '[ { "owner": { "mail": "a@contoso.example.com" }, "owner.mail": "b@contoso.example.com" } ]') } |
+                Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' -ExpectedMessage "*the path 'owner' > 'mail' and from the name 'owner.mail'*"
+        }
+
+        It 'fails on a path that differs only in case from another field name' {
+            { Read-Path (Write-TempJson '[ { "Owner.Mail": "a" }, { "owner": { "mail": "b" } } ]') } |
+                Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' -ExpectedMessage '*compared case-insensitively*'
         }
 
         It 'fails on names that differ only in case across records' {
@@ -300,15 +364,15 @@ Describe 'JSON source in an import' {
     It 'warns about skipped nested content and reports it' {
         $source = Join-Path $TestDrive 'owners.json'
         Set-Content -LiteralPath $source -Encoding utf8NoBOM -Value (
-            '[ { "Title": "A", "owner": { "mail": "a@contoso.example.com" } }, { "Title": "B", "owner": { "mail": "b@contoso.example.com" } } ]')
+            '[ { "Title": "A", "history": [ { "at": "2026-01-01" } ] }, { "Title": "B", "history": [ { "at": "2026-02-01" } ] } ]')
         $warnings = $null
         $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -WarningVariable warnings 3>$null 6>$null
-        @($warnings | Where-Object { "$_" -like "source-nested-skipped: 'owner' was skipped in 2 record(s)*" }).Count | Should -Be 1
+        @($warnings | Where-Object { "$_" -like "source-nested-skipped: 'history' was skipped in 2 record(s)*" }).Count | Should -Be 1
         $report = Get-Content -Raw -LiteralPath $result.ReportPath | ConvertFrom-Json
         $report.source.format | Should -Be 'json'
-        $report.source.skippedNested[0].name | Should -Be 'owner'
+        $report.source.skippedNested[0].name | Should -Be 'history'
         $report.source.skippedNested[0].records | Should -Be 2
-        $report.notes -join ' ' | Should -BeLike "*'owner' in the source was not imported: it holds nested content in 2 record(s).*"
+        $report.notes -join ' ' | Should -BeLike "*'history' in the source was not imported: it holds nested content in 2 record(s).*"
         Test-Json -Json (Get-Content -Raw $result.ReportPath) -SchemaFile (Join-Path $RepoRoot 'schemas/import-report.schema.json') | Should -BeTrue
         $result.Valid | Should -Be 2
     }

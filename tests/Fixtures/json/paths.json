@@ -1,0 +1,15 @@
+[
+  {
+    "title": "Alpha",
+    "owner": {
+      "mail": "adele@contoso.example.com",
+      "address": { "city": "Seattle" },
+      "tags": [ "Red", "Blue" ]
+    },
+    "extra": {}
+  },
+  {
+    "title": "Beta",
+    "owner": { "mail": "lee@contoso.example.com", "mail": "lee2@contoso.example.com" }
+  }
+]

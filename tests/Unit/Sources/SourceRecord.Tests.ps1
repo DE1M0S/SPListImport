@@ -129,6 +129,53 @@ Describe 'Duplicate field names' {
     }
 }
 
+Describe 'Field paths (change add-nested-field-paths)' {
+    Context 'skipped where others deliver (task 1.1, D5)' {
+        It '<Path> is delivered by <Fields>: <Expected>' -ForEach @(
+            @{ Path = 'history'; Fields = @('title', 'history'); Expected = $true }
+            @{ Path = 'history'; Fields = @('title', 'history.at'); Expected = $true }
+            @{ Path = 'history'; Fields = @('title', 'historyNote'); Expected = $false }
+            @{ Path = 'history'; Fields = @('History'); Expected = $false }
+            @{ Path = 'owner.roles'; Fields = @('owner', 'owner.mail', 'owner.roles.name'); Expected = $true }
+            @{ Path = 'owner.roles'; Fields = @('owner', 'owner.mail'); Expected = $false }
+            @{ Path = 'phase'; Fields = @(); Expected = $false }
+        ) {
+            InModuleScope SPListImport -Parameters @{ P = $Path; F = [string[]] $Fields } {
+                Test-SourcePathDelivered -Path $P -FieldName $F
+            } | Should -Be $Expected
+        }
+    }
+
+    Context 'origin-aware collision check (task 1.2, D4)' {
+        It 'returns $true only the first time a name is seen with the same shape' {
+            InModuleScope SPListImport {
+                $index = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+                Register-SourceFieldPath -Index $index -Name 'owner.mail' -Shape '5,4' | Should -BeTrue
+                Register-SourceFieldPath -Index $index -Name 'owner.mail' -Shape '5,4' | Should -BeFalse
+                Register-SourceFieldPath -Index $index -Name 'title' -Shape '5' | Should -BeTrue
+            }
+        }
+
+        It 'fails when a literal name and a path form the same field name, and names both' {
+            InModuleScope SPListImport {
+                $index = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+                $null = Register-SourceFieldPath -Index $index -Name 'owner.mail' -Shape '10' -Source 'projects.json'
+                { Register-SourceFieldPath -Index $index -Name 'owner.mail' -Shape '5,4' -Source 'projects.json' } |
+                    Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' `
+                        -ExpectedMessage "Duplicate field names in 'projects.json': the field 'owner.mail' comes from the name 'owner.mail' and from the path 'owner' > 'mail'. Rename one of them in the source."
+            }
+        }
+
+        It 'describes paths that split a dotted name differently' {
+            InModuleScope SPListImport {
+                Get-SourcePathText -Name 'a.b.c' -Shape '3,1' | Should -Be "the path 'a.b' > 'c'"
+                Get-SourcePathText -Name 'a.b.c' -Shape '1,3' | Should -Be "the path 'a' > 'b.c'"
+                Get-SourcePathText -Name 'owner.@id' -Shape '5,3' | Should -Be "the path 'owner' > '@id'"
+            }
+        }
+    }
+}
+
 Describe 'Empty records and read statistics' {
     It 'counts 10 rows with 1 empty and 1 with an issue as 10/1/1/8' {
         InModuleScope SPListImport {

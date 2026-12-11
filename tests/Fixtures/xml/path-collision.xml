@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project><title>Alpha</title><owner.mail>adele@contoso.example.com</owner.mail></project>
+  <project><title>Beta</title><owner><mail>lee@contoso.example.com</mail></owner></project>
+</projects>

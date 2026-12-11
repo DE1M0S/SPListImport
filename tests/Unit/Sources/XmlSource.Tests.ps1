@@ -41,6 +41,9 @@ Describe 'XML adapter' {
             @{ Name = 'namespace-clash.xml'; WellFormed = $true }
             @{ Name = 'locator.xml'; WellFormed = $true }
             @{ Name = 'tasks.xml'; WellFormed = $true }
+            @{ Name = 'paths.xml'; WellFormed = $true }
+            @{ Name = 'skipped.xml'; WellFormed = $true }
+            @{ Name = 'path-collision.xml'; WellFormed = $true }
             @{ Name = 'xxe.xml'; WellFormed = $true }
             @{ Name = 'billion-laughs.xml'; WellFormed = $true }
             @{ Name = 'malformed.xml'; WellFormed = $false }
@@ -199,21 +202,15 @@ Describe 'XML adapter' {
             $records[2].Fields['due'] | Should -BeNullOrEmpty
         }
 
-        It 'skips nested elements and counts the records per element name' {
+        It 'reads nested elements as path fields and skips mixed content' {
             $info = Get-FixtureInfo 'nested.xml'
-            @($info.FieldNames) | Should -Be @('title', 'owner')
-            @($info.Details.skippedNested.Name) | Should -Be @('owner', 'note')
-            @($info.Details.skippedNested.Records) | Should -Be @(2, 1)
-            @((Read-Fixture 'nested.xml')[0].Fields.Keys) | Should -Not -Contain 'mail'
-        }
-
-        It 'marks a record whose element is nested where other records have text' {
+            @($info.FieldNames) | Should -Be @('title', 'owner.mail', 'owner')
+            @($info.Details.skippedNested.Name) | Should -Be @('note')
+            @($info.Details.skippedNested.Records) | Should -Be @(1)
             $records = Read-Fixture 'nested.xml'
-            @($records[0].Issues.Code) | Should -Be @('read-value-nested')
-            $records[0].Issues[0].Field | Should -Be 'owner'
-            @($records[1].Issues.Code) | Should -Be @('read-value-nested')
-            $records[2].Issues.Count | Should -Be 0
+            $records[0].Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
             $records[2].Fields['owner'] | Should -BeExactly 'unknown'
+            ($records | ForEach-Object { $_.Issues.Count } | Measure-Object -Sum).Sum | Should -Be 0
         }
 
         It 'locates the fifth record by index and the line of its start tag' {
@@ -227,6 +224,80 @@ Describe 'XML adapter' {
 
         It 'reads a root element without children as no records' {
             (Read-Text '<projects/>').Count | Should -Be 0
+        }
+    }
+
+    Context 'field paths (change add-nested-field-paths, tasks 1.2, 3.1, 3.2)' {
+        It 'flattens nested elements and attributes at every level into path fields, attributes first' {
+            $info = Get-FixtureInfo 'paths.xml'
+            @($info.FieldNames) | Should -Be @('@id', 'title', 'owner.@id', 'owner.mail', 'owner.address.city', 'owner.tag',
+                'amount.@currency', 'amount', 'tag.@id', 'tag', 'budget')
+            @($info.Details.skippedNested).Count | Should -Be 0
+        }
+
+        It 'reads the values of path fields' {
+            $record = (Read-Fixture 'paths.xml')[0]
+            $record.Fields['owner.@id'] | Should -BeExactly 'U-1'
+            $record.Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
+            $record.Fields['owner.address.city'] | Should -BeExactly 'Seattle'
+            $record.Fields['owner.tag'] | Should -Be @('Red', 'Blue')
+            $record.Fields['amount'] | Should -BeExactly '12.50'
+            $record.Fields['amount.@currency'] | Should -BeExactly 'EUR'
+            $record.Fields.Contains('owner') | Should -BeFalse
+            $record.Issues.Count | Should -Be 0
+        }
+
+        It 'reads the attributes of repeated elements as lists (D6)' {
+            $record = (Read-Fixture 'paths.xml')[0]
+            $record.Fields['tag'] | Should -Be @('Red', 'Blue')
+            $record.Fields['tag.@id'] | Should -Be @('1', '2')
+            , $record.Fields['tag.@id'] | Should -BeOfType ([object[]])
+        }
+
+        It 'leaves out empty attribute values from the lists' {
+            $record = (Read-Text '<p><r><tag id="1">Red</tag><tag>Blue</tag><tag id="">Green</tag><tag id="4">Gray</tag></r></p>')[0]
+            $record.Fields['tag.@id'] | Should -Be @('1', '4')
+        }
+
+        It 'delivers no field for schema instance attributes at any level' {
+            @((Get-FixtureInfo 'paths.xml').FieldNames) | Should -Not -Contain 'budget.@nil'
+            (Read-Fixture 'paths.xml')[0].Fields['budget'] | Should -BeNullOrEmpty
+        }
+
+        It 'skips repeated elements with child elements and mixed content, counting the records per path' {
+            $info = Get-FixtureInfo 'skipped.xml'
+            @($info.FieldNames) | Should -Be @('title', 'phase.name', 'owner', 'owner.mail')
+            @($info.Details.skippedNested.Name) | Should -Be @('phase', 'note')
+            @($info.Details.skippedNested.Records) | Should -Be @(1, 1)
+        }
+
+        It 'marks a record with repeated phases where another record delivers phase.name' {
+            $records = Read-Fixture 'skipped.xml'
+            $records[0].Fields['phase.name'] | Should -BeExactly 'Plan'
+            @($records[1].Issues.Code) | Should -Be @('read-value-nested')
+            $records[1].Issues[0].Field | Should -Be 'phase'
+            $records[1].Issues[0].Message | Should -BeLike "*'phase' is repeated with child elements*"
+            $records[1].Fields['phase.name'] | Should -BeNullOrEmpty
+        }
+
+        It 'reads text in one record and child elements in another without an issue' {
+            $records = Read-Fixture 'skipped.xml'
+            $records[0].Fields['owner'] | Should -BeExactly 'unknown'
+            $records[0].Fields['owner.mail'] | Should -BeNullOrEmpty
+            $records[1].Fields['owner'] | Should -BeNullOrEmpty
+            $records[1].Fields['owner.mail'] | Should -BeExactly 'adele@contoso.example.com'
+            $records[0].Issues.Count | Should -Be 0
+            @($records[1].Issues | Where-Object Field -Like 'owner*').Count | Should -Be 0
+        }
+
+        It 'fails when an element name with a dot and a path form the same field name' {
+            { Read-Fixture 'path-collision.xml' } | Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' `
+                -ExpectedMessage "*'path-collision.xml'*the name 'owner.mail' and from the path 'owner' > 'mail'*"
+        }
+
+        It 'fails on two nested elements with one local name in different namespaces' {
+            { Read-Text '<p xmlns:a="urn:a" xmlns:b="urn:b"><r><owner><a:mail>x</a:mail><b:mail>y</b:mail></owner></r></p>' } |
+                Should -Throw -ErrorId 'SPListImport.DuplicateFieldName' -ExpectedMessage "*'owner.mail' in different namespaces*"
         }
     }
 
@@ -270,16 +341,16 @@ Describe 'XML source in an import' {
         $source = Join-Path $TestDrive 'owners.xml'
         Set-Content -LiteralPath $source -Encoding utf8NoBOM -Value @'
 <projects>
-  <project><Title>A</Title><owner><mail>a@contoso.example.com</mail></owner></project>
+  <project><Title>A</Title><phase><name>Plan</name></phase><phase><name>Build</name></phase></project>
   <project><Title>B</Title></project>
 </projects>
 '@
         $warnings = $null
         $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -WarningVariable warnings 3>$null 6>$null
-        @($warnings | Where-Object { "$_" -like "source-nested-skipped: 'owner' was skipped in 1 record(s)*" }).Count | Should -Be 1
+        @($warnings | Where-Object { "$_" -like "source-nested-skipped: 'phase' was skipped in 1 record(s)*" }).Count | Should -Be 1
         $report = Get-Content -Raw -LiteralPath $result.ReportPath | ConvertFrom-Json
         $report.source.format | Should -Be 'xml'
-        $report.source.skippedNested[0].name | Should -Be 'owner'
+        $report.source.skippedNested[0].name | Should -Be 'phase'
         $report.records[1].locator.display | Should -Be 'owners.xml, record 2, line 3'
         Test-Json -Json (Get-Content -Raw $result.ReportPath) -SchemaFile (Join-Path $RepoRoot 'schemas/import-report.schema.json') | Should -BeTrue
     }
