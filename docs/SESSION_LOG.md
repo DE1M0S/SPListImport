@@ -7,6 +7,39 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 19): -WhatIf noise fixed
+
+### Done
+
+- Branch `fix/whatif-member-noise` (TODO item, no OpenSpec change: a bug
+  fix with no behavior change other than the missing noise).
+- `ForEach-Object <Member>` supports ShouldProcess and prints "What if:
+  Performing the operation 'Retrieve the value for property ...'" when
+  `$WhatIfPreference` is set, which `Import-SPListData -WhatIf` passes down.
+  The four remaining uses now use the script block form:
+  `src/Core/ValidationStage.ps1`, `src/Reporting/FailedRecords.ps1`,
+  `src/SharePoint/SchemaDiscovery.ps1`, `src/Sources/XlsxSource.ps1`.
+- Guard: `tests/Unit/Safety/WhatIfOutput.Tests.ps1` parses every `src`
+  script and fails on `ForEach-Object`/`%`/`foreach` with `-MemberName` or a
+  constant first positional argument. A self-test checks the scanner. With
+  the fix stashed it failed on exactly the four sites.
+- Also checked: every other ShouldProcess cmdlet `src` calls during a run
+  (file writes for reports, journals, profiles) already passes
+  `-WhatIf:$false` or is guarded on purpose.
+
+### Rejected
+
+- A behavioral test that captures host output of a `-WhatIf` run: "What
+  if:" lines go to the host UI, not a stream, so it would need a child
+  process with the PnP mocks loaded outside Pester. The AST guard covers
+  the cause.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (723 tests, 16/16 OpenSpec).
+
+---
+
 ## 2026-12-11 (part 18): add-mapping-assistance archived
 
 ### Done

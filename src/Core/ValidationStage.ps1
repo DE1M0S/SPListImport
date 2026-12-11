@@ -325,7 +325,7 @@ function Test-ImportDuplicateRecord {
             if ($null -ne $value -and -not (Test-ImportPendingUser $value)) { , $value }
         })
     $existing = @{}
-    $others = @($fields | Select-Object -Skip 1 | ForEach-Object InternalName)
+    $others = @($fields | Select-Object -Skip 1 | ForEach-Object { $_.InternalName })
     foreach ($item in @(Get-ImportListItemMatch -Context $Context -Field $first -Values $queryValues -ViewField $others)) {
         $fieldValues = Get-ImportLoadedValue $item 'FieldValues'
         $key = @(foreach ($field in $fields) { "$(ConvertTo-ImportComparisonKey $fieldValues[$field.InternalName])" }) -join $separator

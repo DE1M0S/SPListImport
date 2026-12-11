@@ -30,6 +30,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 19): -WhatIf noise fixed
+
+- **Done:** the last four `ForEach-Object <Member>` calls in `src` use the
+  script block form; `tests/Unit/Safety/WhatIfOutput.Tests.ps1` guards it
+  with an AST scan. Details in SESSION_LOG part 19.
+- **State of the tree:** `fix/whatif-member-noise`, PR against `main`. The
+  user merges.
+- **Next session should:**
+  - with the tenant: all integration tests and the waiting archives;
+  - without it: the JSON source adapter (`add-json-source-adapter`, V2).
+
 ### 2026-12-11 (part 18): Mapping assistance archived
 
 - **Done:** `add-mapping-assistance` archived; new main spec
