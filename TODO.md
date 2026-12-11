@@ -106,7 +106,8 @@ None open.
       tasks, no tenant needed). The manifest requires PowerShell 7.4.6
       (`#Requires` can't express a patch level, so those lines stay at 7.4
       with a comment); `build/Invoke-Checks.ps1` stops early on older pwsh;
-      README/CONTRIBUTING/AGENTS updated. Archive after the merge.
+      README/CONTRIBUTING/AGENTS updated. Archived on 2026-12-11 to
+      `openspec/changes/archive/2026-12-11-raise-minimum-powershell-version/`.
 - [x] **2026-12-11: Implemented `reject-unimplemented-parameters`** (6/6
       tasks, no tenant needed). `-InteractiveMapping`, `-Preview`,
       `-SaveProfile`, `-ResumeFrom`, `-IncludeUnknown` now stop the run with

@@ -7,6 +7,18 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 15): raise-minimum-powershell-version archived
+
+- PR #22 merged. Archived to
+  `openspec/changes/archive/2026-12-11-raise-minimum-powershell-version/`;
+  synced "Supported PowerShell versions" into
+  `openspec/specs/import-command/spec.md` (now 13 requirements).
+- Checks: `openspec validate --specs` 6/6; `pwsh ./build/Invoke-Checks.ps1`
+  all passed.
+- Remaining work that needs no tenant: Phase 3 (`add-mapping-assistance`,
+  `add-import-resume`) and V2/V3 sources (`add-json-source-adapter`,
+  `add-xml-source-adapter`).
+
 ## 2026-12-11 (part 14): raise-minimum-powershell-version
 
 ### Done

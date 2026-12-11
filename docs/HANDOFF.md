@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 15): Minimum-pwsh change archived
+
+- **Done:** `raise-minimum-powershell-version` archived; `import-command`
+  has "Supported PowerShell versions".
+- **State of the tree:** `chore/archive-raise-minimum-powershell-version`,
+  PR against `main`. The user merges.
+- **Next session should:** with the tenant: integration tests and the
+  waiting archives (schema discovery, field resolvers, record validation,
+  execution + reporting, safety). Without it: a Phase 3 change
+  (`add-mapping-assistance` or `add-import-resume`) or the JSON source
+  adapter (V2), as the user chooses.
+
 ### 2026-12-11 (part 14): Minimum PowerShell 7.4.6
 
 - **Done:** `raise-minimum-powershell-version` 8/8: the manifest requires
