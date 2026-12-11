@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Field paths in hierarchical sources
-A hierarchical source (JSON, XML) SHALL name a field that lies below the record by its path: the names from the record down to the value, joined by `.`. An attribute name keeps its `@` prefix at every level. The path SHALL be the field's name everywhere a source field name is used, including the mapping, import profiles and reports. Path names SHALL follow the rule "Field names are unique per source": a path that equals another field name, compared case-insensitively, SHALL stop the read and name both.
+A hierarchical source (JSON, XML) SHALL name a field that lies below the record by its path: the names from the record down to the value, joined by `.`. An attribute name keeps its `@` prefix at every level. The path SHALL be the field's name everywhere a source field name is used, including the mapping, import profiles and reports.
 
 #### Scenario: JSON path
 - **WHEN** a JSON record is `{"title":"Alpha","owner":{"mail":"adele@contoso.example.com"}}`
@@ -16,6 +16,9 @@ A hierarchical source (JSON, XML) SHALL name a field that lies below the record 
 #### Scenario: Path used in a manual mapping
 - **WHEN** the user maps `-Mapping @{ 'owner.mail' = 'OwnerMail' }` for a JSON source with that nested value
 - **THEN** the value of `owner.mail` is converted for and written to the field `OwnerMail`
+
+### Requirement: Field paths are unique like field names
+Path names SHALL follow the rule "Field names are unique per source". A path that equals another field name, compared case-insensitively, SHALL stop the read before any record is delivered and name both, also when the other name is a literal name that contains a dot.
 
 #### Scenario: Literal name collides with a path
 - **WHEN** one JSON record has the property `"owner.mail"` and another has `"owner": {"mail": "..."}`

@@ -18,7 +18,7 @@ A property whose value is an object SHALL NOT itself become a field. Instead, ea
 - **THEN** the field `owner.tags` is the list `Red`, `Blue`
 
 ### Requirement: Arrays of objects are not imported
-A property whose value, at any depth, is an array that contains objects or arrays SHALL NOT become a field, and neither SHALL anything inside it. The read statistics SHALL report each such path once, with the number of records it occurred in. If a record skips content at a path where other records deliver a field (the same path, or a path below it), that record SHALL get a read issue naming the path, so that no value is dropped silently.
+A property whose value, at any depth, is an array that contains objects or arrays SHALL NOT become a field, and neither SHALL anything inside it. The read statistics SHALL report each such path once, with the number of records it occurred in.
 
 #### Scenario: History entries
 - **WHEN** records contain `"history":[{"at":"2026-01-01"}]`
@@ -27,6 +27,9 @@ A property whose value, at any depth, is an array that contains objects or array
 #### Scenario: Array of objects at a deeper level
 - **WHEN** records contain `"owner":{"mail":"adele@contoso.example.com","roles":[{"name":"Lead"}]}`
 - **THEN** the field `owner.mail` is delivered and the read summary warns that `owner.roles` was skipped
+
+### Requirement: Skipped content where other records deliver a field
+If a record skips content at a path where other records of the source deliver a field (the same path, or a path below it), that record SHALL get a read issue naming the path, so that no value is dropped silently.
 
 #### Scenario: Value in one record, array of objects in another
 - **WHEN** the first record contains `"history":"none"` and the second `"history":[{"at":"2026-01-01"}]`

@@ -18,7 +18,7 @@ A child element of a record that itself contains child elements SHALL NOT itself
 - **THEN** the field `owner.tag` is the list `Red`, `Blue`
 
 ### Requirement: Repeated nested elements and mixed content are not imported
-Several child elements with the same local name that contain child elements of their own SHALL NOT become fields, and neither SHALL anything inside them. An element that contains both non-whitespace text and child elements (mixed content) SHALL NOT become a field either. The read statistics SHALL report each such path once, with the number of records it occurred in. If a record skips content at a path where other records deliver a field (the same path, or a path below it), that record SHALL get a read issue naming the path.
+Several child elements with the same local name that contain child elements of their own SHALL NOT become fields, and neither SHALL anything inside them. An element that contains both non-whitespace text and child elements (mixed content) SHALL NOT become a field either. The read statistics SHALL report each such path once, with the number of records it occurred in.
 
 #### Scenario: Repeated phases
 - **WHEN** a record contains `<phase><name>Plan</name></phase><phase><name>Build</name></phase>`
@@ -28,22 +28,32 @@ Several child elements with the same local name that contain child elements of t
 - **WHEN** a record contains `<note>Text <b>bold</b></note>`
 - **THEN** no field `note` or `note.b` is delivered and the read summary warns that `note` was skipped
 
+### Requirement: Skipped content where other records deliver a field
+If a record skips content at a path where other records of the source deliver a field (the same path, or a path below it), that record SHALL get a read issue naming the path, so that no value is dropped silently.
+
 #### Scenario: One phase in one record, two in another
 - **WHEN** the first record contains one `<phase><name>Plan</name></phase>` and the second contains two `<phase>` elements with names
 - **THEN** both records have the field `phase.name`, it is `Plan` in the first, and the second record has a read issue naming `phase`
 
-## MODIFIED Requirements
-
-### Requirement: Fields from attributes
-Each attribute of a record element SHALL become a field named `@` followed by the attribute's local name, with the attribute value as a string. Each attribute of an element below the record that is imported (a text-only element or an element whose content becomes path fields) SHALL become a field named by that element's path, a `.`, `@` and the attribute's local name. For repeated text-only elements, an attribute SHALL form a list in document order, with missing and empty values omitted. Namespace declarations and attributes in the XML Schema instance namespace (such as `xsi:nil` and `xsi:type`) SHALL NOT become fields.
-
-#### Scenario: Attribute field
-- **WHEN** a record is `<project id="P-7"><title>Alpha</title></project>`
-- **THEN** the record has `@id` = `P-7` and `title` = `Alpha`
+### Requirement: Attributes below the record
+Each attribute of an imported element below the record (a text-only element, or an element whose content becomes path fields) SHALL become a field named by the element's path, a `.`, `@` and the attribute's local name. For repeated text-only elements, an attribute SHALL form a list in document order, with missing and empty values omitted.
 
 #### Scenario: Attribute of a child element
 - **WHEN** a record contains `<amount currency="EUR">12.50</amount>`
 - **THEN** the record has `amount` = `12.50` and `amount.@currency` = `EUR`
+
+#### Scenario: Attributes of repeated elements
+- **WHEN** a record contains `<tag id="1">Red</tag><tag id="2">Blue</tag>`
+- **THEN** the field `tag` is the list `Red`, `Blue` and the field `tag.@id` is the list `1`, `2`
+
+## MODIFIED Requirements
+
+### Requirement: Fields from attributes
+Each attribute of a record element SHALL become a field named `@` followed by the attribute's local name, with the attribute value as a string. Namespace declarations and attributes in the XML Schema instance namespace (such as `xsi:nil` and `xsi:type`) SHALL NOT become fields, at any level.
+
+#### Scenario: Attribute field
+- **WHEN** a record is `<project id="P-7"><title>Alpha</title></project>`
+- **THEN** the record has `@id` = `P-7` and `title` = `Alpha`
 
 #### Scenario: Schema instance attributes
 - **WHEN** a record contains `<budget xsi:nil="true"/>`

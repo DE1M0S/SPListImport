@@ -30,13 +30,17 @@ and why, user corrections, and the checks run with their results.
   for literal dotted names (D4), `read-value-nested` generalized to "skipped
   where other records deliver a field" (D5), attribute lists for repeated
   elements (D6).
-- `openspec instructions create` is not supported by the pinned CLI
-  (2.3.0); the propose skill's fallback (`openspec list --json` for the
-  root) was used.
+- Finding: the shell's `openspec` on PATH was a stale global install
+  (1.13.1, `~/.local/bin`), not the pinned 2.3.0. It lacks
+  `instructions create` and is more lenient: CI (`npx`, 2.3.0) failed the
+  first push of this PR on three "requirement text is very long (>500
+  characters)" warnings, which `--strict` turns into errors. The three
+  requirements were split. Use `npx openspec` (or the Nix shell) in this
+  repo.
 
 ### Checks
 
-- `openspec validate add-nested-field-paths --strict`: valid.
+- `npx openspec validate --all --strict` (2.3.0): 17/17, no warnings.
 
 ---
 
