@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 11): User guide in the README
+
+- **Done:** `README.md` is now a user guide (install, app registration,
+  first import step by step, common tasks, results, troubleshooting).
+- **Found:** the Phase 3 parameters are accepted but ignored (TODO P1:
+  reject them until implemented).
+- **State of the tree:** `docs/user-guide`, stacked on #18; PR against
+  `main`. Merge #18 first.
+- **Next session should:** the reserved-parameter item, then the
+  minimum-pwsh OpenSpec change; with the tenant: integration tests and
+  archives.
+
 ### 2026-12-11 (part 10): JsonSchema.Net spike
 
 - **Done:** the profile validator works on pwsh 7.4.6 (JsonSchema.Net
