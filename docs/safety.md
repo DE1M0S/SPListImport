@@ -86,6 +86,12 @@ prompt states how many items the list already has, so a re-run is never
 silent. Making the check mandatory was rejected: many lists legitimately get
 identical entries.
 
+Resuming an interrupted import is planned (`add-import-resume`) but not
+implemented. Until it is, `-ResumeFrom` and `-IncludeUnknown` stop the run
+with `SPListImport.ParameterNotImplemented` before anything is read, so a
+command that looks like a resume can never import the whole file again
+(tested in `tests/Unit/Core/ReservedParameters.Tests.ps1`).
+
 ## No secrets
 
 - Profiles: keys that look like secrets (`password`, `secret`, `token`,

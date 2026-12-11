@@ -7,6 +7,48 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 12): reject-unimplemented-parameters
+
+**Context:** the user merged #18 and #19 ("merged; weiter!"). The session
+proposed `reject-unimplemented-parameters` (the P1 item found while writing
+the user guide), the user ran `/openspec-apply-change`. Branch
+`feat/reject-unimplemented-parameters`.
+
+### What was built
+
+- `src/Core/ReservedParameters.ps1`: `$script:ReservedImportParameters`
+  (parameter → feature) and `Assert-ImportParameterImplemented`, called as
+  the first statement of `Import-SPListData`.
+- Help: each reserved parameter starts with "Not implemented yet: using it
+  stops the run."
+- `tests/Unit/Core/ReservedParameters.Tests.ps1` (15 tests): each parameter,
+  several at once, no values in the message, empty `-ResumeFrom`,
+  `-Preview:$false`; through the cmdlet: no profile read, no source read, no
+  PnP call, no report directory; help marker equals the table.
+- README (Limitations, troubleshooting), `docs/safety.md` (re-runs).
+- Hand-over tasks: `add-mapping-assistance` 4.3, `add-import-resume` 2.6.
+
+### Decisions
+
+- Hard error over a warning: a warning would not stop `-ResumeFrom -Execute`
+  from creating duplicates.
+- Keep the parameters declared (skeleton D3) instead of removing them: a
+  removed parameter gives PowerShell's bare "parameter not found".
+- The spec requirement was split in two (behavior; help marker) because
+  strict validation flags requirements over 500 characters.
+
+### Pitfall
+
+- `$PSBoundParameters` is a generic dictionary: PowerShell does not expose
+  `IDictionary.Contains` on it ("Cannot find an overload for Contains"). Use
+  `.Keys -contains` (works for hashtables too).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (632 tests).
+
+---
+
 ## 2026-12-11 (part 11): User guide in the README
 
 **Context:** while #18's CI ran, the user asked (in German) for "a CR for

@@ -15,6 +15,7 @@ implemented.
 - [ ] 2.3 Implement record selection (D2) and the `Unknown` exclusion and inclusion. Verify with Pester tests for the 700/280/20 example, the all-created example and both `Unknown` scenarios
 - [ ] 2.4 Implement option handling (D4): reuse source options, refuse source-option overrides, allow the others. Verify with Pester tests
 - [ ] 2.5 Reference the previous report in the new report and mention included `Unknown` records in the confirmation prompt. Verify with Pester tests
+- [ ] 2.6 Take `-ResumeFrom` and `-IncludeUnknown` off the reserved-parameter table (`src/Core/ReservedParameters.ps1`, change `reject-unimplemented-parameters`) and remove the "Not implemented yet" marker from their help. Verify with `tests/Unit/Core/ReservedParameters.Tests.ps1` (update its expected parameter list) and a Pester test that `-ResumeFrom` reaches the resume logic
 
 ## 3. Failed-records file re-import
 

@@ -65,14 +65,6 @@ None open.
       The offline part is done (see Done). The writer already handles both
       answers (no ID → `Unknown`); record the captured output in
       `docs/SESSION_LOG.md`. `[todo-only]`
-- [ ] **Reject the reserved Phase 3 parameters until they work.**
-      `-InteractiveMapping`, `-Preview`, `-SaveProfile`, `-ResumeFrom` and
-      `-IncludeUnknown` are declared on `Import-SPListData` but ignored. With
-      `-ResumeFrom ... -Execute` a user expects a resume and gets a full
-      re-import (duplicates). Proposal: a clear "not implemented yet" error
-      until `add-mapping-assistance` / `add-import-resume` land. Public
-      parameter behavior, so check whether it needs an OpenSpec change.
-      Documented as "no effect yet" in the README. `[spec?]`
 - [ ] **Raise the minimum PowerShell version from 7.4 to 7.4.6** (OpenSpec
       change: runtime support). pwsh 7.4.0-7.4.5 bundle JsonSchema.Net 5.2.x,
       which nothing tests; 7.4.6 (JsonSchema.Net 7.0.4) is tested in CI (see
@@ -116,6 +108,14 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `reject-unimplemented-parameters`** (6/6
+      tasks, no tenant needed). `-InteractiveMapping`, `-Preview`,
+      `-SaveProfile`, `-ResumeFrom`, `-IncludeUnknown` now stop the run with
+      `SPListImport.ParameterNotImplemented` before the profile or source is
+      read (a switch set to `$false` is allowed). Table in
+      `src/Core/ReservedParameters.ps1`; help marker kept in step by a test;
+      `add-mapping-assistance` (4.3) and `add-import-resume` (2.6) take their
+      parameters off the table. Archive: needs no tenant run.
 - [x] **2026-12-11: User guide in the README** (user request). Install
       steps that work (the old quick start lacked the module install and
       `-ClientId`), app registration summary, first import step by step,

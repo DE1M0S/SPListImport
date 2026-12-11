@@ -144,21 +144,24 @@ function Import-SPListData {
         Sign in with the device code flow.
 
     .PARAMETER InteractiveMapping
-        Review and adjust the mapping interactively (see mapping-assistance).
+        Not implemented yet: using it stops the run. Planned: review and adjust the mapping
+        interactively (change add-mapping-assistance).
 
     .PARAMETER Preview
-        Show a preview of the converted records (see mapping-assistance).
+        Not implemented yet: using it stops the run. Planned: show a preview of the converted
+        records (change add-mapping-assistance).
 
     .PARAMETER SaveProfile
-        Save the effective options as an import profile at this path (see
-        mapping-assistance).
+        Not implemented yet: using it stops the run. Planned: save the effective options as an
+        import profile at this path (change add-mapping-assistance).
 
     .PARAMETER ResumeFrom
-        Path of a previous run's report to resume from (see import-resume).
+        Not implemented yet: using it stops the run. Planned: path of a previous run's report to
+        resume from (change add-import-resume).
 
     .PARAMETER IncludeUnknown
-        When resuming, also retry records whose outcome was Unknown (see
-        import-resume).
+        Not implemented yet: using it stops the run. Planned: when resuming, also retry records
+        whose outcome was Unknown (change add-import-resume).
 
     .EXAMPLE
         Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
@@ -277,6 +280,10 @@ function Import-SPListData {
     )
 
     try {
+        # Parameters of features that are not implemented yet stop the run
+        # before anything is read (src/Core/ReservedParameters.ps1).
+        Assert-ImportParameterImplemented -BoundParameters $PSBoundParameters
+
         $importProfile = $null
         if ($PSBoundParameters.ContainsKey('ProfilePath')) {
             $importProfile = Read-ImportProfile -Path $ProfilePath
