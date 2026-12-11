@@ -208,6 +208,17 @@ Import-SPListData -Path ./projects.csv -SiteUrl $site -List Projects -ClientId $
 The other columns are still matched automatically. Details:
 [docs/mapping.md](docs/mapping.md).
 
+A dry run suggests similar field names for unmapped columns
+(`mapping-suggestion` warnings). To answer them at the console, look at the
+converted data first and keep the result for next time:
+
+```powershell
+Import-SPListData -Path ./projects.csv -SiteUrl $site -List Projects -ClientId $app `
+    -InteractiveMapping -Preview -SaveProfile ./projects.profile.json
+```
+
+See [Mapping assistance](docs/mapping.md#mapping-assistance).
+
 ### Numbers and dates in local notation
 
 Text values (all values from CSV and TSV files) are read with the
@@ -403,7 +414,7 @@ re-importing. Keep reports private if your data is. Details:
 | `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |
 | `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
 | `SPListImport.ResumeSourceChanged` | the file changed since the run you resume from: import the corrected rows from its `<runId>.failed.csv` instead ([resume](docs/resume.md)) |
-| `SPListImport.ParameterNotImplemented` | a parameter for a planned feature (see [Limitations](#limitations)): run without it |
+| `SPListImport.InteractiveHostRequired` | `-InteractiveMapping` needs a person at the console: run it interactively, or map with `-Mapping` or a profile |
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
 | `user-identifier-invalid` | a person was given by display name: use the e-mail address |
@@ -424,11 +435,6 @@ V1 deliberately does **not**:
 - import into document libraries, or upload attachments;
 - import JSON or XML files (planned for later versions);
 - write version history or act as a migration tool.
-
-The parameters `-InteractiveMapping`, `-Preview` and `-SaveProfile` are
-**reserved for planned features**. Until those features exist, using any of
-them stops the run with `SPListImport.ParameterNotImplemented` before
-anything is read.
 
 ## Reference documentation
 

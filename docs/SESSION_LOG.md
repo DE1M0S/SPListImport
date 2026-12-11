@@ -7,6 +7,58 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 17): add-mapping-assistance implemented
+
+### Done
+
+- `add-mapping-assistance` 13/13, in `src/Core/MappingAssistance.ps1`:
+  - Suggestions: `Get-ImportNameSimilarity` (Levenshtein ratio over a
+    compact form and a word-preserving form, both transliterated; 1.0 when
+    equal after normalization; names under four characters only on
+    equality), `Get-ImportMappingSuggestion` (free writable supported
+    targets, threshold 0.75, at most 3, sorted by score, display name,
+    internal name). Non-interactive runs warn `mapping-suggestion`; the
+    report gets an optional `mappingSuggestions` section and a note
+    (schema updated, `reportVersion` stays 1).
+  - Dialog: `Invoke-ImportMappingDialog` with an injectable prompt;
+    production prompt `Read-ImportMappingDecision` (`PromptForChoice` menu,
+    numbered list for "Other field"). Answers merge under the parameter
+    and profile mapping, then the mapping runs again; origins
+    `interactive` and `ignored (interactive)`. `Test-ImportInteractiveHost`
+    runs first in `Import-SPListData` (`InteractiveHostRequired`).
+  - Preview: `Format-ImportPreview`/`Write-ImportPreview` after
+    validation, before the execute confirmation; `-PreviewCount` 1-1000,
+    default 10, only with `-Preview` (`OptionInvalid` otherwise).
+  - Save profile: `Get-ImportProfileDocument` + `Save-ImportProfile`
+    (validated against the profile schema first; overwrite needs
+    ShouldProcess; `-WhatIf` writes nothing; UTF-8 without BOM; no
+    connection settings, no source path).
+  - The reserved-parameter table is empty; its tests inject a test table.
+- Design D6 records the implementation details the artifacts left open.
+- Tests: `tests/Unit/Core/MappingAssistance.Tests.ps1` (32), including a
+  child `pwsh -NonInteractive` run and a save/reload round trip.
+- Docs: `docs/mapping.md` § Mapping assistance (the dialog transcript was
+  captured from the real console host under a PTY and matches the
+  scripted-prompt test); README (common task, troubleshooting row for
+  `InteractiveHostRequired`, the reserved-parameters paragraph removed).
+
+### Findings
+
+- `ForEach-Object <MemberName>` honours `-WhatIf` and prints "What if:
+  Retrieve the value for property ..." lines. Fixed in the new code; the
+  pre-existing uses are a TODO item.
+- PSScriptAnalyzer flags a `New-*` function without ShouldProcess even when
+  it only builds an object: the builder is `Get-ImportProfileDocument`.
+- The `import-command` spec still uses `-Preview` and `-ResumeFrom` as
+  examples of reserved parameters. Its requirement and scenarios are
+  phrased "while ... is not implemented", so they stay true; no delta.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all passed (684 tests, 16/16 OpenSpec).
+
+---
+
 ## 2026-12-11 (part 16): add-import-resume implemented
 
 ### Done

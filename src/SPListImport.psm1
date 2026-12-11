@@ -146,16 +146,26 @@ function Import-SPListData {
         Sign in with the device code flow.
 
     .PARAMETER InteractiveMapping
-        Not implemented yet: using it stops the run. Planned: review and adjust the mapping
-        interactively (change add-mapping-assistance).
+        Asks, for each source field that the automatic mapping left unmapped,
+        ambiguous or in conflict, which list field it goes to: a suggested
+        field, any other unmapped writable field, or none (ignore). Needs an
+        interactive session; fails at once under -NonInteractive. Mappings
+        from -Mapping and the profile are never asked about.
 
     .PARAMETER Preview
-        Not implemented yet: using it stops the run. Planned: show a preview of the converted
-        records (change add-mapping-assistance).
+        Shows the first records (see -PreviewCount) with their converted
+        values and issues after validation, before any confirmation prompt.
+        Writes nothing.
+
+    .PARAMETER PreviewCount
+        Number of records the preview shows, 1 to 1000. Default: 10.
+        Requires -Preview.
 
     .PARAMETER SaveProfile
-        Not implemented yet: using it stops the run. Planned: save the effective options as an
-        import profile at this path (change add-mapping-assistance).
+        Saves the site, list, source options and the manual mapping
+        (including interactive answers) as an import profile at this path.
+        No credentials are written. An existing file is only overwritten
+        after confirmation.
 
     .PARAMETER ResumeFrom
         Path of an earlier run's JSON report (<runId>.report.json) to resume
@@ -181,6 +191,12 @@ function Import-SPListData {
 
         Real import of the same file after reviewing the dry-run report.
         Asks for confirmation, then creates one item per valid record.
+
+    .EXAMPLE
+        Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -InteractiveMapping -Preview -SaveProfile ./projects.profile.json
+
+        Dry run that asks about every unmapped column, shows the first 10
+        converted records, and saves the confirmed mapping as a profile.
 
     .EXAMPLE
         Import-SPListData -ResumeFrom ./reports/20261209T143012Z-7f3a.report.json -Execute
@@ -285,6 +301,9 @@ function Import-SPListData {
 
         [switch] $Preview,
 
+        [ValidateRange(1, 1000)]
+        [int] $PreviewCount,
+
         [string] $SaveProfile,
 
         [string] $ResumeFrom,
@@ -296,6 +315,17 @@ function Import-SPListData {
         # Parameters of features that are not implemented yet stop the run
         # before anything is read (src/Core/ReservedParameters.ps1).
         Assert-ImportParameterImplemented -BoundParameters $PSBoundParameters
+
+        # Interactive mapping needs a console that can answer (mapping-assistance D2).
+        if ($InteractiveMapping -and -not (Test-ImportInteractiveHost)) {
+            throw (New-ImportError -Name 'InteractiveHostRequired' -Category InvalidOperation `
+                    -Message ('-InteractiveMapping needs an interactive session, but this one cannot read input ' +
+                        '(for example pwsh -NonInteractive or a scheduled task). Run it in a console, or map the ' +
+                        'fields with -Mapping or a profile.'))
+        }
+        if ($PSBoundParameters.ContainsKey('PreviewCount') -and -not $Preview) {
+            throw (New-ImportError -Name 'OptionInvalid' -Category InvalidArgument -Message '-PreviewCount only applies together with -Preview.')
+        }
 
         $resumeReport = $null
         if ($PSBoundParameters.ContainsKey('ResumeFrom')) {

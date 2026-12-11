@@ -63,7 +63,8 @@ function Get-ImportReportOption {
         $source[$key] = Copy-ImportReportData (Get-ObjectPropertyValue $options.source $key)
     }
     $mapping = [ordered]@{}
-    $configured = Get-ObjectPropertyValue $options 'mapping'
+    # Manual mappings as applied, including interactive answers (mapping-assistance).
+    $configured = if ($Context['ManualMapping']) { $Context.ManualMapping } else { Get-ObjectPropertyValue $options 'mapping' }
     if ($configured -is [System.Collections.IDictionary]) {
         foreach ($key in $configured.Keys) {
             $target = $configured[$key]
@@ -156,6 +157,12 @@ function Update-ImportReportCount {
 
     $notes = [System.Collections.Generic.List[string]]::new()
     if ($Model.run.mode -eq 'DryRun') { $notes.Add('Dry run: nothing was written to the list.') }
+    if ($Model.Contains('mappingSuggestions')) {
+        foreach ($suggestion in @($Model['mappingSuggestions'])) {
+            $targets = (@($suggestion.suggestions) | ForEach-Object { "'$($_.displayName)' ($($_.internalName))" }) -join ', '
+            $notes.Add("Mapping suggestion (not applied) for the unmapped source field '$($suggestion.sourceField)': $targets.")
+        }
+    }
     $resume = if ($Model.Contains('resume')) { $Model['resume'] } else { $null }
     if ($resume) {
         $notes.Add("Resumed from run $($resume.previousRunId): $($resume.skippedCreated) record(s) created by that run were skipped.")
@@ -244,12 +251,24 @@ function New-ImportReportModel {
     # A resume (import-resume, D7): the earlier run, what was skipped, and the
     # Unknown records excluded pending verification (after the processed
     # records, so journal positions stay valid).
+    $optional = [ordered]@{}
+    $suggestions = @($Context['MappingSuggestions'] | Where-Object { $null -ne $_ })
+    if ($suggestions.Count -gt 0) {
+        $optional.mappingSuggestions = @(foreach ($suggestion in $suggestions) {
+                [ordered]@{
+                    sourceField = "$($suggestion.SourceField)"
+                    suggestions = @(foreach ($target in $suggestion.Suggestions) {
+                            [ordered]@{ internalName = "$($target.InternalName)"; displayName = "$($target.DisplayName)"; score = [double] $target.Score }
+                        })
+                }
+            })
+    }
     $resume = $Context['Resume']
     if ($resume) {
         foreach ($record in $resume.ExcludedUnknown) {
             $model.records.Add((ConvertTo-ImportReportRecord -Context $Context -Record $record))
         }
-        $resumeSection = [ordered]@{
+        $optional.resume = [ordered]@{
             previousRunId    = "$($resume.PreviousRunId)"
             previousReport   = "$($resume.PreviousReport)"
             selected         = [int] $resume.Selected
@@ -258,9 +277,12 @@ function New-ImportReportModel {
             includedUnknown  = [int] $resume.IncludedUnknown
             excludedUnknown  = [int] $resume.ExcludedUnknown.Count
         }
+    }
+    if ($optional.Count -gt 0) {
+        # Optional sections go before notes.
         $ordered = [ordered]@{}
         foreach ($key in $model.Keys) {
-            if ($key -eq 'notes') { $ordered.resume = $resumeSection }
+            if ($key -eq 'notes') { foreach ($name in $optional.Keys) { $ordered[$name] = $optional[$name] } }
             $ordered[$key] = $model[$key]
         }
         $model = $ordered

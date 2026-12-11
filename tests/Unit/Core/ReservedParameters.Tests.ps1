@@ -1,11 +1,16 @@
 # Reserved parameters fail until implemented (import-command; change
-# reject-unimplemented-parameters). -ResumeFrom and -IncludeUnknown left the
-# table with add-import-resume (tests/Unit/Core/Resume.Tests.ps1).
+# reject-unimplemented-parameters). Every parameter it reserved is implemented
+# now (add-import-resume, add-mapping-assistance), so the table is empty. The
+# mechanism stays for the next planned feature; these tests put an entry into
+# the table for their duration and restore it afterwards.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot '../TestHelpers/Initialize-TestEnvironment.ps1')
     $script:siteUrl = 'https://contoso.sharepoint.com/sites/pmo'
-    $script:Reserved = & (Get-Module SPListImport) { $script:ReservedImportParameters }
+
+    function Set-ReservedTable([System.Collections.IDictionary] $Table) {
+        & (Get-Module SPListImport) { param($T) $script:ReservedImportParameters = $T } $Table
+    }
 
     function Get-AssertError([hashtable] $Bound) {
         try {
@@ -23,20 +28,39 @@ BeforeAll {
     }
 }
 
-Describe 'Assert-ImportParameterImplemented' {
-    It 'lists exactly the parameters of the planned features' {
-        @($script:Reserved.Keys) | Should -Be @('InteractiveMapping', 'Preview', 'SaveProfile')
+Describe 'Reserved parameters today' {
+    It 'reserves no parameter: every planned one is implemented' {
+        @(& (Get-Module SPListImport) { $script:ReservedImportParameters.Keys }) | Should -BeNullOrEmpty
     }
 
-    It 'rejects -<Name> on its own, naming it and its feature' -ForEach @(
-        @{ Name = 'InteractiveMapping'; Value = [switch] $true; Feature = 'mapping assistance' }
-        @{ Name = 'Preview'; Value = [switch] $true; Feature = 'mapping assistance' }
-        @{ Name = 'SaveProfile'; Value = './profiles/new.json'; Feature = 'mapping assistance' }
+    It 'marks no parameter as not implemented in the help' {
+        $marker = 'Not implemented yet'
+        $parameters = (Get-Command Import-SPListData).Parameters.Keys |
+            Where-Object { $_ -notin [System.Management.Automation.PSCmdlet]::CommonParameters -and
+                $_ -notin [System.Management.Automation.PSCmdlet]::OptionalCommonParameters }
+        $marked = foreach ($name in $parameters) {
+            $text = (Get-Help Import-SPListData -Parameter $name).description.Text -join ' '
+            if ($text -like "*$marker*") { $name }
+        }
+        @($marked) | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Assert-ImportParameterImplemented with a reserved parameter' {
+    BeforeEach {
+        $script:saved = & (Get-Module SPListImport) { $script:ReservedImportParameters }
+        Set-ReservedTable ([ordered]@{ Preview = 'test feature'; SaveProfile = 'test feature' })
+    }
+    AfterEach { Set-ReservedTable $script:saved }
+
+    It 'rejects -<Name>, naming it and its feature' -ForEach @(
+        @{ Name = 'Preview'; Value = [switch] $true }
+        @{ Name = 'SaveProfile'; Value = './profiles/new.json' }
     ) {
         $err = Get-AssertError @{ $Name = $Value }
         $err | Should -Not -BeNullOrEmpty
         $err.FullyQualifiedErrorId | Should -Be 'SPListImport.ParameterNotImplemented'
-        $err.Exception.Message | Should -BeLike "*-$Name ($Feature)*not implemented yet*"
+        $err.Exception.Message | Should -BeLike "*-$Name (test feature)*not implemented yet*"
     }
 
     It 'never puts the parameter value into the message' {
@@ -47,15 +71,15 @@ Describe 'Assert-ImportParameterImplemented' {
 
     It 'names every requested parameter in one error' {
         $err = Get-AssertError @{ Preview = [switch] $true; SaveProfile = 'p.json' }
-        $err.Exception.Message | Should -BeLike '*-Preview (mapping assistance), -SaveProfile (mapping assistance)*'
+        $err.Exception.Message | Should -BeLike '*-Preview (test feature), -SaveProfile (test feature)*'
     }
 
-    It 'treats an empty -SaveProfile as a request' {
+    It 'treats an empty value as a request' {
         (Get-AssertError @{ SaveProfile = '' }).FullyQualifiedErrorId | Should -Be 'SPListImport.ParameterNotImplemented'
     }
 
     It 'accepts a reserved switch set to $false' {
-        Get-AssertError @{ Preview = [switch] $false; InteractiveMapping = [switch] $false } | Should -BeNullOrEmpty
+        Get-AssertError @{ Preview = [switch] $false } | Should -BeNullOrEmpty
     }
 
     It 'accepts a run without reserved parameters' {
@@ -65,19 +89,20 @@ Describe 'Assert-ImportParameterImplemented' {
 
 Describe 'Import-SPListData with a reserved parameter' {
     BeforeEach {
+        $script:saved = & (Get-Module SPListImport) { $script:ReservedImportParameters }
+        Set-ReservedTable ([ordered]@{ Preview = 'test feature'; SaveProfile = 'test feature' })
         Register-PnPMock -Field @(New-PnPMockField -InternalName 'Title' -Type 'Text' -Required) -List ([pscustomobject]@{
                 Title = 'Projects'; Id = [guid] '3c1e0a4e-6a1b-4c7e-9a52-0f1d2b3c4d5e'; BaseType = 'GenericList'; ItemCount = 0
                 EffectiveBasePermissions = New-PnPMockPermission
             }) -CurrentConnection (New-PnPMockConnection -Url $script:siteUrl)
         Mock -ModuleName SPListImport Get-PnPListItem { }
-        Mock -ModuleName SPListImport Read-ImportProfile { throw 'profile read' }
-        Mock -ModuleName SPListImport Read-ImportSource { throw 'source read' }
         $script:reportDirectory = Join-Path $TestDrive "reports-$([guid]::NewGuid())"
     }
+    AfterEach { Set-ReservedTable $script:saved }
 
-    It 'stops -SaveProfile with -Execute before reading, connecting or writing' {
-        $source = New-Source
-        { Import-SPListData -Path $source -SiteUrl $script:siteUrl -List 'Projects' -Execute -Confirm:$false `
+    It 'stops before reading, connecting or writing' {
+        Mock -ModuleName SPListImport Read-ImportSource { throw 'source read' }
+        { Import-SPListData -Path (New-Source) -SiteUrl $script:siteUrl -List 'Projects' -Execute -Confirm:$false `
                 -SaveProfile './profiles/new.json' -ReportDirectory $script:reportDirectory } |
             Should -Throw -ErrorId 'SPListImport.ParameterNotImplemented,*' -ExpectedMessage '*-SaveProfile*'
         Should -Invoke -ModuleName SPListImport Read-ImportSource -Times 0 -Exactly
@@ -87,40 +112,17 @@ Describe 'Import-SPListData with a reserved parameter' {
         Test-Path -LiteralPath $script:reportDirectory | Should -BeFalse
     }
 
-    It 'stops -Preview before the profile is read' {
+    It 'stops before the profile is read' {
+        Mock -ModuleName SPListImport Read-ImportProfile { throw 'profile read' }
         { Import-SPListData -ProfilePath (Join-Path $TestDrive 'weekly.json') -Preview -ReportDirectory $script:reportDirectory } |
             Should -Throw -ErrorId 'SPListImport.ParameterNotImplemented,*' -ExpectedMessage '*-Preview*'
         Should -Invoke -ModuleName SPListImport Read-ImportProfile -Times 0 -Exactly
-        Should -Invoke -ModuleName SPListImport Read-ImportSource -Times 0 -Exactly
-        Test-Path -LiteralPath $script:reportDirectory | Should -BeFalse
     }
 
-}
-
-Describe 'Import-SPListData with a reserved switch set to $false' {
-    It 'runs a dry run with -Preview:$false as if the switch were absent' {
-        Register-PnPMock -Field @(New-PnPMockField -InternalName 'Title' -Type 'Text' -Required) -List ([pscustomobject]@{
-                Title = 'Projects'; Id = [guid] '3c1e0a4e-6a1b-4c7e-9a52-0f1d2b3c4d5e'; BaseType = 'GenericList'; ItemCount = 0
-                EffectiveBasePermissions = New-PnPMockPermission
-            }) -CurrentConnection (New-PnPMockConnection -Url $script:siteUrl)
-        Mock -ModuleName SPListImport Get-PnPListItem { }
-        $result = Import-SPListData -Path (New-Source) -SiteUrl $script:siteUrl -List 'Projects' -Preview:$false 6>$null
+    It 'runs a dry run with the reserved switch set to $false as if it were absent' {
+        $result = Import-SPListData -Path (New-Source) -SiteUrl $script:siteUrl -List 'Projects' -Preview:$false `
+            -ReportDirectory $script:reportDirectory 6>$null
         $result.IsDryRun | Should -BeTrue
         $result.Valid | Should -Be 1
-        Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 0 -Exactly
-    }
-}
-
-Describe 'Help of the reserved parameters' {
-    It 'marks exactly the reserved parameters as not implemented' {
-        $marker = 'Not implemented yet: using it stops the run.'
-        $parameters = (Get-Command Import-SPListData).Parameters.Keys |
-            Where-Object { $_ -notin [System.Management.Automation.PSCmdlet]::CommonParameters -and
-                $_ -notin [System.Management.Automation.PSCmdlet]::OptionalCommonParameters }
-        $marked = foreach ($name in $parameters) {
-            $text = (Get-Help Import-SPListData -Parameter $name).description.Text -join ' '
-            if ($text -like "*$marker*") { $name }
-        }
-        @($marked | Sort-Object) | Should -Be @($script:Reserved.Keys | Sort-Object)
     }
 }

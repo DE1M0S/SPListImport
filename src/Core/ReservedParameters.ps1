@@ -10,11 +10,8 @@
 # "Not implemented yet" marker from the parameter's help.
 
 # Parameter name -> the feature it is reserved for.
-$script:ReservedImportParameters = [ordered]@{
-    InteractiveMapping = 'mapping assistance'
-    Preview            = 'mapping assistance'
-    SaveProfile        = 'mapping assistance'
-}
+# Empty since add-mapping-assistance; kept for the next planned feature.
+$script:ReservedImportParameters = [ordered]@{}
 
 function Assert-ImportParameterImplemented {
     # Throws SPListImport.ParameterNotImplemented if a reserved parameter is

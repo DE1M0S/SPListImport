@@ -32,6 +32,8 @@
 #   RunStatus, AbortReason  Completed, or Aborted with the reason
 #   Journal     open journal of a real import (import-reporting D2), or $null
 #   ReportPath  path of the JSON report; ReportFiles: all report files
+#   ManualMapping  manual mappings incl. interactive answers (set by the mapping
+#               stage); MappingSuggestions: unresolved fields' suggestions
 #   ResumeReport  the earlier report of a resume, or $null; Resume: the record
 #               selection of a resume (Core/Resume.ps1), set after reading
 
@@ -77,6 +79,8 @@ function Invoke-ImportEngine {
         ReportFiles = @()
         ResumeReport = $ResumeReport
         Resume     = $null
+        ManualMapping = $null
+        MappingSuggestions = @()
     }
     Initialize-ImportRunIdentity -Context $context
 
@@ -137,8 +141,11 @@ function Invoke-ImportPipeline {
     $Context.Connection = Connect-ImportTarget -Context $Context
     Get-ImportTargetSchema -Context $Context
     Invoke-ImportMapping -Context $Context
+    if ($options.run.saveProfile) { $null = Save-ImportProfile -Context $Context -Cmdlet $Cmdlet }
     ConvertTo-ImportValue -Context $Context
     Test-ImportRecord -Context $Context
+    # The preview is read-only and comes before any confirmation prompt.
+    if ($options.run.preview) { Write-ImportPreview -Context $Context }
 
     # Dry run unless -Execute was given on the command line. Profiles cannot
     # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
