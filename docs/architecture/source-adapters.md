@@ -21,7 +21,7 @@ names, converters see only neutral values, and reports show locators.
 | [`src/Sources/SourceRecord.ps1`](../../src/Sources/SourceRecord.ps1) | record model helpers, value normalization, duplicate-name check, empty check, read statistics |
 | [`src/Sources/SourceRegistry.ps1`](../../src/Sources/SourceRegistry.ps1) | format registry and the engine-facing functions |
 | [`src/Sources/SourceStage.ps1`](../../src/Sources/SourceStage.ps1) | engine stage 1: source check and reading |
-| `src/Sources/<Format>Source.ps1` | one file per adapter: `XlsxSource.ps1`, `CsvSource.ps1` (CSV and TSV), `JsonSource.ps1` |
+| `src/Sources/<Format>Source.ps1` | one file per adapter: `XlsxSource.ps1`, `CsvSource.ps1` (CSV and TSV), `JsonSource.ps1`, `XmlSource.ps1` |
 
 ## Adapter contract
 
@@ -108,4 +108,4 @@ because they hold nested content, each with its record count. An adapter
 reports them in its source info as `Details.skippedNested` (a list of
 `{ Name; Records }`); the stage warns once per property
 (`source-nested-skipped`) and the report keeps them in
-`source.skippedNested`. JSON fills it, and XML (V3) will.
+`source.skippedNested`. JSON and XML fill it.

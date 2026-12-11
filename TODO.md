@@ -79,13 +79,13 @@ None open.
 
 ## P2: later versions
 
+- [ ] **Archive `add-xml-source-adapter`** after its PR is merged (10/10
+      tasks, no tenant needed). `[todo-only]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
       is no need yet. Levers if a real import shows one: see
       `add-import-resume` design D6. `[todo-only]`
-- [ ] **V3: XML source**: change `add-xml-source-adapter`. Mirrors the JSON
-      flat-field policy. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
@@ -101,6 +101,15 @@ None open.
 
 ## Done
 
+- [x] **2026-12-11: Implemented `add-xml-source-adapter`** (V3, 10/10
+      tasks, no tenant needed). `.xml` files are streamed with a secure
+      `XmlReader` (DOCTYPE refused: no XXE, no entity expansion). The root's
+      child elements, or the elements at `-RecordPath
+      export/projects/project`, are the records; text-only children and
+      attributes (`@id`) are fields, repeated elements are lists, nested
+      elements are skipped and reported like JSON. Locators
+      `projects.xml, record 5, line 88`. Code `src/Sources/XmlSource.ps1`,
+      decisions in design D6, docs `docs/sources/xml.md`.
 - [x] **2026-12-11: Implemented `add-json-source-adapter`** (V2, 10/10
       tasks, no tenant needed). `.json` files are read with
       `System.Text.Json` (no date inference, exact decimals, duplicate keys

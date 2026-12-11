@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE projects [
+  <!ENTITY secret SYSTEM "file:///etc/passwd">
+]>
+<projects>
+  <project><title>&secret;</title></project>
+</projects>

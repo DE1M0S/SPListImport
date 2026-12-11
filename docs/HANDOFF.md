@@ -30,6 +30,24 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-11 (part 22): XML source implemented
+
+- **Done:** `add-xml-source-adapter` 10/10 (V3): `.xml` sources, secure
+  parsing, `-RecordPath export/projects/project`, repeated elements as
+  lists, nested elements skipped and reported. Details in SESSION_LOG part
+  22 and design D6.
+- **Open:** nothing for this change; it needs no tenant, so archive it after
+  the merge. PR #29 (JSON archive) must be merged first: this branch builds
+  on it.
+- **State of the tree:** `feat/add-xml-source-adapter`, PR against `main`.
+  The user merges.
+- **Next session should:**
+  - archive `add-xml-source-adapter`;
+  - with the tenant: all integration tests and the waiting archives
+    (schema discovery, field resolvers, record validation, execution +
+    reporting, safety, import-resume). No tenant-free change is left in the
+    backlog; the "Later (no CR yet)" list needs new proposals.
+
 ### 2026-12-11 (part 21): JSON source archived
 
 - **Done:** `add-json-source-adapter` archived; new main spec

@@ -160,7 +160,7 @@ function Update-ImportReportCount {
     $source = $Model['source']
     if ($source -is [System.Collections.IDictionary] -and $source.Contains('skippedNested')) {
         foreach ($entry in @($source['skippedNested'])) {
-            $notes.Add("The source property '$($entry.name)' was not imported: it holds nested content in $($entry.records) record(s).")
+            $notes.Add("'$($entry.name)' in the source was not imported: it holds nested content in $($entry.records) record(s).")
         }
     }
     if ($Model.Contains('mappingSuggestions')) {

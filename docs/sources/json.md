@@ -80,7 +80,7 @@ of objects or arrays (`"history": [{"at": "..."}]`) is not a field. Each such
 property is named once, with the number of records it occurs in:
 
 ```text
-WARNING: source-nested-skipped: The property 'owner' was skipped in 2 record(s): it holds nested content (an object or an array of objects or arrays), and only values and lists of values are imported.
+WARNING: source-nested-skipped: 'owner' was skipped in 2 record(s): it holds nested content, and only values and lists of values are imported.
 ```
 
 The report lists them under `source.skippedNested` and adds a note. To import

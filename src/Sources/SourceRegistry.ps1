@@ -145,3 +145,5 @@ Register-ImportSourceAdapter -Format 'csv' -Extension '.csv' -InfoCommand 'Get-C
 Register-ImportSourceAdapter -Format 'tsv' -Extension '.tsv', '.tab' -InfoCommand 'Get-TsvSourceInfo' -ReadCommand 'Read-TsvSource'
 # V2 (add-json-source-adapter).
 Register-ImportSourceAdapter -Format 'json' -Extension '.json' -InfoCommand 'Get-JsonSourceInfo' -ReadCommand 'Read-JsonSource'
+# V3 (add-xml-source-adapter).
+Register-ImportSourceAdapter -Format 'xml' -Extension '.xml' -InfoCommand 'Get-XmlSourceInfo' -ReadCommand 'Read-XmlSource'

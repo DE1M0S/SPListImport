@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<projects>
+  <project>
+    <title>Alpha</title>
+    <status>Active</status>
+  </project>
+  <project>
+    <title>Beta</title>
+    <status>Active</status>
+  </project>
+  <project>
+    <title>Gamma</title>
+    <status>Active</status>
+  </project>
+  <project>
+    <title>Delta</title>
+    <status>Active</status>
+  </project>
+  <!-- Padding so that the fifth record starts on line 88 (tests/Unit/Sources/XmlSource.Tests.ps1). -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <project>
+    <title>Epsilon</title>
+    <status>Unknown status</status>
+  </project>
+</projects>

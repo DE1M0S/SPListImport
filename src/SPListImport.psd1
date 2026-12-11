@@ -4,7 +4,7 @@
     GUID                 = 'ff0b23c9-0c43-45f0-9a1c-4b445bf8a73d'
     Author               = 'SPListImport contributors'
     Copyright            = '(c) SPListImport contributors. MIT License.'
-    Description          = 'Imports structured data (XLSX, CSV, TSV, JSON) into existing SharePoint Online lists, driven by the target list schema.'
+    Description          = 'Imports structured data (XLSX, CSV, TSV, JSON, XML) into existing SharePoint Online lists, driven by the target list schema.'
     # 7.4.6 is the oldest tested version (CI job oldest-pwsh). Older 7.4
     # releases bundle JsonSchema.Net 5.2.x, which the profile validator does
     # not support. PowerShell refuses to load the module below this version.

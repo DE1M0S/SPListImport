@@ -61,8 +61,8 @@ function Read-ImportSource {
     $skipped = @(Get-ObjectPropertyValue $info.Details 'skippedNested' | Where-Object { $null -ne $_ })
     $statistic | Add-Member -NotePropertyName SkippedNested -NotePropertyValue $skipped
     foreach ($entry in $skipped) {
-        Write-Warning (("source-nested-skipped: The property '{0}' was skipped in {1} record(s): it holds nested content " +
-                '(an object or an array of objects or arrays), and only values and lists of values are imported.') -f $entry.Name, $entry.Records)
+        Write-Warning (("source-nested-skipped: '{0}' was skipped in {1} record(s): it holds nested content, " +
+                'and only values and lists of values are imported.') -f $entry.Name, $entry.Records)
     }
     $Context.ReadStatistic = $statistic
     Write-Information -MessageData ("Read {0} record(s) from '{1}': {2} empty, {3} with read issues, {4} candidate(s)." -f
