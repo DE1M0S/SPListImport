@@ -45,7 +45,7 @@ None open.
       8. `add-import-safety-guarantees`: implemented on `feat/import-safety`
          except task 5.1 (snapshot integration test written, not run). Archive
          after it has run. **All V1 changes are implemented**; what is left for
-         V1 is the tenant run and the archives (next item), then CI.
+         V1 is the tenant run and the archives (next item).
       `[spec]`
 - [ ] **Run the opt-in integration tests against the test tenant**
       (`tests/Integration/`, see its README): `SchemaDiscovery.Tests.ps1`
@@ -79,8 +79,6 @@ None open.
       - the SchemaXml attribute names;
       - the time zone table entry of the test site.
       `[todo-only]`
-- [ ] **CI**: run `build/Invoke-Checks.ps1` in GitHub Actions on PRs to `main`
-      (Nix or setup-pwsh). `[todo-only]`
 
 ## P2: later versions
 
@@ -107,6 +105,13 @@ None open.
 
 ## Done
 
+- [x] **2026-12-10: CI.** `.github/workflows/checks.yml` runs
+      `build/Invoke-Checks.ps1` in the Nix dev shell (`nix develop`) on pull
+      requests to `main`, pushes to `main` and manual dispatch. Actions are
+      pinned to commit SHAs; `.modules/` and the npm cache are cached, keyed
+      on `build/dependencies.psd1`, `package-lock.json` and `flake.lock`.
+      Integration tests are never run in CI. Documented in `AGENTS.md` and
+      `CONTRIBUTING.md`.
 - [x] **2026-12-10: Implemented `add-import-safety-guarantees`** (10/11
       tasks; the snapshot integration test needs the tenant).
       - Most guarantees existed; added: architecture test (AST scan of `src/`

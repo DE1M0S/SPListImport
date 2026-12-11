@@ -1,0 +1,49 @@
+# Runs the default verification checklist (build/Invoke-Checks.ps1) on every
+# pull request to main and on every push to main: pinned modules present,
+# PSScriptAnalyzer, Pester unit tests, profile validation, OpenSpec strict
+# validation, whitespace. Integration tests never run here (they need a
+# tenant; see tests/Integration/README.md).
+#
+# The toolchain is the Nix dev shell (flake.lock pins PowerShell and Node.js),
+# the same one used locally. Actions are pinned to commit SHAs.
+name: checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+
+      - name: Cache pinned dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .modules
+            ~/.npm
+          key: deps-${{ runner.os }}-${{ hashFiles('build/dependencies.psd1', 'package-lock.json', 'flake.lock') }}
+
+      - name: Install OpenSpec CLI (package-lock.json)
+        run: nix develop --command npm ci
+
+      - name: Install pinned PowerShell modules (build/dependencies.psd1)
+        run: nix develop --command pwsh -NoProfile ./build/Install-Dependencies.ps1
+
+      - name: Run checks
+        run: nix develop --command pwsh -NoProfile ./build/Invoke-Checks.ps1

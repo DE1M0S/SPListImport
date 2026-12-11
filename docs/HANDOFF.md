@@ -30,6 +30,20 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-10 (part 9): CI
+
+- **Done:** `.github/workflows/checks.yml` runs `build/Invoke-Checks.ps1`
+  in the Nix dev shell on PRs and pushes to `main`. Documented in
+  `AGENTS.md` and `CONTRIBUTING.md`.
+- **State of the tree:** branch `chore/ci`, pushed, with a PR against
+  `main`. The user merges.
+- **Next session should:**
+  1. With the tenant: run `tests/Integration/` (see its README), do
+     execution task 1.1, then archive schema discovery, field resolvers,
+     record validation, import execution + import reporting, import safety.
+  2. Without the tenant: Phase 3 (`add-mapping-assistance`,
+     `add-import-resume`) or the JsonSchema.Net spike. Ask the user which.
+
 ### 2026-12-10 (part 8): Import safety guarantees
 
 - **Done:** `add-import-safety-guarantees` is at 10/11 tasks: architecture
