@@ -98,7 +98,8 @@ before connecting.
 By default (`-ContinueOnError $true`, profile `options.continueOnError`) the
 import writes every batch. With `-ContinueOnError $false` it stops after the
 first batch that has a `Failed` or `Unknown` record. The remaining records
-are not attempted and keep the status `Valid`:
+are not attempted. The result object still counts them as `Valid`, and the
+report lists them as `NotProcessed` (see [reports.md](reports.md)):
 
 ```text
 Writing stopped after batch 1 of 3 because it had failed or unknown records and continueOnError is false. 30 valid record(s) were not attempted and stay Valid.

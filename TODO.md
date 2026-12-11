@@ -115,7 +115,9 @@ None open.
       read (a switch set to `$false` is allowed). Table in
       `src/Core/ReservedParameters.ps1`; help marker kept in step by a test;
       `add-mapping-assistance` (4.3) and `add-import-resume` (2.6) take their
-      parameters off the table. Archive: needs no tenant run.
+      parameters off the table. Archived on 2026-12-11 to
+      `openspec/changes/archive/2026-12-11-reject-unimplemented-parameters/`
+      (two requirements synced into `openspec/specs/import-command`).
 - [x] **2026-12-11: User guide in the README** (user request). Install
       steps that work (the old quick start lacked the module install and
       `-ClientId`), app registration summary, first import step by step,
