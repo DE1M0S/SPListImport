@@ -79,8 +79,6 @@ None open.
 
 ## P2: later versions
 
-- [ ] **Archive `add-xml-source-adapter`** after its PR is merged (10/10
-      tasks, no tenant needed). `[todo-only]`
 - [ ] **Performance (only if needed):** the benchmark baseline (2026-12-11,
       `build/Measure-Import.ps1`) is 220 records/s locally. Conversion takes
       46% and reading 16%. SharePoint writes are slower than that, so there
@@ -109,7 +107,9 @@ None open.
       attributes (`@id`) are fields, repeated elements are lists, nested
       elements are skipped and reported like JSON. Locators
       `projects.xml, record 5, line 88`. Code `src/Sources/XmlSource.ps1`,
-      decisions in design D6, docs `docs/sources/xml.md`.
+      decisions in design D6, docs `docs/sources/xml.md`. Archived on
+      2026-12-11 to `openspec/changes/archive/2026-12-11-add-xml-source-adapter/`
+      (new main spec `openspec/specs/xml-source/spec.md`).
 - [x] **2026-12-11: Implemented `add-json-source-adapter`** (V2, 10/10
       tasks, no tenant needed). `.json` files are read with
       `System.Text.Json` (no date inference, exact decimals, duplicate keys

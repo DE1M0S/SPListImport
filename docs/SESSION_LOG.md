@@ -7,6 +7,26 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-11 (part 23): add-xml-source-adapter archived
+
+### Done
+
+- PR #30 merged by the user. Archived `add-xml-source-adapter` to
+  `openspec/changes/archive/2026-12-11-add-xml-source-adapter/`.
+- Synced the delta: new main spec `openspec/specs/xml-source/spec.md`
+  (10 requirements, ADDED only, Purpose copied from the delta).
+- `docs/sources/xml.md` links to the main spec instead of the change.
+- State of the backlog: every remaining active change waits for the
+  integration tests against the test tenant; the "Later (no CR yet)" ideas
+  need new proposals.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1` before the move: all passed (817 tests).
+- After the move: `openspec validate --all --strict` 16/16 (9 specs).
+
+---
+
 ## 2026-12-11 (part 22): add-xml-source-adapter implemented
 
 ### Done

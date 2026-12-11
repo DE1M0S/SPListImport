@@ -1,8 +1,7 @@
 # XML sources
 
 XML files (`.xml`, format `xml`) are supported from V3. Normative behavior:
-the `xml-source` spec (until the change is archived, the delta spec of
-[`add-xml-source-adapter`](../../openspec/changes/add-xml-source-adapter/)).
+the [`xml-source` spec](../../openspec/specs/xml-source/spec.md).
 How adapters fit in: [`docs/architecture/source-adapters.md`](../architecture/source-adapters.md).
 
 XML is a tree, and a SharePoint list item is flat. The importer follows the
