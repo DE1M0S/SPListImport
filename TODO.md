@@ -84,6 +84,17 @@ None open.
       46% and reading 16%. SharePoint writes are slower than that, so there
       is no need yet. Levers if a real import shows one: see
       `add-import-resume` design D6. `[todo-only]`
+- [ ] **Apply the four proposed changes** (proposed 2026-12-12, user
+      decisions in SESSION_LOG part 27). Suggested order, smallest first;
+      each is independent unless noted: `[spec]`
+      1. `add-txt-as-tsv-default`: `.txt` read as TSV, with a guard for
+         comma/semicolon headers.
+      2. `add-suggestion-threshold-option`: `-SuggestionThreshold` 50-100
+         (default 75), also `options.suggestionThreshold`.
+      3. `add-profile-connection-settings`: profile `schemaVersion` 2 with a
+         non-secret `connection` object; `-SaveProfile` writes it.
+      4. `add-report-retention`: opt-in `-ReportRetentionDays` /
+         `-ReportRetentionRuns`. Archive only after `add-import-reporting`.
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
@@ -91,10 +102,6 @@ None open.
       - update/upsert (needs a key-field concept; it breaks the V1 insert-only
         guarantee, so it needs its own safety review)
       - national clouds for `sharepoint-connection`
-      - a user-configurable fuzzy-similarity threshold
-      - report retention/cleanup
-      - non-secret connection settings in a later profile `schemaVersion`
-      - `.txt` → TSV as a default
 
 ## Done
 

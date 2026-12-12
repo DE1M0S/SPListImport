@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 27): Four "Later" changes proposed
+
+- **Done:** proposed `add-profile-connection-settings`,
+  `add-suggestion-threshold-option`, `add-report-retention` and
+  `add-txt-as-tsv-default` (planning only). User decisions in SESSION_LOG
+  part 27.
+- **State of the tree:** `spec/propose-later-backlog`, PR against `main`.
+  The user merges.
+- **Next session should:** apply them one at a time when the user asks
+  (`/openspec-apply-change <name>`), smallest first as listed in `TODO.md`;
+  with the tenant, the integration tests and the waiting archives.
+
 ### 2026-12-12 (part 26): Nested field paths archived
 
 - **Done:** `add-nested-field-paths` archived to

@@ -7,6 +7,55 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 27): four "Later" changes proposed
+
+### Done
+
+- PR #34 (archive of `add-nested-field-paths`) merged by the user.
+- The user chose "All" for the four small "Later" items, so four changes
+  were proposed (planning only) on `spec/propose-later-backlog`:
+  - `add-profile-connection-settings`: profile `schemaVersion` 2 with a
+    `connection` object (`clientId`, `tenant`, `certificateThumbprint`,
+    `certificatePath`, `deviceLogin`). Secrets stay forbidden; only the two
+    exact paths `/connection/certificateThumbprint` and
+    `/connection/certificatePath` are exempt from the secret-key rule. The
+    sign-in method is one setting for precedence. `-SaveProfile` writes
+    version 2 only when it writes `connection`. Deltas: `import-profiles`
+    (RENAMED "No secrets or authentication settings in profiles" → "No
+    secrets in profiles", plus MODIFIED and ADDED), `mapping-assistance`
+    (MODIFIED save requirement).
+  - `add-suggestion-threshold-option`: `-SuggestionThreshold` /
+    `options.suggestionThreshold`, integer percent 50-100, default 75,
+    compared on the rounded score as displayed (D1; tiny boundary change
+    noted). Deltas: ADDED only (`mapping-assistance`, `import-profiles`).
+  - `add-report-retention`: new capability `report-retention`;
+    `-ReportRetentionDays` and `-ReportRetentionRuns` (both allowed, either
+    rule removes), also in profile `options`. Whole runs only, by run ID,
+    directly in the report directory; current and resumed runs protected;
+    `-WhatIf` lists; failures are warnings. Archive after
+    `add-import-reporting`.
+  - `add-txt-as-tsv-default`: `.txt` → `tsv`, with a guard that fails a
+    `.txt` header line with comma/semicolon but no tab (unless `-Format` or
+    `-Delimiter` is given).
+- User decisions (AskUserQuestion): connection settings as "v2 + connection
+  object"; retention as an import option (no separate cmdlet, so the
+  single-entry-point rule stays); retention rules "both, either can be
+  set". Decided without asking (recorded in the designs): threshold as an
+  integer percent 50-100; retention runs in dry runs too; `.txt` guard
+  instead of delimiter sniffing.
+- No two changes MODIFY the same requirement, so they can be archived in
+  any order (except retention after `add-import-reporting`).
+
+### Checks
+
+- `npx --no-install openspec validate --changes --strict`: 11/11 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 853 passed,
+  OpenSpec 20/20).
+
+### Next
+
+- Apply the changes when the user asks, in the order listed in `TODO.md`.
+
 ## 2026-12-12 (part 26): add-nested-field-paths archived
 
 ### Done
