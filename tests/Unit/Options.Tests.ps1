@@ -40,6 +40,18 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
         }
     }
 
+    It 'takes the report retention from the profile, the parameter over the profile, and none by default' {
+        InModuleScope SPListImport {
+            $importProfile = @{ options = @{ reportRetentionDays = 90; reportRetentionRuns = 10 } }
+            $default = Get-ImportOption -BoundParameters @{}
+            $default.options.reportRetentionDays | Should -BeNullOrEmpty
+            $default.options.reportRetentionRuns | Should -BeNullOrEmpty
+            $merged = Get-ImportOption -BoundParameters @{ ReportRetentionDays = 30 } -ImportProfile $importProfile
+            $merged.options.reportRetentionDays | Should -Be 30
+            $merged.options.reportRetentionRuns | Should -Be 10
+        }
+    }
+
     It 'lets an explicit $false parameter override a profile $true' {
         InModuleScope SPListImport {
             $importProfile = @{ options = @{ continueOnError = $true } }

@@ -24,6 +24,8 @@
     "continueOnError": false,
     "lookupKeyFields": { "Customer": "CustomerNumber" },
     "duplicateCheckFields": ["Title", "DueDate"],
-    "suggestionThreshold": 85
+    "suggestionThreshold": 85,
+    "reportRetentionDays": 90,
+    "reportRetentionRuns": 30
   }
 }

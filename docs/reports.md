@@ -166,6 +166,59 @@ Reports and console output never contain passwords, client secrets, tokens,
 certificate keys or connection objects: the options in the report are an
 allowlist, and authentication is recorded by method name only.
 
+## Removing old reports (retention)
+
+Nothing removes report files unless you ask for it. A daily import otherwise
+collects hundreds of runs a year, some with source values in them
+(`failed.csv`, or every value with `-IncludeValuesInReport`). Two options
+remove earlier runs at the end of a run. Normative behavior: the
+`report-retention` spec.
+
+| Parameter | Profile key | Removes |
+|---|---|---|
+| `-ReportRetentionDays N` | `options.reportRetentionDays` | runs that started more than N days before this run |
+| `-ReportRetentionRuns N` | `options.reportRetentionRuns` | all but the N newest runs, this run included |
+
+Both values are whole numbers of at least 1. With both set, a run is removed
+if either rule selects it. A value on the command line overrides the
+profile.
+
+```powershell
+# See what would go, then let a weekly job keep 90 days of reports
+Import-SPListData -ProfilePath ./weekly.json -ReportRetentionDays 90 -WhatIf -InformationAction Continue
+Import-SPListData -ProfilePath ./weekly.json -ReportRetentionDays 90 -Execute -Confirm:$false
+```
+
+- **What counts as a run:** all files named `<runId>.<kind>` directly in the
+  report directory, grouped by run ID. The start time comes from the run ID,
+  not from file dates, so copying a report directory does not change what is
+  removed. A run is always removed with all its files.
+- **Never touched:** files with other names (`notes.txt`), subdirectories and
+  everything in them, the current run, and the run named by `-ResumeFrom`
+  (even when it is older than the limit). A resumed run still takes one of
+  the places of `-ReportRetentionRuns`.
+- **When:** after the run's own report files are written, in dry runs and
+  real imports alike, also after an aborted run. It never contacts
+  SharePoint.
+- **`-WhatIf`** lists every run that would be removed and removes nothing.
+  `-Confirm` asks once per run. Without `-Confirm`, removal does not ask,
+  even though a real import asks for its own confirmation.
+- **Failures:** a file that cannot be removed (for example, open in another
+  program) gives a warning with its path; the other files are still removed
+  and the run's result does not change.
+- **Summary** (information stream, tag `ReportRetention`), after the report
+  file paths:
+
+  ```text
+  Report retention: 2 earlier runs (5 files) removed from the report directory.
+  ```
+
+**Use one report directory per recurring job.** `-ReportRetentionRuns`
+counts every run in the directory, so two jobs sharing one directory would
+remove each other's reports. A maximum age shorter than a running import's
+duration can remove that import's journal; on Windows the open file fails to
+delete with a warning.
+
 ## Aborted runs and the journal
 
 If a run fails after it has started reading (for example the connection is

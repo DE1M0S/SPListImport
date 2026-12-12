@@ -7,6 +7,55 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 31): connection settings archived, report retention implemented
+
+### Done
+
+- PR #38 merged by the user. On `feat/add-report-retention`, first commit:
+  archived `add-profile-connection-settings` (`import-profiles` +5, ~3,
+  1 renamed; `mapping-assistance` ~1).
+- Applied `add-report-retention`: 5/5 tasks.
+  - Options and parameters as designed; `ValidateScript` instead of
+    `ValidateRange` so the message says "at least 1" (same reason as the
+    suggestion threshold). Both options are in the report's
+    `options.options`.
+  - `src/Reporting/ReportRetention.ps1`: discovery (D1; IDs whose date does
+    not parse, such as month 13, are ignored), selection (D2-D4; exactly N
+    days old is kept, `>` not `>=`), removal and summary (D5, D6).
+  - Called from `Write-ImportReport` after the report paths, so it also
+    runs for an aborted run whose report was written. `Write-ImportReport`
+    got an optional `-Cmdlet`; the engine passes it.
+  - Confirmation (D5): the cmdlet's `ShouldProcess` is used only when
+    `-WhatIf` is on or `-Confirm` is explicitly bound. Otherwise removal
+    proceeds without a prompt (the cmdlet's `ConfirmImpact = 'High'` would
+    prompt on every run). Without a cmdlet (internal calls), `-WhatIf`
+    writes an equivalent "What if:" information line.
+  - PSScriptAnalyzer: the `PSShouldProcess` suppression must sit on the
+    function that calls `ShouldProcess` (`Test-ImportReportRemoval`).
+- Tests (+23): discovery, selection (each spec scenario plus boundary, ID
+  tiebreak, current run with files, protected run counted toward N, no
+  rule), engine runs (no rule, dry run order and summary, keep-N, profile
+  and override, unrelated files and subdirectory, `-WhatIf`, locked file,
+  real import with `-Confirm:$false`, 0 rejected before connecting, report
+  options), resumed-run protection with the what-if listing; profile
+  fixtures (full with both keys, invalid `reportRetentionRuns: 0`).
+  Pester 6 has no fall-through for filtered mocks, so the locked-file test
+  adds a default `Remove-Item` mock that calls the real cmdlet.
+- Docs: `docs/reports.md` (new retention section), `docs/profiles.md`
+  table, README (report files section, Changed note).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 919 from 896,
+  OpenSpec 17/17, PSScriptAnalyzer clean after the suppression fix).
+
+### Next
+
+- After the merge: do **not** archive `add-report-retention` yet; it waits
+  for `add-import-reporting`, which waits for the tenant integration tests.
+  All four "Later" proposals are now implemented; the remaining work is the
+  tenant-dependent integration tests and archives (TODO P1).
+
 ## 2026-12-12 (part 30): threshold archived, profile connection settings implemented
 
 ### Done

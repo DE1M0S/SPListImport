@@ -89,10 +89,10 @@ None open.
       each is independent unless noted: `[spec]`
       1. ~~`add-txt-as-tsv-default`~~: archived 2026-12-12 (see Done).
       2. ~~`add-suggestion-threshold-option`~~: archived 2026-12-12 (see Done).
-      3. ~~`add-profile-connection-settings`~~: implemented 2026-12-12 (see
-         Done); archive after the PR is merged.
-      4. `add-report-retention`: opt-in `-ReportRetentionDays` /
-         `-ReportRetentionRuns`. Archive only after `add-import-reporting`.
+      3. ~~`add-profile-connection-settings`~~: archived 2026-12-12 (see Done).
+      4. ~~`add-report-retention`~~: implemented 2026-12-12 (see Done).
+         Archive only after the PR is merged **and** `add-import-reporting`
+         is archived (that one waits for the tenant).
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
@@ -102,6 +102,24 @@ None open.
       - national clouds for `sharepoint-connection`
 
 ## Done
+
+- [x] **2026-12-12: Implemented `add-report-retention`** (5/5 tasks, no
+      tenant needed). `-ReportRetentionDays` / `-ReportRetentionRuns`
+      (`ValidateScript` ≥ 1, message "at least 1") and
+      `options.reportRetentionDays` / `options.reportRetentionRuns`
+      (schema minimum 1); both recorded in the report's options. New
+      `src/Reporting/ReportRetention.ps1`: `Get-ImportReportRun` (D1 pattern,
+      start time from the ID), `Select-ImportReportRetention` (D2-D4),
+      `Invoke-ImportReportRetention` (called at the end of
+      `Write-ImportReport`, also for aborted runs whose report was written;
+      never throws). `Test-ImportReportRemoval`: `$Cmdlet.ShouldProcess`
+      only with `-WhatIf` or an explicitly bound `-Confirm` (D5), otherwise
+      no prompt. Summary line tagged `ReportRetention` (D6). Docs:
+      `docs/reports.md#removing-old-reports-retention`, `docs/profiles.md`,
+      README.
+
+- [x] **2026-12-12: Archived `add-profile-connection-settings`**
+      (`import-profiles` +5 ~3 →1 renamed, `mapping-assistance` ~1).
 
 - [x] **2026-12-12: Implemented `add-profile-connection-settings`** (8/8
       tasks, no tenant needed). Profile `schemaVersion` 1 or 2; version 2

@@ -36,6 +36,8 @@ $script:ImportOptionMap = [ordered]@{
     LookupKeyFields       = 'options.lookupKeyFields'
     DuplicateCheckFields  = 'options.duplicateCheckFields'
     SuggestionThreshold   = 'options.suggestionThreshold'
+    ReportRetentionDays   = 'options.reportRetentionDays'
+    ReportRetentionRuns   = 'options.reportRetentionRuns'
 
     # Sign-in: from a version 2 profile or the command line, except the
     # connection object and the password ($script:CommandLineOnlyOptionPaths).
@@ -101,6 +103,8 @@ function Get-ImportOptionDefault {
             lookupKeyFields      = [ordered]@{}
             duplicateCheckFields = @()
             suggestionThreshold  = 75     # percent, 50-100 (mapping-assistance)
+            reportRetentionDays  = $null  # no retention unless set (report-retention)
+            reportRetentionRuns  = $null
         }
         connection = [ordered]@{
             connection            = $null
