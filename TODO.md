@@ -110,8 +110,9 @@ None open.
       `DuplicateFieldName` (D4). Shared helpers in
       `src/Sources/SourceRecord.ps1`, walks in `JsonSource.ps1` and
       `XmlSource.ps1`. Benchmark `Measure-Import.ps1 -Nested`: 170 records/s
-      against 175 for flat JSON (SESSION_LOG part 25). Not archived yet
-      (waits for the user's review/merge).
+      against 175 for flat JSON (SESSION_LOG part 25). Archived on
+      2026-12-12 to `openspec/changes/archive/2026-12-12-add-nested-field-paths/`
+      (main specs `json-source`, `xml-source`, `source-adapters` updated).
 - [x] **2026-12-11: Implemented `add-xml-source-adapter`** (V3, 10/10
       tasks, no tenant needed). `.xml` files are streamed with a secure
       `XmlReader` (DOCTYPE refused: no XXE, no entity expansion). The root's

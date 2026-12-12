@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 26): Nested field paths archived
+
+- **Done:** `add-nested-field-paths` archived to
+  `openspec/changes/archive/2026-12-12-add-nested-field-paths/`; main specs
+  `json-source`, `xml-source` and `source-adapters` updated (+9, ~3, -2).
+  Details in SESSION_LOG part 26.
+- **State of the tree:** `chore/archive-add-nested-field-paths`, PR against
+  `main`. The user merges.
+- **Next session should:** with the tenant, run the integration tests and
+  the waiting archives; without it, ask the user which "Later" idea to
+  propose next (TODO P2).
+
 ### 2026-12-11 (part 25): Nested field paths implemented
 
 - **Done:** `add-nested-field-paths` applied, 11/11 tasks. JSON objects and
