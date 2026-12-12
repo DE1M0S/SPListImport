@@ -30,6 +30,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 28): .txt read as TSV implemented
+
+- **Done:** `add-txt-as-tsv-default` applied, 4/4 tasks: `.txt` → `tsv`,
+  with the `TextFileNotTabDelimited` guard for comma/semicolon headers.
+  Pester 864 passed. Details in SESSION_LOG part 28.
+- **State of the tree:** `feat/add-txt-as-tsv-default`, PR against `main`.
+  The user merges.
+- **Next session should:** after the merge, archive the change (no tenant
+  needed), then apply `add-suggestion-threshold-option` (TODO P2 order).
+
 ### 2026-12-12 (part 27): Four "Later" changes proposed
 
 - **Done:** proposed `add-profile-connection-settings`,

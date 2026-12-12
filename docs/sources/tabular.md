@@ -8,11 +8,28 @@ Formats supported in V1. Normative behavior: the
 |---|---|---|
 | `.xlsx` | `xlsx` | Excel workbook |
 | `.csv` | `csv` | comma- or semicolon-delimited text |
-| `.tsv`, `.tab` | `tsv` | tab-delimited text |
+| `.tsv`, `.tab`, `.txt` | `tsv` | tab-delimited text |
 
 Extensions compare case-insensitively. Not supported: `.xls` (old binary
-Excel), `.xlsm`/`.xlsb`, `.ods`, and `.txt` without `-Format`. Save such files
-as `.xlsx` or `.csv`, or pass `-Format csv`/`-Format tsv` for text files.
+Excel), `.xlsm`/`.xlsb`, `.ods`. Save such files as `.xlsx` or `.csv`, or pass
+`-Format csv`/`-Format tsv` for text files with other extensions.
+
+### `.txt` files
+
+A `.txt` file is read as tab-delimited text, which matches Excel's "Text (Tab
+delimited)" and "Unicode Text" exports (UTF-16 is detected from the
+byte-order mark). Many tools also write comma- or semicolon-delimited `.txt`
+files. So that such a file is not read as one wide column, the import stops
+before connecting to SharePoint when all of these hold:
+
+- the format comes from the `.txt` extension (no `-Format`),
+- no `-Delimiter` is set, and
+- the header line contains no tab but a comma or semicolon outside quotes.
+
+The error is `SPListImport.TextFileNotTabDelimited`. Fix it with
+`-Format csv` (comma or semicolon, detected as for `.csv`), with `-Delimiter`,
+or, if the file really is tab-delimited and its only column contains commas,
+with `-Format tsv`.
 
 ## Options
 
@@ -33,8 +50,8 @@ Examples:
 # Second worksheet "Data", header in row 3 below a title row
 Import-SPListData -Path ./projects.xlsx -Worksheet Data -HeaderRow 3 -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
 
-# A .txt export from Excel ("Text (Tab delimited)")
-Import-SPListData -Path ./export.txt -Format tsv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
+# A .txt export from Excel ("Text (Tab delimited)" or "Unicode Text")
+Import-SPListData -Path ./export.txt -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects
 
 # A legacy CSV saved as Windows-1252, semicolon-delimited
 Import-SPListData -Path ./kontakte.csv -Encoding windows-1252 -Delimiter ';' -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Contacts
@@ -88,6 +105,7 @@ Every record is located the way you find it in the file:
 | `SPListImport.DuplicateFieldName` | two headers with the same name |
 | `SPListImport.DataUnderEmptyHeader` | a value in a column without a header |
 | `SPListImport.DelimiterAmbiguous` | the CSV header line contains both `,` and `;`; set `-Delimiter` |
+| `SPListImport.TextFileNotTabDelimited` | a `.txt` header line has `,` or `;` but no tab; use `-Format csv` or `-Delimiter` ([`.txt` files](#txt-files)) |
 | `SPListImport.SourceEncodingInvalid` | the file is not valid UTF-8; set `-Encoding` (for example `windows-1252`) |
 | `SPListImport.EncodingNotSupported` | unknown `-Encoding` name |
 | `SPListImport.SourceUnreadable` | the `.xlsx` file is not a valid workbook |

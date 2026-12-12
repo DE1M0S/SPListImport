@@ -65,6 +65,27 @@ function Get-CsvDelimiterFromHeader {
     ','
 }
 
+function Assert-TextFileTabDelimited {
+    # Guard for .txt files read as TSV because of their extension (change
+    # add-txt-as-tsv-default, design D2): a header line without a tab but with
+    # a comma or semicolon outside quotes is most likely CSV, so fail instead
+    # of reading each line as one column.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Line,
+        [Parameter(Mandatory)] [string] $Source
+    )
+
+    $outside = [regex]::Replace($Line, '"[^"]*"', '')
+    if ($outside.Contains("`t")) { return }
+    if ($outside.Contains(',') -or $outside.Contains(';')) {
+        throw (New-ImportError -Name 'TextFileNotTabDelimited' -Category InvalidData -TargetObject $Source `
+                -Message ("The header line of '$Source' contains no tab but commas or semicolons, so the file does not " +
+                    "look tab-delimited. Use -Format csv for comma- or semicolon-delimited text, -Delimiter to name the " +
+                    "delimiter, or -Format tsv to read it as tab-delimited anyway."))
+    }
+}
+
 function Read-DelimitedRecordLine {
     <#
     .SYNOPSIS
@@ -187,9 +208,15 @@ function Read-DelimitedFile {
     $delimiterOption = Resolve-DelimitedDelimiter -Delimiter $Options['delimiter']
     $encoding = Get-DelimitedEncoding -Name $Options['encoding']
 
+    # A .txt file is TSV only by default; without -Format and -Delimiter its
+    # header line is checked (Assert-TextFileTabDelimited).
+    $guardTextFile = -not $delimiterOption -and -not $Options['format'] -and
+        [System.IO.Path]::GetExtension($Path) -ieq '.txt'
+
     $script:DelimitedChosenDelimiter = $null
     $getDelimiter = {
         param($headerLine)
+        if ($guardTextFile) { Assert-TextFileTabDelimited -Line $headerLine -Source $source }
         $chosen = if ($delimiterOption) { $delimiterOption }
         elseif ($fallbackDelimiter -eq 'auto') { Get-CsvDelimiterFromHeader -Line $headerLine -Source $source }
         else { $fallbackDelimiter }

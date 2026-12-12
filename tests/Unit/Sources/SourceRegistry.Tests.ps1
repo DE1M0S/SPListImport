@@ -28,6 +28,17 @@ Describe 'Source format selection' {
             Should -Throw -ErrorId 'SPListImport.UnsupportedFormat' -ExpectedMessage '*Supported formats: xlsx, csv, tsv*'
     }
 
+    It 'fails on a comma-delimited .txt file before any PnP cmdlet is called' {
+        Register-PnPMock
+        $txt = Join-Path $TestDrive 'export.txt'
+        Set-Content -Path $txt -Value "Title,Amount`nAlpha,12.5"
+
+        { Import-SPListData -Path $txt -SiteUrl $siteUrl -List 'Projects' } |
+            Should -Throw -ErrorId 'SPListImport.TextFileNotTabDelimited*' -ExpectedMessage '*-Format csv*'
+        Get-PnPMockCall | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
+    }
+
     It 'fails on an unsupported source before any PnP cmdlet is called' {
         Register-PnPMock
         $xls = Join-Path $TestDrive 'data.xls'

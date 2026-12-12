@@ -121,9 +121,16 @@ with a list `Projects`, and the placeholder client ID
 - Put **one header row** above the data. Name the columns like the list's
   fields. The display name (`Due Date`) and the internal name (`DueDate`) both
   match, and so do variations such as `due_date`.
-- Use `.xlsx`, `.csv`, `.tsv`, `.json` or `.xml`. Save `.xls` and other
-  formats as `.xlsx` or `.csv` first. JSON and XML files need no header row
-  (see [JSON and XML files](#json-and-xml-files)).
+- Use `.xlsx`, `.csv`, `.tsv`, `.txt`, `.json` or `.xml`. Save `.xls` and
+  other formats as `.xlsx` or `.csv` first. JSON and XML files need no header
+  row (see [JSON and XML files](#json-and-xml-files)).
+- A `.txt` file is read as tab-delimited (Excel's "Text (Tab delimited)" and
+  "Unicode Text"). For a comma- or semicolon-delimited `.txt` file, add
+  `-Format csv`; without it the import stops and says so
+  ([details](docs/sources/tabular.md#txt-files)).
+
+  > **Changed:** `.txt` files used to need `-Format`. They are now read as
+  > tab-delimited by default; `-Format` still overrides.
 - For people, use **e-mail addresses** or login names, not display names
   (two people can have the same name).
 - Put several values for a multi-value field in one cell, separated by `;`.

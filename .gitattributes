@@ -13,6 +13,7 @@
 tests/Fixtures/tabular/bom-utf8.csv      -text
 tests/Fixtures/tabular/utf16-bom.csv     -text
 tests/Fixtures/tabular/windows-1252.csv  -text
+tests/Fixtures/tabular/unicode-text.txt  -text
 
 # Fixtures whose whitespace is the test input (trailing spaces in a header,
 # trailing blank lines, CRLF): exclude them from git's whitespace checks.
