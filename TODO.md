@@ -88,10 +88,9 @@ None open.
       decisions in SESSION_LOG part 27). Suggested order, smallest first;
       each is independent unless noted: `[spec]`
       1. ~~`add-txt-as-tsv-default`~~: archived 2026-12-12 (see Done).
-      2. ~~`add-suggestion-threshold-option`~~: implemented 2026-12-12 (see
+      2. ~~`add-suggestion-threshold-option`~~: archived 2026-12-12 (see Done).
+      3. ~~`add-profile-connection-settings`~~: implemented 2026-12-12 (see
          Done); archive after the PR is merged.
-      3. `add-profile-connection-settings`: profile `schemaVersion` 2 with a
-         non-secret `connection` object; `-SaveProfile` writes it.
       4. `add-report-retention`: opt-in `-ReportRetentionDays` /
          `-ReportRetentionRuns`. Archive only after `add-import-reporting`.
 - [ ] **Later (no CR yet):** `[spec]`
@@ -103,6 +102,25 @@ None open.
       - national clouds for `sharepoint-connection`
 
 ## Done
+
+- [x] **2026-12-12: Implemented `add-profile-connection-settings`** (8/8
+      tasks, no tenant needed). Profile `schemaVersion` 1 or 2; version 2
+      may contain `connection` (`clientId` GUID, `tenant`,
+      `certificateThumbprint` 40 hex, `certificatePath`, `deviceLogin`), at
+      most one sign-in method. Schema gate `if schemaVersion 1 then
+      connection: false` (failing `if` branches are filtered out of the
+      schema errors). Secret rule exempts exactly
+      `/connection/certificateThumbprint` and `/connection/certificatePath`.
+      Options: profile `connection.*` merges per key; a truthy sign-in method
+      parameter clears the profile's method, `-Connection` clears all
+      profile sign-in values. Relative `certificatePath` resolves against
+      the profile directory. `-SaveProfile` writes version 2 + `connection`
+      only when sign-in settings are set, never the password. New example
+      `profiles/example-unattended.json`. Docs: `docs/profiles.md`,
+      `docs/sharepoint-connection.md`, `docs/mapping.md`, README.
+
+- [x] **2026-12-12: Archived `add-suggestion-threshold-option`**
+      (`import-profiles` +1, `mapping-assistance` +1).
 
 - [x] **2026-12-12: Implemented `add-suggestion-threshold-option`** (4/4
       tasks, no tenant needed). `-SuggestionThreshold` /

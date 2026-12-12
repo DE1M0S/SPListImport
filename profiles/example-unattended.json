@@ -1,0 +1,14 @@
+{
+  "$schema": "../schemas/import-profile.schema.json",
+  "schemaVersion": 2,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": {
+    "path": "projects.xlsx"
+  },
+  "connection": {
+    "clientId": "00000000-0000-0000-0000-000000000001",
+    "tenant": "contoso.onmicrosoft.com",
+    "certificatePath": "import-app.pfx"
+  }
+}

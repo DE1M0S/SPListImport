@@ -313,9 +313,9 @@ data before you agree to write it.
 ### Saving the mapping as a profile (`-SaveProfile`)
 
 `-SaveProfile <path>` writes the site, the list, the source options you set
-(worksheet, header row, delimiter, encoding; not the source path) and the
-confirmed mapping (from the profile, `-Mapping` and the dialog) to an import
-profile. Use it with `-ProfilePath` for the next import of the same kind, and
+(worksheet, header row, delimiter, encoding; not the source path), the
+non-secret sign-in settings of the run and the confirmed mapping (from the
+profile, `-Mapping` and the dialog) to an import profile. Use it with `-ProfilePath` for the next import of the same kind, and
 no question is asked again:
 
 ```json
@@ -330,6 +330,31 @@ no question is asked again:
 }
 ```
 
-The profile never contains credentials, a client ID or a tenant. It is
+If the run used a client ID, a tenant or a sign-in method (certificate
+thumbprint, certificate file or device login), the profile gets
+`"schemaVersion": 2` and a `connection` object with them. A certificate file
+is saved with its full path. Otherwise, and always when the run used
+`-Connection`, the profile stays at version 1 without `connection`, so older
+versions of the tool can still read it:
+
+```json
+{
+  "schemaVersion": 2,
+  "siteUrl": "https://contoso.sharepoint.com/sites/Projects",
+  "listName": "Projects",
+  "connection": {
+    "clientId": "00000000-0000-0000-0000-000000000001",
+    "tenant": "contoso.onmicrosoft.com",
+    "certificatePath": "/data/weekly/import.pfx"
+  },
+  "mapping": {
+    "Responsible Persn": "ResponsiblePerson",
+    "Internal Notes": null
+  }
+}
+```
+
+The profile never contains a password, secret or token: the certificate
+password stays on the command line (`-CertificatePassword`). It is
 validated against the profile schema before it is written. Overwriting an
 existing file asks for confirmation; under `-WhatIf` nothing is written.

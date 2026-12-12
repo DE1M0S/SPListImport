@@ -47,6 +47,31 @@ Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/
 The importer never replaces your current PnP connection. It opens its own
 connections with `-ReturnConnection`.
 
+## Sign-in settings from a profile
+
+A version 2 import profile can hold the non-secret sign-in settings
+(`connection.clientId`, `connection.tenant` and one sign-in method), so a
+scheduled job needs only `-ProfilePath`. Details and an example:
+[profiles.md](profiles.md#sign-in-settings-version-2).
+
+```powershell
+# Unattended with a profile that names client ID, tenant and certificate file
+$password = Read-Host -AsSecureString 'Certificate password'   # or from a secret store
+Import-SPListData -ProfilePath ./weekly.json -CertificatePassword $password -Execute
+```
+
+When both the profile and the command line set something:
+
+| Setting | Result |
+|---|---|
+| `-ClientId` / `-Tenant` | each replaces the profile's value; the other keeps the profile's |
+| `-CertificateThumbprint`, `-CertificatePath` or `-DeviceLogin` | replaces the profile's sign-in method entirely |
+| `-Connection` | the profile's `connection` settings are ignored |
+| `-CertificatePassword` | command line only; a profile can never hold it |
+
+A relative `connection.certificatePath` is resolved against the profile's
+directory.
+
 ## The Entra ID app registration
 
 PnP PowerShell no longer has a shared multi-tenant app, so every sign-in
@@ -84,8 +109,10 @@ one step.
 - `-PersistLogin` (PnP's on-disk token cache) is never used, so every new
   PowerShell session signs in again.
 - `-CertificatePassword` accepts only a secure string, on the command line.
-- Import profiles cannot hold any authentication settings (see
-  [profiles.md](profiles.md)).
+- Import profiles hold at most the non-secret sign-in settings (client ID,
+  tenant, certificate thumbprint or file path, device login), and only in
+  version 2 (see [profiles.md](profiles.md#sign-in-settings-version-2)).
+  `-SaveProfile` writes the same settings, never the password.
 
 ## Permissions on the list
 
@@ -100,8 +127,8 @@ Errors that stop the run:
 | ErrorId | Cause |
 |---|---|
 | `SPListImport.SiteNotSupported` | not a SharePoint Online URL |
-| `SPListImport.ClientIdRequired` | no client ID and no existing connection |
-| `SPListImport.TenantRequired` | certificate sign-in without `-Tenant` |
+| `SPListImport.ClientIdRequired` | no client ID (`-ClientId` or profile) and no existing connection |
+| `SPListImport.TenantRequired` | certificate sign-in without a tenant (`-Tenant` or profile) |
 | `SPListImport.ListNotFound` | no list with that title, URL or ID on the site |
 | `SPListImport.ListIsLibrary` | the target is a document library |
 | `SPListImport.ListAccessDenied` | the list cannot be read with this connection |

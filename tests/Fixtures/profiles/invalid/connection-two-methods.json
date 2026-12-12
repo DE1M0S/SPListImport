@@ -1,0 +1,1 @@
+{ "schemaVersion": 2, "connection": { "certificateThumbprint": "0123456789ABCDEF0123456789ABCDEF01234567", "certificatePath": "app.pfx" } }

@@ -12,12 +12,21 @@
 
 $script:ImportProfileSchemaPath = [System.IO.Path]::GetFullPath(
     (Join-Path $PSScriptRoot '..' '..' 'schemas' 'import-profile.schema.json'))
-$script:SupportedProfileSchemaVersion = @(1)
+$script:SupportedProfileSchemaVersion = @(1, 2)
+# The first version that accepts the connection object (import-profiles).
+$script:ProfileConnectionSchemaVersion = 2
 $script:ImportProfileSchemaCache = $null
 
 # Key names that look like secrets (matched after removing non-alphanumerics,
 # so client_secret, api-key and ApiKey all match).
 $script:ProfileSecretKeyPattern = 'password|secret|token|credential|apikey|accesskey|privatekey|connectionstring|certificate'
+
+# The only keys that match the pattern but are allowed: non-secret sign-in
+# settings, at exactly these pointers (add-profile-connection-settings D2).
+$script:ProfileSecretKeyExemption = @('/connection/certificateThumbprint', '/connection/certificatePath')
+
+# Sign-in method keys of the connection object; at most one may be set.
+$script:ProfileSignInMethodKey = @('certificateThumbprint', 'certificatePath', 'deviceLogin')
 
 function Get-ImportProfileSchema {
     # Returns @{ Schema = [Json.Schema.JsonSchema]; Document = hashtable }, loaded once.
@@ -102,6 +111,7 @@ function Format-ImportProfileSchemaMessage {
             return "Must have at least $($SchemaNode['minLength']) characters."
         }
         'const' { return "Must be $($SchemaNode['const'])." }
+        'enum' { return "Must be one of: $(@($SchemaNode['enum']) -join ', ')." }
         'pattern' {
             if ($description) { return "Has an invalid format. Expected: $description" }
             return 'Has an invalid format.'
@@ -128,6 +138,8 @@ function Get-ImportProfileSchemaError {
         if (-not $detail.HasErrors) { continue }
         $instancePointer = $detail.InstanceLocation.ToString()
         $schemaPointer = $detail.EvaluationPath.ToString()
+        # A failing 'if' only selects the branch (the version gate); it is not an error.
+        if ($schemaPointer -match '^/if(/|$)') { continue }
         foreach ($key in $detail.Errors.Keys) {
             $keyword = $key
             if (-not $keyword -and $schemaPointer -match '/additionalProperties$') { $keyword = 'additionalProperties' }
@@ -158,7 +170,8 @@ function Get-ImportProfileSchemaError {
 }
 
 function Get-ImportProfileRuleError {
-    # Rule layer: secret-like keys, dryRun/execute, schemaVersion, culture, date formats.
+    # Rule layer: secret-like keys, dryRun/execute, schemaVersion, connection
+    # (version and sign-in method), culture, date formats.
     [CmdletBinding()]
     param([AllowNull()] $Instance)
 
@@ -202,11 +215,13 @@ function Get-ImportProfileRuleError {
                         Message = 'A profile cannot start or steer a resume. Use -ResumeFrom and -IncludeUnknown on ' +
                             'the command line; -IncludeUnknown states that you checked the list yourself. Remove this key.'
                     }
-                } elseif (-not $isUserData -and $normalized -match $script:ProfileSecretKeyPattern) {
+                } elseif (-not $isUserData -and $normalized -match $script:ProfileSecretKeyPattern -and
+                    $childPointer -cnotin $script:ProfileSecretKeyExemption) {
                     [pscustomobject]@{
                         Pointer = $childPointer
-                        Message = 'Secrets and authentication settings do not belong in a profile. Pass them on ' +
-                            'the command line (for example -ClientId, -CertificatePath) or use -Connection. Remove this key.'
+                        Message = 'Secrets do not belong in a profile. Pass them on the command line (a certificate ' +
+                            'password with -CertificatePassword as a secure string) or use -Connection. Non-secret sign-in ' +
+                            'settings go in the connection object of a version 2 profile. Remove this key.'
                     }
                 }
                 if (-not $isUserData) { $pending.Push(@{ Node = $node[$key]; Pointer = $childPointer }) }
@@ -214,6 +229,29 @@ function Get-ImportProfileRuleError {
         } elseif ($node -is [System.Collections.IList] -and $node -isnot [string]) {
             for ($i = 0; $i -lt $node.Count; $i++) {
                 $pending.Push(@{ Node = $node[$i]; Pointer = "$pointer/$i" })
+            }
+        }
+    }
+
+    # The connection object needs version 2 and names at most one sign-in method.
+    if ($Instance.Contains('connection')) {
+        $connection = $Instance['connection']
+        if ($isSupported -and $version -lt $script:ProfileConnectionSchemaVersion) {
+            [pscustomobject]@{
+                Pointer = '/connection'
+                Message = "Connection settings need schemaVersion $script:ProfileConnectionSchemaVersion. " +
+                    "Set `"schemaVersion`": $script:ProfileConnectionSchemaVersion, or remove this key."
+            }
+        } elseif ($connection -is [System.Collections.IDictionary]) {
+            $methods = @($script:ProfileSignInMethodKey | Where-Object {
+                    $connection.Contains($_) -and $null -ne $connection[$_] -and $connection[$_] -ne $false
+                })
+            if ($methods.Count -gt 1) {
+                [pscustomobject]@{
+                    Pointer = '/connection'
+                    Message = "Only one sign-in method may be set, but the profile sets $($methods -join ' and '). " +
+                        'Keep one of certificateThumbprint, certificatePath or deviceLogin.'
+                }
             }
         }
     }
@@ -327,7 +365,8 @@ function Read-ImportProfile {
     .SYNOPSIS
         Loads and validates an import profile. Throws ProfileNotFound or
         ProfileInvalid (with every error); returns the profile as a hashtable
-        with a relative source.path resolved against the profile directory.
+        with a relative source.path and connection.certificatePath resolved
+        against the profile directory.
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -359,12 +398,16 @@ function Read-ImportProfile {
 
     $importProfile = $text | ConvertFrom-Json -AsHashtable
 
-    # A relative source path is resolved against the profile's directory (design D6).
-    $source = $importProfile['source']
-    if ($source -is [System.Collections.IDictionary] -and $source['path'] -is [string] -and
-        -not [System.IO.Path]::IsPathRooted($source['path'])) {
-        $profileDirectory = Split-Path -Parent $resolved
-        $source['path'] = [System.IO.Path]::GetFullPath((Join-Path $profileDirectory $source['path']))
+    # Relative file paths are resolved against the profile's directory (design D6;
+    # add-profile-connection-settings D3).
+    $profileDirectory = Split-Path -Parent $resolved
+    foreach ($entry in @(@('source', 'path'), @('connection', 'certificatePath'))) {
+        $section = $importProfile[$entry[0]]
+        $key = $entry[1]
+        if ($section -is [System.Collections.IDictionary] -and $section[$key] -is [string] -and
+            -not [System.IO.Path]::IsPathRooted($section[$key])) {
+            $section[$key] = [System.IO.Path]::GetFullPath((Join-Path $profileDirectory $section[$key]))
+        }
     }
 
     $importProfile

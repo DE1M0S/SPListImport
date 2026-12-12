@@ -346,17 +346,39 @@ function Write-ImportPreview {
 # --- Save profile (D5) ---------------------------------------------------------
 
 function Get-ImportProfileDocument {
-    # The profile to save: schemaVersion, site, list, set source options
-    # (no path), and the manual mapping (ignored fields as null).
+    # The profile to save: schemaVersion, site, list, the non-secret sign-in
+    # settings, set source options (no path), and the manual mapping (ignored
+    # fields as null). Version 2 only when it writes connection settings, so
+    # other profiles stay readable by older versions
+    # (add-profile-connection-settings D4). Never reads the password.
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param([Parameter(Mandatory)] [hashtable] $Context)
     $options = $Context.Options
-    $document = [ordered]@{ schemaVersion = $script:SupportedProfileSchemaVersion[-1] }
+    $document = [ordered]@{ schemaVersion = 1 }
     $connection = Get-ObjectPropertyValue $options.connection 'connection'
     $site = if ($connection) { "$(Get-ObjectPropertyValue $connection 'Url')" } else { "$($options.siteUrl)" }
     if ($site) { $document.siteUrl = $site }
     if ($options.listName) { $document.listName = "$($options.listName)" }
+    if (-not $connection) {
+        $signIn = [ordered]@{}
+        foreach ($key in 'clientId', 'tenant') {
+            $value = Get-ObjectPropertyValue $options.connection $key
+            if ($value) { $signIn[$key] = "$value" }
+        }
+        switch (Get-ImportAuthenticationMethod $options.connection) {
+            'CertificateThumbprint' { $signIn.certificateThumbprint = "$($options.connection.certificateThumbprint)" }
+            'CertificateFile' {
+                $signIn.certificatePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+                    "$($options.connection.certificatePath)")
+            }
+            'DeviceLogin' { $signIn.deviceLogin = $true }
+        }
+        if ($signIn.Count -gt 0) {
+            $document.schemaVersion = $script:ProfileConnectionSchemaVersion
+            $document.connection = $signIn
+        }
+    }
     $source = [ordered]@{}
     foreach ($key in 'format', 'worksheet', 'headerRow', 'delimiter', 'encoding', 'recordPath') {
         $value = Get-ObjectPropertyValue $options.source $key

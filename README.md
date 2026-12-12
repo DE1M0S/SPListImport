@@ -341,7 +341,7 @@ Import-SPListData -ResumeFrom ./reports/20261209T143012Z-7f3a.report.json -Clien
 
 ### Save the settings of a recurring import in a profile
 
-An import profile is a JSON file with everything except credentials:
+An import profile is a JSON file with everything except secrets:
 
 ```json
 {
@@ -368,9 +368,12 @@ Import-SPListData -ProfilePath ./profiles/weekly.json -ClientId $app -Execute   
 - `source.path` is relative to the profile's own folder.
 - A profile **cannot** start a real import. Only `-Execute` on the command
   line can.
-- A profile **cannot** hold passwords, secrets, tokens, certificates or even
-  the client ID. Such keys are rejected, so profiles are safe to share and to
-  keep in version control.
+- A profile **cannot** hold passwords, secrets or tokens. Such keys are
+  rejected, so profiles are safe to share and to keep in version control.
+- A version 2 profile (`"schemaVersion": 2`) can hold the non-secret sign-in
+  settings in `connection`: client ID, tenant, and a certificate thumbprint,
+  certificate file or device login ([details](docs/profiles.md#sign-in-settings-version-2)).
+  `-SaveProfile` writes them too.
 - With the `$schema` line, VS Code checks the file and completes key names
   while you type.
 
@@ -386,6 +389,15 @@ Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false `
     -ClientId $app -Tenant contoso.onmicrosoft.com -CertificatePath ./import-app.pfx `
     -CertificatePassword (Get-Secret ImportCertPassword)
 ```
+
+With a version 2 profile that names the client ID, tenant and certificate
+([example](profiles/example-unattended.json)), the command line shrinks to
+`-ProfilePath`, `-CertificatePassword`, `-Execute` and `-Confirm:$false`.
+
+> **Changed:** profiles used to reject every sign-in setting, including the
+> client ID. Version 2 profiles may now hold the non-secret ones; the
+> certificate password still never goes into a profile. Version 1 profiles
+> work as before.
 
 `-CertificatePassword` takes a `SecureString` only. `Get-Secret` comes from
 the SecretManagement module; any `SecureString` source works. On Windows,

@@ -36,21 +36,26 @@ Describe 'JsonSchema.Net contract' {
 }
 
 Describe 'Profile validation' {
-    It 'accepts the valid fixture <_>' -ForEach @('minimal.json', 'full.json', 'mapping-null.json', 'token-column.json') {
+    It 'accepts the valid fixture <_>' -ForEach @('minimal.json', 'full.json', 'mapping-null.json', 'token-column.json', 'connection-app-only.json', 'connection-device.json') {
         Get-FixtureError "valid/$_" | Should -BeNullOrEmpty
     }
 
     It 'rejects <File> at <Pointer>' -ForEach @(
-        @{ File = 'missing-version.json'; Pointer = '/schemaVersion'; Message = '*Missing schemaVersion. Supported versions: 1.*' }
-        @{ File = 'unsupported-version.json'; Pointer = '/schemaVersion'; Message = '*Supported versions: 1.*' }
+        @{ File = 'missing-version.json'; Pointer = '/schemaVersion'; Message = '*Missing schemaVersion. Supported versions: 1, 2.*' }
+        @{ File = 'unsupported-version.json'; Pointer = '/schemaVersion'; Message = '*Supported versions: 1, 2.*' }
         @{ File = 'unknown-key.json'; Pointer = '/worksheet'; Message = '*source.worksheet*' }
         @{ File = 'misspelled-batchsize.json'; Pointer = '/options/batchsize'; Message = "Unknown key 'batchsize'*" }
         @{ File = 'batchsize-zero.json'; Pointer = '/options/batchSize'; Message = 'Must be at least 1.' }
         @{ File = 'batchsize-1001.json'; Pointer = '/options/batchSize'; Message = 'Must be at most 1000.' }
         @{ File = 'suggestion-threshold-101.json'; Pointer = '/options/suggestionThreshold'; Message = 'Must be at most 100.' }
         @{ File = 'dryrun.json'; Pointer = '/options/dryRun'; Message = '*-Execute*' }
-        @{ File = 'client-secret.json'; Pointer = '/clientSecret'; Message = 'Secrets and authentication settings*' }
-        @{ File = 'nested-password.json'; Pointer = '/source/password'; Message = 'Secrets and authentication settings*' }
+        @{ File = 'client-secret.json'; Pointer = '/clientSecret'; Message = 'Secrets do not belong*' }
+        @{ File = 'nested-password.json'; Pointer = '/source/password'; Message = 'Secrets do not belong*' }
+        @{ File = 'options-certificate-path.json'; Pointer = '/options/certificatePath'; Message = 'Secrets do not belong*' }
+        @{ File = 'connection-certificate-password.json'; Pointer = '/connection/certificatePassword'; Message = '*-CertificatePassword*' }
+        @{ File = 'connection-in-v1.json'; Pointer = '/connection'; Message = '*need schemaVersion 2*' }
+        @{ File = 'connection-two-methods.json'; Pointer = '/connection'; Message = 'Only one sign-in method may be set*' }
+        @{ File = 'connection-bad-client-id.json'; Pointer = '/connection/clientId'; Message = '*GUID*' }
         @{ File = 'http-site-url.json'; Pointer = '/siteUrl'; Message = '*https*' }
         @{ File = 'unknown-culture.json'; Pointer = '/options/culture'; Message = 'Unknown culture*' }
         @{ File = 'invalid-date-format.json'; Pointer = '/options/dateFormats/1'; Message = '*date format*' }
@@ -68,7 +73,7 @@ Describe 'Profile validation' {
     }
 
     It 'never echoes a secret value' {
-        foreach ($file in 'client-secret.json', 'nested-password.json') {
+        foreach ($file in 'client-secret.json', 'nested-password.json', 'connection-certificate-password.json') {
             $record = InModuleScope SPListImport -Parameters @{ P = (Join-Path $script:ProfileFixtures "invalid/$file") } {
                 try { Read-ImportProfile -Path $P } catch { $_ }
             }
@@ -83,7 +88,7 @@ Describe 'Profile validation' {
         $json = '{ "schemaVersion": 1, "options": { "' + $_ + '": "x" } }'
         $errors = @(InModuleScope SPListImport -Parameters @{ J = $json } { Test-ImportProfileContent -Json $J })
         $errors.Count | Should -Be 1
-        $errors[0].Message | Should -BeLike 'Secrets and authentication settings*'
+        $errors[0].Message | Should -BeLike 'Secrets do not belong*'
     }
 
     It 'rejects dryRun at any level outside mapping, also in lookupKeyFields' {
@@ -199,13 +204,21 @@ Describe 'Invalid profile and SharePoint' {
 }
 
 Describe 'Documentation and example' {
-    It 'documents exactly profiles/example.json' {
+    It 'documents exactly <_>' -ForEach @('profiles/example.json', 'profiles/example-unattended.json') {
         $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
         $doc = Get-Content (Join-Path $repoRoot 'docs/profiles.md') -Raw
-        $match = [regex]::Match($doc, '<!-- example: profiles/example.json -->\r?\n```json\r?\n(?<json>.*?)```', 'Singleline')
+        $match = [regex]::Match($doc, "<!-- example: $([regex]::Escape($_)) -->\r?\n``````json\r?\n(?<json>.*?)``````", 'Singleline')
         $match.Success | Should -BeTrue
-        $example = Get-Content (Join-Path $repoRoot 'profiles/example.json') -Raw
+        $example = Get-Content (Join-Path $repoRoot $_) -Raw
         $match.Groups['json'].Value.Replace("`r`n", "`n") | Should -BeExactly $example.Replace("`r`n", "`n")
+    }
+
+    It 'resolves the unattended example certificate path against the profiles directory' {
+        $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
+        $path = Join-Path $repoRoot 'profiles/example-unattended.json'
+        $importProfile = InModuleScope SPListImport -Parameters @{ P = $path } { Read-ImportProfile -Path $P }
+        $importProfile.schemaVersion | Should -Be 2
+        $importProfile.connection.certificatePath | Should -Be (Join-Path $repoRoot 'profiles/import-app.pfx')
     }
 
     It 'loads the example profile without errors' {
