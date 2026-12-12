@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 26): add-nested-field-paths archived
+
+### Done
+
+- PR #33 (implementation) merged by the user. Archived
+  `add-nested-field-paths` with `npx --no-install openspec archive --yes` on
+  `chore/archive-add-nested-field-paths`; it moved to
+  `openspec/changes/archive/2026-12-12-add-nested-field-paths/`.
+- Main specs synced (totals + 9, ~ 3, - 2):
+  - `json-source`: + "Nested objects become path fields", "Arrays of
+    objects are not imported", "Skipped content where other records deliver
+    a field"; ~ "Field set across records"; - "Nested content is not
+    imported".
+  - `xml-source`: + "Nested elements become path fields", "Repeated nested
+    elements and mixed content are not imported", "Skipped content where
+    other records deliver a field", "Attributes below the record";
+    ~ "Fields from attributes", "Field set across records"; - "Nested
+    content is not imported".
+  - `source-adapters`: + "Field paths in hierarchical sources", "Field
+    paths are unique like field names".
+- No doc linked to the change's delta specs, so no link changes were
+  needed (the user docs already point at the main specs).
+
+### Checks
+
+- `npx --no-install openspec validate --specs --strict`: 9/9 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 853 passed,
+  OpenSpec 16/16).
+
+### Next
+
+- With the tenant: the integration tests and the archives waiting for them
+  (TODO P1). Without it: ask the user which "Later" idea to propose next
+  (TODO P2).
+
 ## 2026-12-11 (part 25): add-nested-field-paths implemented
 
 ### Done
