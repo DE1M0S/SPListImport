@@ -104,6 +104,11 @@ function Import-SPListData {
     .PARAMETER BatchSize
         Number of items per write batch, 1 to 1000. Default: 100.
 
+    .PARAMETER SuggestionThreshold
+        Minimum similarity in percent, 50 to 100, for a list field to be
+        suggested for an unmapped source column. Default: 75. Suggestions are
+        never applied without confirmation.
+
     .PARAMETER ContinueOnError
         Whether a failed record or batch lets the run continue. Default: $true.
 
@@ -272,6 +277,10 @@ function Import-SPListData {
         [hashtable] $LookupKeyFields,
 
         [string[]] $DuplicateCheckFields,
+
+        [ValidateScript({ $_ -ge 50 -and $_ -le 100 },
+            ErrorMessage = 'The suggestion threshold must be from 50 to 100 (percent); {0} is outside this range.')]
+        [int] $SuggestionThreshold,
 
         # Run options
         [switch] $Execute,

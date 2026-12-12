@@ -33,6 +33,7 @@ $script:ImportOptionMap = [ordered]@{
     ContinueOnError       = 'options.continueOnError'
     LookupKeyFields       = 'options.lookupKeyFields'
     DuplicateCheckFields  = 'options.duplicateCheckFields'
+    SuggestionThreshold   = 'options.suggestionThreshold'
 
     # Command line only: never read from a profile.
     Connection            = 'connection.connection'
@@ -87,6 +88,7 @@ function Get-ImportOptionDefault {
             continueOnError      = $true
             lookupKeyFields      = [ordered]@{}
             duplicateCheckFields = @()
+            suggestionThreshold  = 75     # percent, 50-100 (mapping-assistance)
         }
         connection = [ordered]@{
             connection            = $null

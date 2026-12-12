@@ -7,6 +7,43 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 29): txt archived, suggestion threshold implemented
+
+### Done
+
+- PR #36 merged by the user. On `feat/add-suggestion-threshold-option`,
+  first commit: archived `add-txt-as-tsv-default` (main spec
+  `tabular-sources` +1, ~1). Archive and implementation share one PR this
+  time to save a merge round; they are separate commits.
+- Applied `add-suggestion-threshold-option`: 4/4 tasks.
+  - `options.suggestionThreshold` (default 75) in the options object,
+    the profile schema and the report's effective options.
+  - `-SuggestionThreshold` uses `ValidateScript` with a custom
+    `ErrorMessage` instead of `ValidateRange`, because the spec requires the
+    error to name the allowed range and `ValidateRange` names only the
+    violated bound.
+  - `Get-ImportMappingSuggestion -Threshold` compares
+    `[int] [Math]::Round($score * 100)` with the threshold, the same rounding
+    the warnings and the dialog display (D1).
+- Tests (+9): fixed scores via a mocked `Get-ImportNameSimilarity` (76 %,
+  65 %, 74.6 % shown as 75 %, 74.4 %) at thresholds 75/90/60, the range
+  check, option precedence, profile fixtures (full with 85, invalid 101),
+  and engine runs (threshold 100 suppresses the warning, report records 75
+  and 100, 30 fails before connecting).
+- Docs: `docs/mapping.md` § Suggestions, `docs/profiles.md` table, README
+  (option and Changed note).
+
+### Checks
+
+- Unit tests: 873 passed (from 864).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 873, OpenSpec
+  19/19).
+
+### Next
+
+- After the merge: archive `add-suggestion-threshold-option`, then apply
+  `add-profile-connection-settings`.
+
 ## 2026-12-12 (part 28): add-txt-as-tsv-default implemented
 
 ### Done

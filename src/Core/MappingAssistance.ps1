@@ -11,7 +11,7 @@
 # Suggestions are never applied on their own: only a dialog answer or a manual
 # mapping changes the mapping.
 
-$script:MappingSuggestionThreshold = 0.75
+$script:MappingSuggestionDefaultThreshold = 75   # percent; option suggestionThreshold
 $script:MappingSuggestionLimit = 3
 $script:MappingUnresolvedOrigins = @('unmapped', 'ambiguous', 'conflict')
 $script:PreviewCellWidth = 40
@@ -132,14 +132,21 @@ function Get-ImportMappingSuggestion {
         For every unresolved source field, up to three available targets at or
         above the threshold, by score (descending), then display name and
         internal name. Fields without a suggestion are left out.
+        The threshold is a whole percentage (50-100) and is compared with the
+        score rounded as it is displayed, so a target shown as "75%" is
+        suggested at threshold 75 (change add-suggestion-threshold-option, D1).
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)] $Mapping, [AllowEmptyCollection()] [object[]] $Field = @())
+    param(
+        [Parameter(Mandatory)] $Mapping,
+        [AllowEmptyCollection()] [object[]] $Field = @(),
+        [ValidateRange(50, 100)] [int] $Threshold = $script:MappingSuggestionDefaultThreshold
+    )
     $available = @(Get-ImportAvailableTarget -Mapping $Mapping -Field $Field)
     foreach ($sourceField in Get-ImportUnresolvedSourceField -Mapping $Mapping) {
         $scored = foreach ($target in $available) {
             $score = Get-ImportNameSimilarity -SourceName $sourceField -Target $target
-            if ($score -ge $script:MappingSuggestionThreshold) {
+            if ([int] [Math]::Round($score * 100) -ge $Threshold) {
                 [pscustomobject]@{ InternalName = $target.InternalName; DisplayName = $target.DisplayName; Score = $score }
             }
         }

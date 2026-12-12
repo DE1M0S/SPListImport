@@ -87,10 +87,9 @@ None open.
 - [ ] **Apply the four proposed changes** (proposed 2026-12-12, user
       decisions in SESSION_LOG part 27). Suggested order, smallest first;
       each is independent unless noted: `[spec]`
-      1. ~~`add-txt-as-tsv-default`~~: implemented 2026-12-12 (see Done);
-         archive after the PR is merged.
-      2. `add-suggestion-threshold-option`: `-SuggestionThreshold` 50-100
-         (default 75), also `options.suggestionThreshold`.
+      1. ~~`add-txt-as-tsv-default`~~: archived 2026-12-12 (see Done).
+      2. ~~`add-suggestion-threshold-option`~~: implemented 2026-12-12 (see
+         Done); archive after the PR is merged.
       3. `add-profile-connection-settings`: profile `schemaVersion` 2 with a
          non-secret `connection` object; `-SaveProfile` writes it.
       4. `add-report-retention`: opt-in `-ReportRetentionDays` /
@@ -105,6 +104,15 @@ None open.
 
 ## Done
 
+- [x] **2026-12-12: Implemented `add-suggestion-threshold-option`** (4/4
+      tasks, no tenant needed). `-SuggestionThreshold` /
+      `options.suggestionThreshold`, whole percent 50-100, default 75,
+      compared with the rounded score as displayed (D1). Out-of-range values
+      fail before connecting (parameter message names "from 50 to 100";
+      profile schema min/max). The threshold is in the report's
+      `options.options`. Code `Get-ImportMappingSuggestion -Threshold` in
+      `src/Core/MappingAssistance.ps1`; docs `docs/mapping.md#suggestions`.
+
 - [x] **2026-12-12: Implemented `add-txt-as-tsv-default`** (4/4 tasks, no
       tenant needed). `.txt` is registered for the `tsv` adapter. A `.txt`
       file whose format comes from the extension, without `-Delimiter`,
@@ -112,6 +120,9 @@ None open.
       has `,` or `;` but no tab (before connecting). Code
       `src/Sources/SourceRegistry.ps1`, `Assert-TextFileTabDelimited` in
       `src/Sources/CsvSource.ps1`; docs `docs/sources/tabular.md#txt-files`.
+      Archived on 2026-12-12 to
+      `openspec/changes/archive/2026-12-12-add-txt-as-tsv-default/` (main spec
+      `tabular-sources` updated: +1, ~1).
 
 - [x] **2026-12-11: Implemented `add-nested-field-paths`** (11/11 tasks, no
       tenant needed). JSON objects and XML elements below a record become

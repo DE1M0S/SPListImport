@@ -23,6 +23,7 @@
     "batchSize": 1000,
     "continueOnError": false,
     "lookupKeyFields": { "Customer": "CustomerNumber" },
-    "duplicateCheckFields": ["Title", "DueDate"]
+    "duplicateCheckFields": ["Title", "DueDate"],
+    "suggestionThreshold": 85
   }
 }

@@ -225,7 +225,14 @@ Import-SPListData -Path ./projects.csv -SiteUrl $site -List Projects -ClientId $
     -InteractiveMapping -Preview -SaveProfile ./projects.profile.json
 ```
 
-See [Mapping assistance](docs/mapping.md#mapping-assistance).
+Fields need a similarity of at least 75 % to be suggested. Change it with
+`-SuggestionThreshold` (50 to 100), for example `-SuggestionThreshold 90` for
+fewer, closer suggestions. See
+[Mapping assistance](docs/mapping.md#mapping-assistance).
+
+> **Changed:** the threshold used to be fixed at 75 %. It is now compared
+> with the percentage as displayed, so a field shown as "75%" is always
+> suggested; before, a few such fields just below 75 % were not.
 
 ### Numbers and dates in local notation
 

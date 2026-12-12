@@ -30,6 +30,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 29): Suggestion threshold implemented
+
+- **Done:** archived `add-txt-as-tsv-default`; applied
+  `add-suggestion-threshold-option`, 4/4 tasks (`-SuggestionThreshold`
+  50-100, default 75). Pester 873 passed. Details in SESSION_LOG part 29.
+- **State of the tree:** `feat/add-suggestion-threshold-option` (archive
+  commit + feature commit), PR against `main`. The user merges.
+- **Next session should:** after the merge, archive the change, then apply
+  `add-profile-connection-settings` (TODO P2 order).
+
 ### 2026-12-12 (part 28): .txt read as TSV implemented
 
 - **Done:** `add-txt-as-tsv-default` applied, 4/4 tasks: `.txt` → `tsv`,

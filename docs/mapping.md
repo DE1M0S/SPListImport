@@ -203,6 +203,19 @@ fields with a similarity of at least 75 % are suggested, best first. Names
 shorter than four characters are only suggested when they are equal after
 normalization.
 
+The threshold can be changed with `-SuggestionThreshold` or the profile option
+`options.suggestionThreshold`: a whole percentage from 50 to 100, default 75.
+It is compared with the similarity as it is shown, so a field shown as "75%"
+is suggested at threshold 75. Raise it when similar column names (`Cost 1`,
+`Cost 2`) produce noise; lower it for heavily abbreviated headers. `100`
+suggests only names that are equal after normalization. The threshold used is
+recorded in the report's options.
+
+```powershell
+# Fewer, closer suggestions
+Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -SuggestionThreshold 90
+```
+
 A suggestion is never applied on its own. A dry run reports it as a warning
 and in the report (section `mappingSuggestions` and a note):
 

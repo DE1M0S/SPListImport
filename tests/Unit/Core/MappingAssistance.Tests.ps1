@@ -107,6 +107,48 @@ Describe 'Suggestions' {
     }
 }
 
+Describe 'Suggestion threshold (change add-suggestion-threshold-option)' {
+    BeforeAll {
+        # Fixed scores per target, so the threshold alone decides.
+        $script:scored = @(
+            New-Descriptor -InternalName 'A76'
+            New-Descriptor -InternalName 'B65'
+            New-Descriptor -InternalName 'C746'
+            New-Descriptor -InternalName 'D744'
+        )
+        Mock -ModuleName SPListImport Get-ImportNameSimilarity {
+            switch ($Target.InternalName) { 'A76' { 0.76 } 'B65' { 0.65 } 'C746' { 0.746 } 'D744' { 0.744 } }
+        }
+        function Get-Suggested([int] $Threshold, [object[]] $Field = $scored) {
+            $mapping = Get-Mapping @('Source column') $Field
+            $result = if ($Threshold) {
+                @(InModule { param($M, $F, $T) Get-ImportMappingSuggestion -Mapping $M -Field $F -Threshold $T } @($mapping, $Field, $Threshold))
+            } else {
+                Get-Suggestion $mapping $Field
+            }
+            @($result | ForEach-Object { $_.Suggestions.InternalName })
+        }
+    }
+
+    It 'uses 75 by default: 76 % and a score shown as 75 % are suggested, 74 % is not' {
+        Get-Suggested | Should -Be @('A76', 'C746')
+    }
+
+    It 'suggests nothing at 76 % with threshold 90' {
+        Get-Suggested 90 | Should -BeNullOrEmpty
+    }
+
+    It 'suggests 65 % with threshold 60' {
+        Get-Suggested 60 -Field @($scored | Where-Object InternalName -In 'B65', 'D744') | Should -Be @('D744', 'B65')
+        Get-Suggested 75 -Field @($scored | Where-Object InternalName -EQ 'B65') | Should -BeNullOrEmpty
+    }
+
+    It 'rejects a threshold outside 50-100' {
+        { Get-Suggested 49 } | Should -Throw
+        { Get-Suggested 101 } | Should -Throw
+    }
+}
+
 Describe 'Dialog logic with a scripted prompt (D2, D3)' {
     BeforeAll {
         $script:source = @('Title', 'Responsible Persn', 'Faellig am', 'Proj. Lead', 'Internal Notes', 'Comment')
@@ -201,6 +243,25 @@ Describe 'Import-SPListData with mapping assistance' {
             @($report.options.mapping.PSObject.Properties).Count | Should -Be 0
             Test-Json -Json (Get-Content -Raw $result.ReportPath) -SchemaFile (Join-Path $RepoRoot 'schemas/import-report.schema.json') | Should -BeTrue
             Should -Invoke -ModuleName SPListImport Read-ImportMappingDecision -Times 0 -Exactly
+        }
+
+        It 'suggests nothing with -SuggestionThreshold 100 and records the threshold in the report' {
+            $warnings = $null
+            $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -SuggestionThreshold 100 -WarningVariable warnings 3>$null 6>$null
+            @($warnings | Where-Object { "$_" -like 'mapping-suggestion:*' }).Count | Should -Be 0
+            $report = Get-Content -Raw $result.ReportPath | ConvertFrom-Json
+            $report.options.options.suggestionThreshold | Should -Be 100
+        }
+
+        It 'records the default threshold 75 in the report' {
+            $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports 3>$null 6>$null
+            (Get-Content -Raw $result.ReportPath | ConvertFrom-Json).options.options.suggestionThreshold | Should -Be 75
+        }
+
+        It 'rejects -SuggestionThreshold 30 before connecting, naming the range' {
+            { Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -SuggestionThreshold 30 } |
+                Should -Throw -ExpectedMessage '*from 50 to 100*'
+            Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
         }
 
         It 'leaves the mapping result identical to the mapping engine without suggestions' {
