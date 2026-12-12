@@ -99,8 +99,11 @@ you checked the list, and no profile can set that switch (tested in
 - Profiles: keys that look like secrets (`password`, `secret`, `token`,
   `credential`, `apiKey`, `accessKey`, `privateKey`, `connectionString`,
   `certificate…`, at any level, ignoring case and `_`/`-`) are rejected. The
-  error names the key's path, never its value. Authentication settings belong
-  on the command line ([SharePoint connection](sharepoint-connection.md)).
+  error names the key's path, never its value. The only exceptions are
+  `connection.certificateThumbprint` and `connection.certificatePath` in a
+  version 2 profile: non-secret sign-in settings
+  ([profiles](profiles.md#sign-in-settings-version-2)). The certificate
+  password belongs on the command line ([SharePoint connection](sharepoint-connection.md)).
 - Reports record the authentication method by name only; connection settings
   are never copied into them ([reports](reports.md#privacy)).
 - Console output never contains the certificate password or tokens.

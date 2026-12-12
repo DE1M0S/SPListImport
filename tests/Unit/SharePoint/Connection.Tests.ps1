@@ -10,6 +10,12 @@ BeforeAll {
         @{ Options = $options; Connection = $null; AuthenticationMethod = $null; Schema = $null; Records = [System.Collections.Generic.List[object]]::new() }
     }
 
+    function New-ProfileTestContext([hashtable] $Connection, [hashtable] $Bound = @{}) {
+        $importProfile = @{ schemaVersion = 2; siteUrl = $script:siteUrl; listName = 'Projects'; connection = $Connection }
+        $options = & (Get-Module SPListImport) { param($B, $P) Get-ImportOption -BoundParameters $B -ImportProfile $P } $Bound $importProfile
+        @{ Options = $options; Connection = $null; AuthenticationMethod = $null; Schema = $null; Records = [System.Collections.Generic.List[object]]::new() }
+    }
+
     function Invoke-Connect([hashtable] $Context) {
         & (Get-Module SPListImport) { param($C) Connect-ImportTarget -Context $C } $Context
     }
@@ -155,6 +161,59 @@ Describe 'Connection resolution' {
         { Invoke-Connect (New-TestContext) } |
             Should -Throw -ErrorId 'SPListImport.ClientIdRequired' -ExpectedMessage '*Entra ID app registration*'
         Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
+    }
+
+    It 'signs in app-only with the client ID, tenant and thumbprint of a version 2 profile' {
+        Register-PnPMock
+        $context = New-ProfileTestContext @{
+            clientId = $clientId; tenant = 'contoso.onmicrosoft.com'; certificateThumbprint = '0123456789ABCDEF0123456789ABCDEF01234567'
+        }
+        $null = Invoke-Connect $context
+        $call = (Get-PnPMockCall -Command 'Connect-PnPOnline').Parameters
+        $call.ClientId | Should -Be $clientId
+        $call.Tenant | Should -Be 'contoso.onmicrosoft.com'
+        $call.Thumbprint | Should -Be '0123456789ABCDEF0123456789ABCDEF01234567'
+        $call.Keys | Should -Not -Contain 'Interactive'
+        $context.AuthenticationMethod | Should -Be 'CertificateThumbprint'
+    }
+
+    It 'signs in with device login instead of the profile certificate when -DeviceLogin is passed' {
+        Register-PnPMock
+        $context = New-ProfileTestContext @{
+            clientId = $clientId; tenant = 'contoso.onmicrosoft.com'; certificateThumbprint = '0123456789ABCDEF0123456789ABCDEF01234567'
+        } @{ DeviceLogin = [switch] $true }
+        $null = Invoke-Connect $context
+        $call = (Get-PnPMockCall -Command 'Connect-PnPOnline').Parameters
+        $call.DeviceLogin | Should -BeTrue
+        $call.Keys | Should -Not -Contain 'Thumbprint'
+        $context.AuthenticationMethod | Should -Be 'DeviceLogin'
+    }
+
+    It 'uses a passed connection and never signs in with the profile settings' {
+        Register-PnPMock
+        $connection = New-PnPMockConnection -Url $siteUrl
+        $context = New-ProfileTestContext @{ clientId = $clientId; deviceLogin = $true } @{ Connection = $connection }
+        $result = Invoke-Connect $context
+        [object]::ReferenceEquals($result, $connection) | Should -BeTrue
+        Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
+    }
+
+    It 'signs in unattended from a version 2 profile file through Import-SPListData' {
+        Register-PnPMock
+        $profilePath = Join-Path $TestDrive 'unattended.json'
+        @{
+            schemaVersion = 2; siteUrl = $siteUrl; listName = 'Projects'
+            connection    = @{ clientId = $clientId; tenant = 'contoso.onmicrosoft.com'; certificatePath = 'import.pfx' }
+        } | ConvertTo-Json | Set-Content $profilePath
+        $source = Join-Path $TestDrive 'u.csv'
+        "Title`nA" | Set-Content $source
+
+        $null = try { Import-SPListData -ProfilePath $profilePath -Path $source -ReportDirectory (Join-Path $TestDrive 'r') 3>$null 6>$null } catch { }
+
+        $call = (Get-PnPMockCall -Command 'Connect-PnPOnline').Parameters
+        $call.ClientId | Should -Be $clientId
+        $call.CertificatePath | Should -Be (Join-Path $TestDrive 'import.pfx')
+        $call.Keys | Should -Not -Contain 'Interactive'
     }
 
     It 'rejects a profile with a secret before connecting, naming the key but not the value' {

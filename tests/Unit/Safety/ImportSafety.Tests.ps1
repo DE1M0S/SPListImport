@@ -284,8 +284,9 @@ Describe 'No secrets in profiles' {
     It 'rejects <Key> without echoing its value anywhere' -ForEach @(
         @{ Key = 'dryRun'; Json = '"dryRun": false'; Expected = '*cannot switch the dry run on or off*-Execute*'; Secret = $null }
         @{ Key = 'execute'; Json = '"options": { "execute": true }'; Expected = '*cannot switch the dry run on or off*-Execute*'; Secret = $null }
-        @{ Key = 'clientSecret'; Json = '"clientSecret": "FICTIONAL-SECRET-9f3"'; Expected = '*/clientSecret*Secrets and authentication settings do not belong in a profile*'; Secret = 'FICTIONAL-SECRET-9f3' }
+        @{ Key = 'clientSecret'; Json = '"clientSecret": "FICTIONAL-SECRET-9f3"'; Expected = '*/clientSecret*Secrets do not belong in a profile*'; Secret = 'FICTIONAL-SECRET-9f3' }
         @{ Key = 'privateKey (nested)'; Json = '"options": { "advanced": { "privateKey": "FICTIONAL-KEY-77a" } }'; Expected = '*/options/advanced/privateKey*'; Secret = 'FICTIONAL-KEY-77a' }
+        @{ Key = 'connection.certificatePassword'; Json = '"connection": { "certificatePassword": "FICTIONAL-CERT-PW-5d2" }'; Expected = '*/connection/certificatePassword*-CertificatePassword*'; Secret = 'FICTIONAL-CERT-PW-5d2' }
         @{ Key = 'access_key'; Json = '"access_key": "FICTIONAL-ACCESS-31c"'; Expected = '*/access_key*'; Secret = 'FICTIONAL-ACCESS-31c' }
     ) {
         Register-ListMock

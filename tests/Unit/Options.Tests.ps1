@@ -70,17 +70,18 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
         }
     }
 
-    It 'never reads run or connection settings from a profile' {
+    It 'never reads run settings, a connection object or a password from a profile' {
         InModuleScope SPListImport {
             $importProfile = @{
                 execute    = $true
                 run        = @{ execute = $true }
-                connection = @{ clientId = 'from-profile' }
+                connection = @{ connection = 'from-profile'; certificatePassword = 'FICTIONAL-SECRET' }
                 options    = @{ dryRun = $false; execute = $true }
             }
             $options = Get-ImportOption -BoundParameters @{} -ImportProfile $importProfile
             $options.run.execute | Should -BeFalse
-            $options.connection.clientId | Should -BeNullOrEmpty
+            $options.connection.connection | Should -BeNullOrEmpty
+            $options.connection.certificatePassword | Should -BeNullOrEmpty
         }
     }
 
@@ -93,7 +94,81 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
     }
 }
 
+Describe 'Sign-in settings from a profile (add-profile-connection-settings)' {
+    BeforeAll {
+        $script:ProfileSignIn = @{
+            schemaVersion = 2
+            connection    = @{
+                clientId              = '00000000-0000-0000-0000-000000000001'
+                tenant                = 'contoso.onmicrosoft.com'
+                certificateThumbprint = '0123456789ABCDEF0123456789ABCDEF01234567'
+            }
+        }
+    }
+
+    It 'takes clientId, tenant and the sign-in method from the profile' {
+        $options = InModuleScope SPListImport -Parameters @{ P = $ProfileSignIn } { Get-ImportOption -BoundParameters @{} -ImportProfile $P }
+        $options.connection.clientId | Should -Be '00000000-0000-0000-0000-000000000001'
+        $options.connection.tenant | Should -Be 'contoso.onmicrosoft.com'
+        $options.connection.certificateThumbprint | Should -Be '0123456789ABCDEF0123456789ABCDEF01234567'
+    }
+
+    It 'lets -ClientId and -Tenant each override the profile value' {
+        $options = InModuleScope SPListImport -Parameters @{ P = $ProfileSignIn } {
+            Get-ImportOption -BoundParameters @{ ClientId = '00000000-0000-0000-0000-000000000002' } -ImportProfile $P
+        }
+        $options.connection.clientId | Should -Be '00000000-0000-0000-0000-000000000002'
+        $options.connection.tenant | Should -Be 'contoso.onmicrosoft.com'
+        $options.connection.certificateThumbprint | Should -Be '0123456789ABCDEF0123456789ABCDEF01234567'
+    }
+
+    It 'replaces the profile sign-in method with <Name> from the command line' -ForEach @(
+        @{ Name = '-DeviceLogin'; Bound = @{ DeviceLogin = [switch] $true }; Method = 'DeviceLogin' }
+        @{ Name = '-CertificatePath'; Bound = @{ CertificatePath = '/certs/app.pfx' }; Method = 'CertificateFile' }
+    ) {
+        $options = InModuleScope SPListImport -Parameters @{ P = $ProfileSignIn; B = $Bound } {
+            Get-ImportOption -BoundParameters $B -ImportProfile $P
+        }
+        $options.connection.certificateThumbprint | Should -BeNullOrEmpty
+        InModuleScope SPListImport -Parameters @{ O = $options } { Get-ImportAuthenticationMethod $O.connection } | Should -Be $Method
+        $options.connection.clientId | Should -Be '00000000-0000-0000-0000-000000000001'
+    }
+
+    It 'keeps the profile sign-in method when -DeviceLogin:$false is passed' {
+        $options = InModuleScope SPListImport -Parameters @{ P = $ProfileSignIn } {
+            Get-ImportOption -BoundParameters @{ DeviceLogin = [switch] $false } -ImportProfile $P
+        }
+        $options.connection.certificateThumbprint | Should -Be '0123456789ABCDEF0123456789ABCDEF01234567'
+    }
+
+    It 'ignores every profile sign-in setting when a connection object is passed' {
+        $connection = [pscustomobject]@{ Url = 'https://contoso.sharepoint.com/sites/pmo' }
+        $options = InModuleScope SPListImport -Parameters @{ P = $ProfileSignIn; C = $connection } {
+            Get-ImportOption -BoundParameters @{ Connection = $C } -ImportProfile $P
+        }
+        $options.connection.clientId | Should -BeNullOrEmpty
+        $options.connection.tenant | Should -BeNullOrEmpty
+        $options.connection.certificateThumbprint | Should -BeNullOrEmpty
+        $options.connection.connection.Url | Should -Be 'https://contoso.sharepoint.com/sites/pmo'
+    }
+}
+
 Describe 'Read-ImportProfile' {
+    It 'resolves a relative certificate path against the profile directory, not the working directory' {
+        $directory = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'data/weekly')
+        $elsewhere = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'home/user')
+        $profilePath = Join-Path $directory 'profile.json'
+        '{ "schemaVersion": 2, "connection": { "certificatePath": "import.pfx" } }' | Set-Content $profilePath
+
+        Push-Location $elsewhere
+        try {
+            $importProfile = InModuleScope SPListImport -Parameters @{ P = $profilePath } { Read-ImportProfile -Path $P }
+        } finally {
+            Pop-Location
+        }
+        $importProfile.connection.certificatePath | Should -Be (Join-Path $directory.FullName 'import.pfx')
+    }
+
     It 'resolves a relative source path against the profile directory' {
         $directory = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'weekly')
         $profilePath = Join-Path $directory 'profile.json'

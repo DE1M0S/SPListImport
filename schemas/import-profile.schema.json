@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SPListImport import profile",
-  "description": "Reusable settings for a recurring import into an existing SharePoint Online list. No secrets, no authentication settings, no dry-run switch: a real import always needs the -Execute parameter. See docs/profiles.md.",
+  "description": "Reusable settings for a recurring import into an existing SharePoint Online list. No secrets and no dry-run switch: a real import always needs the -Execute parameter. Version 2 adds non-secret sign-in settings (connection). See docs/profiles.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion"],
@@ -11,8 +11,8 @@
       "type": "string"
     },
     "schemaVersion": {
-      "description": "Profile format version. Supported: 1.",
-      "const": 1
+      "description": "Profile format version. Supported: 1 and 2. Version 2 adds the connection object.",
+      "enum": [1, 2]
     },
     "siteUrl": {
       "description": "Absolute https URL of the SharePoint site, e.g. https://contoso.sharepoint.com/sites/pmo.",
@@ -63,6 +63,37 @@
           "description": "JSON: dot-separated property names to the record array, e.g. export.projects (default: the root array). XML: slash-separated element names from the root to the record elements, e.g. export/projects/project (default: the root's child elements).",
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "connection": {
+      "description": "Non-secret sign-in settings, schemaVersion 2 only. At most one sign-in method: certificateThumbprint, certificatePath or deviceLogin. Never a password, secret or token: pass the certificate password with -CertificatePassword.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clientId": {
+          "description": "Client ID (GUID) of the Entra ID app registration, e.g. 00000000-0000-0000-0000-000000000001.",
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "tenant": {
+          "description": "Tenant, e.g. contoso.onmicrosoft.com. Needed for certificate sign-in.",
+          "type": "string",
+          "minLength": 1
+        },
+        "certificateThumbprint": {
+          "description": "Thumbprint of a certificate in the certificate store: 40 hexadecimal characters.",
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{40}$"
+        },
+        "certificatePath": {
+          "description": "Certificate file (.pfx). A relative path is resolved against the directory of the profile file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "deviceLogin": {
+          "description": "Sign in with a device code instead of a browser window.",
+          "type": "boolean"
         }
       }
     },
@@ -119,5 +150,12 @@
         }
       }
     }
+  },
+  "if": {
+    "properties": { "schemaVersion": { "const": 1 } },
+    "required": ["schemaVersion"]
+  },
+  "then": {
+    "properties": { "connection": false }
   }
 }

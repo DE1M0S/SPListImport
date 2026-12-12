@@ -58,7 +58,7 @@ comes from the command line or from the defaults.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `schemaVersion` | `1` | required | profile format version |
+| `schemaVersion` | `1` or `2` | required | profile format version; `2` is needed for `connection` |
 | `siteUrl` | https URL | — | SharePoint site |
 | `listName` | string | — | target list (title or URL) |
 | `source.path` | string | — | source file; relative to the **profile's directory** |
@@ -77,6 +77,11 @@ comes from the command line or from the defaults.
 | `options.lookupKeyFields` | object | — | lookup field → field of the lookup list to match values against |
 | `options.duplicateCheckFields` | list of internal names | none | fields that identify an existing item |
 | `options.suggestionThreshold` | integer 50-100 | `75` | minimum similarity in percent for a mapping suggestion ([mapping](mapping.md#suggestions)) |
+| `connection.clientId` | GUID | — | version 2 only; client ID of the Entra ID app registration |
+| `connection.tenant` | string | — | version 2 only; e.g. `contoso.onmicrosoft.com`, needed for certificate sign-in |
+| `connection.certificateThumbprint` | 40 hex characters | — | version 2 only; certificate in the store (sign-in method) |
+| `connection.certificatePath` | string | — | version 2 only; certificate file, relative to the **profile's directory** (sign-in method) |
+| `connection.deviceLogin` | boolean | `false` | version 2 only; sign in with a device code (sign-in method) |
 
 Option names and defaults are defined here. What each option does is
 described by the stage that uses it (sources, conversion, resolvers,
@@ -123,29 +128,75 @@ A profile cannot turn a dry run into a real import, or the other way round.
 `execute` key anywhere outside `mapping` is an error that says so. See
 [safety](safety.md).
 
-## No secrets, no authentication settings
+## Sign-in settings (version 2)
+
+A version 2 profile can hold the **non-secret** sign-in settings, so an
+unattended job needs nothing but the profile (and, for a protected
+certificate file, the password). This is
+[`profiles/example-unattended.json`](../profiles/example-unattended.json):
+
+<!-- example: profiles/example-unattended.json -->
+```json
+{
+  "$schema": "../schemas/import-profile.schema.json",
+  "schemaVersion": 2,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": {
+    "path": "projects.xlsx"
+  },
+  "connection": {
+    "clientId": "00000000-0000-0000-0000-000000000001",
+    "tenant": "contoso.onmicrosoft.com",
+    "certificatePath": "import-app.pfx"
+  }
+}
+```
+
+- **May go in `connection`:** `clientId`, `tenant`, and at most **one**
+  sign-in method: `certificateThumbprint`, `certificatePath` or
+  `"deviceLogin": true`. Without a method, the sign-in is interactive.
+  Naming two methods is an error at `/connection`.
+- **Never goes in:** the certificate password, client secrets, tokens.
+  `"connection": { "certificatePassword": ... }` is rejected like any other
+  secret. Pass the password with `-CertificatePassword` (a secure string).
+- `connection` in a version 1 profile is an error that asks for
+  `"schemaVersion": 2`.
+- Command-line parameters win: `-ClientId` and `-Tenant` each replace the
+  profile's value, and a sign-in method on the command line
+  (`-CertificateThumbprint`, `-CertificatePath`, `-DeviceLogin`) replaces the
+  profile's method entirely. With `-Connection`, the profile's `connection`
+  settings are ignored. See [connecting](sharepoint-connection.md#sign-in-settings-from-a-profile).
+- A copied profile with `certificatePath` needs the certificate file next to
+  it (or at the absolute path). A missing file fails at sign-in.
+
+## No secrets
 
 Profiles are meant to be shared and kept in version control, so they never
-contain passwords, client secrets, tokens, certificates or other
-authentication settings (not even a client ID or tenant). Pass these on the
-command line (`-ClientId`, `-Tenant`, `-CertificatePath`, ...) or pass an
+contain passwords, client secrets, tokens or other secrets. Pass these on
+the command line (`-CertificatePassword` as a secure string) or pass an
 existing connection with `-Connection`.
 
 Any key outside `mapping` and `options.lookupKeyFields` whose name contains
 `password`, `secret`, `token`, `credential`, `apikey`, `accesskey`,
 `privatekey`, `connectionstring` or `certificate` is rejected with a dedicated message. Case and separators are
 ignored, so `client_secret` and `Api-Key` match too. The value is never
-shown. A source column named `Token` in `mapping` is fine.
+shown. A source column named `Token` in `mapping` is fine. The only
+exceptions are `certificateThumbprint` and `certificatePath` directly inside
+`connection` (version 2); the same names anywhere else, such as
+`options.certificatePath`, are rejected.
 
 ## Paths
 
-A relative `source.path` is resolved against the directory that contains the
-profile, not the current directory. A scheduled task can therefore start
-from anywhere:
+A relative `source.path` or `connection.certificatePath` is resolved against
+the directory that contains the profile, not the current directory. A
+scheduled task can therefore start from anywhere:
 
 ```text
 /data/weekly/profile.json   "source": { "path": "export.xlsx" }
 → reads /data/weekly/export.xlsx, also when started from /home/user
+/data/weekly/profile.json   "connection": { "certificatePath": "import.pfx" }
+→ signs in with /data/weekly/import.pfx
 ```
 
 Absolute paths are used as given.
@@ -166,8 +217,17 @@ turn it into a version 1 profile:
 ## Versions
 
 `schemaVersion` changes whenever the structure changes. Supported versions:
-1. A profile with another version is rejected, and the error names the
+1 and 2. A profile with another version is rejected, and the error names the
 supported versions.
+
+| Version | Adds |
+|---|---|
+| 1 | everything in the key table except `connection` |
+| 2 | the `connection` object; everything else as in version 1 |
+
+Version 1 profiles keep working unchanged; move to version 2 only to add
+`connection`. Older versions of the tool reject a version 2 profile with
+"Unsupported schemaVersion".
 
 ## Checks
 

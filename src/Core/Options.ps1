@@ -8,9 +8,11 @@
 # (mapping, lookupKeyFields) are merged key by key.
 #
 # The result is read-only and laid out like the import profile:
-#   siteUrl, listName, source.*, mapping, options.*
-# plus command-line-only sections:
-#   connection.*  (existing connection, authentication; never in profiles)
+#   siteUrl, listName, source.*, mapping, options.*, connection.*
+# where connection.connection and connection.certificatePassword come from the
+# command line only (a version 2 profile holds the non-secret sign-in
+# settings; add-profile-connection-settings D3), plus the command-line-only
+# section:
 #   run.*         (execute, profile path, report, assistance, resume)
 
 # Parameter name -> option path. Profile keys use the same paths
@@ -35,7 +37,8 @@ $script:ImportOptionMap = [ordered]@{
     DuplicateCheckFields  = 'options.duplicateCheckFields'
     SuggestionThreshold   = 'options.suggestionThreshold'
 
-    # Command line only: never read from a profile.
+    # Sign-in: from a version 2 profile or the command line, except the
+    # connection object and the password ($script:CommandLineOnlyOptionPaths).
     Connection            = 'connection.connection'
     ClientId              = 'connection.clientId'
     Tenant                = 'connection.tenant'
@@ -43,6 +46,8 @@ $script:ImportOptionMap = [ordered]@{
     CertificateThumbprint = 'connection.certificateThumbprint'
     CertificatePassword   = 'connection.certificatePassword'
     DeviceLogin           = 'connection.deviceLogin'
+
+    # Command line only: never read from a profile.
     Execute               = 'run.execute'
     ProfilePath           = 'run.profilePath'
     ReportDirectory       = 'run.reportDirectory'
@@ -60,7 +65,14 @@ $script:ImportOptionMap = [ordered]@{
 $script:MergedOptionPaths = @('mapping', 'options.lookupKeyFields')
 
 # Sections whose values may come from a profile.
-$script:ProfileSections = @('siteUrl', 'listName', 'source', 'mapping', 'options')
+$script:ProfileSections = @('siteUrl', 'listName', 'source', 'mapping', 'options', 'connection')
+
+# Option paths inside those sections that a profile can never set.
+$script:CommandLineOnlyOptionPaths = @('connection.connection', 'connection.certificatePassword')
+
+# Parameters that choose the sign-in method. One of them on the command line
+# replaces the profile's method entirely (add-profile-connection-settings D3).
+$script:SignInMethodParameters = @('CertificateThumbprint', 'CertificatePath', 'DeviceLogin')
 
 function Get-ImportOptionDefault {
     [CmdletBinding()]
@@ -229,11 +241,22 @@ function Get-ImportOption {
         foreach ($parameterName in $script:ImportOptionMap.Keys) {
             $optionPath = $script:ImportOptionMap[$parameterName]
             if ($optionPath.Split('.')[0] -notin $script:ProfileSections) { continue }
+            if ($optionPath -in $script:CommandLineOnlyOptionPaths) { continue }
             $entry = Get-ImportProfileValue -ImportProfile $ImportProfile -OptionPath $optionPath
             if ($entry.Found) {
                 Set-ImportOptionValue -Tree $tree -OptionPath $optionPath -Value $entry.Value
             }
         }
+
+        # A passed connection ignores the profile's sign-in settings; a sign-in
+        # method on the command line replaces the profile's method.
+        $defaults = (Get-ImportOptionDefault).connection
+        $cleared = if ($BoundParameters.ContainsKey('Connection')) {
+            'clientId', 'tenant', 'certificateThumbprint', 'certificatePath', 'deviceLogin'
+        } elseif (@($script:SignInMethodParameters | Where-Object { $BoundParameters.ContainsKey($_) -and $BoundParameters[$_] }).Count -gt 0) {
+            'certificateThumbprint', 'certificatePath', 'deviceLogin'
+        }
+        foreach ($key in $cleared) { $tree.connection[$key] = $defaults[$key] }
     }
 
     # Where each manual mapping comes from, for the mapping table (column-mapping).

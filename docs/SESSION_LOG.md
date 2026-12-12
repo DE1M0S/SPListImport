@@ -7,6 +7,62 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 30): threshold archived, profile connection settings implemented
+
+### Done
+
+- PR #37 merged by the user. On `feat/add-profile-connection-settings`,
+  first commit: archived `add-suggestion-threshold-option`
+  (`import-profiles` +1, `mapping-assistance` +1).
+- Applied `add-profile-connection-settings`: 8/8 tasks.
+  - Schema: `schemaVersion` `enum [1, 2]`, `connection` object (D1, D5),
+    top-level `if {schemaVersion: const 1} then {properties: {connection:
+    false}}` so the gate error lands at `/connection`. JsonSchema.Net list
+    output also reports the failing `if` branch ("Must be 1" at
+    `/schemaVersion` for every version 2 profile); errors whose evaluation
+    path starts with `/if` are now skipped. Added an `enum` message.
+  - Rule layer: supported versions 1, 2; "Connection settings need
+    schemaVersion 2" at `/connection`; one-sign-in-method check (only for
+    version 2, so the version message wins); exact-pointer exemptions (D2).
+    The secret message now reads "Secrets do not belong in a profile ..."
+    and names `-CertificatePassword` and the version 2 `connection` object.
+  - `Read-ImportProfile` resolves a relative `connection.certificatePath`
+    like `source.path`.
+  - Options (D3): `connection` joined `$script:ProfileSections`;
+    `connection.connection` and `connection.certificatePassword` are never
+    read from a profile. Decision beyond the design: `-DeviceLogin:$false`
+    does not count as a command-line method (only truthy values clear the
+    profile's method), so it cannot silently drop a profile certificate.
+  - Save (D4): `Get-ImportProfileDocument` writes `connection` (client ID,
+    tenant, the method chosen by `Get-ImportAuthenticationMethod`, the full
+    certificate path) and version 2 only when something is set and no
+    connection object was passed.
+  - `ClientIdRequired` / `TenantRequired` messages mention the profile keys.
+- New example `profiles/example-unattended.json` (validated by
+  `Test-ImportProfiles`); the docs test now checks every
+  `<!-- example: ... -->` block in `docs/profiles.md` against its file.
+- Tests (+23): profile fixtures (2 valid, 5 invalid, unsupported version
+  now 3), option precedence (profile values, per-key override, method
+  replacement, `-DeviceLogin:$false`, `-Connection`), relative certificate
+  path, mocked sign-in (profile thumbprint, device login override, passed
+  connection, end-to-end certificate file from a profile file), save
+  (version 1 without sign-in settings, version 2 with full certificate
+  path and no password, version 1 with `-Connection`), safety row for
+  `connection.certificatePassword`.
+- Docs: `docs/profiles.md` (sign-in settings, no secrets, paths,
+  versions), `docs/sharepoint-connection.md` (precedence table),
+  `docs/mapping.md` (`-SaveProfile`), README (bullets, Changed note).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 896 from 873,
+  OpenSpec 18/18, profiles valid/invalid as expected).
+
+### Next
+
+- After the merge: archive `add-profile-connection-settings`, then apply
+  `add-report-retention` (archive it only after `add-import-reporting`).
+
 ## 2026-12-12 (part 29): txt archived, suggestion threshold implemented
 
 ### Done

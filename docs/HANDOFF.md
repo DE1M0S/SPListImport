@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 30): Profile connection settings implemented
+
+- **Done:** archived `add-suggestion-threshold-option`; applied
+  `add-profile-connection-settings`, 8/8 tasks (profile `schemaVersion` 2
+  with a non-secret `connection` object; `-SaveProfile` writes it).
+  Pester 896 passed. Details in SESSION_LOG part 30.
+- **State of the tree:** `feat/add-profile-connection-settings` (archive
+  commit + feature commit), PR against `main`. The user merges.
+- **Next session should:** after the merge, archive the change, then apply
+  `add-report-retention` (archive that one only after
+  `add-import-reporting`).
+
 ### 2026-12-12 (part 29): Suggestion threshold implemented
 
 - **Done:** archived `add-txt-as-tsv-default`; applied

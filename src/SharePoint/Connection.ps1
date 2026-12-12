@@ -105,12 +105,13 @@ function Connect-ImportTarget {
     if (-not $connectionOptions.clientId) {
         throw (New-ImportError -Name 'ClientIdRequired' -Category InvalidArgument -TargetObject $options.siteUrl `
                 -Message ('Signing in to SharePoint Online needs the client ID of an Entra ID app registration ' +
-                '(-ClientId), or an existing connection (-Connection, or Connect-PnPOnline to the same site ' +
+                '(-ClientId or profile connection.clientId), or an existing connection (-Connection, or Connect-PnPOnline to the same site ' +
                 'beforehand). See docs/sharepoint-connection.md.'))
     }
     if ($method -in 'CertificateThumbprint', 'CertificateFile' -and -not $connectionOptions.tenant) {
         throw (New-ImportError -Name 'TenantRequired' -Category InvalidArgument -TargetObject $options.siteUrl `
-                -Message 'App-only sign-in with a certificate needs the tenant (-Tenant, e.g. contoso.onmicrosoft.com).')
+                -Message ('App-only sign-in with a certificate needs the tenant (-Tenant or profile ' +
+                'connection.tenant, e.g. contoso.onmicrosoft.com).'))
     }
 
     $connect = @{

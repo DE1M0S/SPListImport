@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../schemas/import-profile.schema.json",
+  "schemaVersion": 2,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "connection": {
+    "clientId": "00000000-0000-0000-0000-000000000001",
+    "deviceLogin": true
+  }
+}

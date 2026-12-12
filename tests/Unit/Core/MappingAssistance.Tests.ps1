@@ -372,10 +372,9 @@ try { Import-SPListData -Path './does-not-exist.csv' -SiteUrl '$siteUrl' -List '
             $script:profilePath = Join-Path $TestDrive "projects-$([guid]::NewGuid()).profile.json"
         }
 
-        It 'writes the site, list, source options and confirmed mapping, and no secrets' {
+        It 'writes the site, list, source options and confirmed mapping as version 1 when there are no sign-in settings' {
             $null = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -InteractiveMapping `
-                -Delimiter ',' -ClientId '00000000-0000-0000-0000-000000000001' -Tenant 'contoso.onmicrosoft.com' `
-                -SaveProfile $profilePath 3>$null 6>$null
+                -Delimiter ',' -SaveProfile $profilePath 3>$null 6>$null
             $text = Get-Content -Raw -LiteralPath $profilePath
             $expected = [ordered]@{
                 schemaVersion = 1
@@ -387,6 +386,36 @@ try { Import-SPListData -Path './does-not-exist.csv' -SiteUrl '$siteUrl' -List '
             $text | Should -Be ((ConvertTo-Json $expected -Depth 5) + "`n")
             [System.IO.File]::ReadAllBytes($profilePath)[0] | Should -Not -Be 0xEF   # no BOM
             $text | Should -Not -Match '(?i)password|secret|token|credential|certificate|clientId|tenant'
+        }
+
+        It 'writes version 2 with client ID, tenant and the full certificate path, and never the password' {
+            Push-Location $TestDrive
+            try {
+                $password = ConvertTo-SecureString 'FICTIONAL-CERT-PASSWORD-8e1' -AsPlainText -Force
+                $null = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -ReportDirectory $reports -InteractiveMapping `
+                    -ClientId '00000000-0000-0000-0000-000000000001' -Tenant 'contoso.onmicrosoft.com' `
+                    -CertificatePath 'certs/import.pfx' -CertificatePassword $password -SaveProfile $profilePath 3>$null 6>$null
+            } finally {
+                Pop-Location
+            }
+            $text = Get-Content -Raw -LiteralPath $profilePath
+            $saved = $text | ConvertFrom-Json -AsHashtable
+            $saved.schemaVersion | Should -Be 2
+            $saved.connection.Keys | Sort-Object | Should -Be @('certificatePath', 'clientId', 'tenant')
+            $saved.connection.clientId | Should -Be '00000000-0000-0000-0000-000000000001'
+            $saved.connection.tenant | Should -Be 'contoso.onmicrosoft.com'
+            $saved.connection.certificatePath | Should -Be (Join-Path $TestDrive 'certs/import.pfx')
+            $text | Should -Not -Match '(?i)password|secret|token|FICTIONAL'
+            @(InModuleScope SPListImport -Parameters @{ P = $profilePath } { Test-ImportProfile -Path $P }) | Should -BeNullOrEmpty
+        }
+
+        It 'writes version 1 without connection settings when an existing connection object was used' {
+            $null = Import-SPListData -Path $source -Connection (New-PnPMockConnection -Url $siteUrl) -List 'Projects' `
+                -ReportDirectory $reports -InteractiveMapping -SaveProfile $profilePath 3>$null 6>$null
+            $saved = Get-Content -Raw -LiteralPath $profilePath | ConvertFrom-Json -AsHashtable
+            $saved.schemaVersion | Should -Be 1
+            $saved.Keys | Should -Not -Contain 'connection'
+            $saved.siteUrl | Should -Be $siteUrl
         }
 
         It 'leaves an existing file unchanged when the overwrite is not confirmed' {
