@@ -72,7 +72,7 @@ function Get-ImportReportOption {
         }
     }
     $settings = [ordered]@{}
-    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields') {
+    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'suggestionThreshold') {
         $settings[$key] = Copy-ImportReportData (Get-ObjectPropertyValue $options.options $key)
     }
     $run = [ordered]@{}

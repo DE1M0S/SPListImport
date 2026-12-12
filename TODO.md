@@ -88,8 +88,8 @@ None open.
       decisions in SESSION_LOG part 27). Suggested order, smallest first;
       each is independent unless noted: `[spec]`
       1. ~~`add-txt-as-tsv-default`~~: archived 2026-12-12 (see Done).
-      2. `add-suggestion-threshold-option`: `-SuggestionThreshold` 50-100
-         (default 75), also `options.suggestionThreshold`.
+      2. ~~`add-suggestion-threshold-option`~~: implemented 2026-12-12 (see
+         Done); archive after the PR is merged.
       3. `add-profile-connection-settings`: profile `schemaVersion` 2 with a
          non-secret `connection` object; `-SaveProfile` writes it.
       4. `add-report-retention`: opt-in `-ReportRetentionDays` /
@@ -103,6 +103,15 @@ None open.
       - national clouds for `sharepoint-connection`
 
 ## Done
+
+- [x] **2026-12-12: Implemented `add-suggestion-threshold-option`** (4/4
+      tasks, no tenant needed). `-SuggestionThreshold` /
+      `options.suggestionThreshold`, whole percent 50-100, default 75,
+      compared with the rounded score as displayed (D1). Out-of-range values
+      fail before connecting (parameter message names "from 50 to 100";
+      profile schema min/max). The threshold is in the report's
+      `options.options`. Code `Get-ImportMappingSuggestion -Threshold` in
+      `src/Core/MappingAssistance.ps1`; docs `docs/mapping.md#suggestions`.
 
 - [x] **2026-12-12: Implemented `add-txt-as-tsv-default`** (4/4 tasks, no
       tenant needed). `.txt` is registered for the `tsv` adapter. A `.txt`

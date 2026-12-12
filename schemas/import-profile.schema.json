@@ -110,6 +110,12 @@
           "description": "Target field internal names that identify an existing item. Default: none.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
+        },
+        "suggestionThreshold": {
+          "description": "Minimum similarity in percent for a mapping suggestion, 50-100. Default: 75.",
+          "type": "integer",
+          "minimum": 50,
+          "maximum": 100
         }
       }
     }

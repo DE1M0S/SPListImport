@@ -76,6 +76,7 @@ comes from the command line or from the defaults.
 | `options.continueOnError` | boolean | `true` | go on after a failed record or batch |
 | `options.lookupKeyFields` | object | — | lookup field → field of the lookup list to match values against |
 | `options.duplicateCheckFields` | list of internal names | none | fields that identify an existing item |
+| `options.suggestionThreshold` | integer 50-100 | `75` | minimum similarity in percent for a mapping suggestion ([mapping](mapping.md#suggestions)) |
 
 Option names and defaults are defined here. What each option does is
 described by the stage that uses it (sources, conversion, resolvers,

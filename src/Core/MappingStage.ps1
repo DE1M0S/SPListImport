@@ -50,7 +50,7 @@ function Invoke-ImportMapping {
     # manual mappings and go through the same validation. Parameter and
     # profile mappings are never asked about, so they keep precedence.
     if ($options.run.interactiveMapping -and -not $mapping.HasRunErrors -and @(Get-ImportUnresolvedSourceField -Mapping $mapping).Count -gt 0) {
-        $suggestions = @(Get-ImportMappingSuggestion -Mapping $mapping -Field $fields)
+        $suggestions = @(Get-ImportMappingSuggestion -Mapping $mapping -Field $fields -Threshold $options.options.suggestionThreshold)
         $answers = Invoke-ImportMappingDialog -Mapping $mapping -Field $fields -Suggestion $suggestions `
             -PromptFunction { param($Request) Read-ImportMappingDecision -Request $Request }
         foreach ($key in $answers.Keys) {
@@ -63,7 +63,7 @@ function Invoke-ImportMapping {
     $Context.Mapping = $mapping
     $Context.ManualMapping = $manual
     # Suggestions never change the mapping (mapping-assistance).
-    $Context.MappingSuggestions = @(if (-not $mapping.HasRunErrors) { Get-ImportMappingSuggestion -Mapping $mapping -Field $fields })
+    $Context.MappingSuggestions = @(if (-not $mapping.HasRunErrors) { Get-ImportMappingSuggestion -Mapping $mapping -Field $fields -Threshold $options.options.suggestionThreshold })
 
     $runErrors = @($mapping.Issues | Where-Object { $_.Severity -eq 'Error' -and $_.Code -in $script:MappingRunErrorCodes })
     if ($runErrors.Count -gt 0) {

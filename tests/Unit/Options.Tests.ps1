@@ -31,6 +31,15 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
         }
     }
 
+    It 'takes the suggestion threshold from the profile, the parameter over the profile, and 75 by default' {
+        InModuleScope SPListImport {
+            $importProfile = @{ options = @{ suggestionThreshold = 85 } }
+            (Get-ImportOption -BoundParameters @{}).options.suggestionThreshold | Should -Be 75
+            (Get-ImportOption -BoundParameters @{} -ImportProfile $importProfile).options.suggestionThreshold | Should -Be 85
+            (Get-ImportOption -BoundParameters @{ SuggestionThreshold = 60 } -ImportProfile $importProfile).options.suggestionThreshold | Should -Be 60
+        }
+    }
+
     It 'lets an explicit $false parameter override a profile $true' {
         InModuleScope SPListImport {
             $importProfile = @{ options = @{ continueOnError = $true } }
