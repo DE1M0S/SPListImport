@@ -7,6 +7,39 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-12 (part 28): add-txt-as-tsv-default implemented
+
+### Done
+
+- PR #35 (four proposals) merged by the user. Applied
+  `add-txt-as-tsv-default` on `feat/add-txt-as-tsv-default`: 4/4 tasks.
+- `.txt` added to the `tsv` registration (D1).
+- Guard (D2): `Assert-TextFileTabDelimited` runs inside the delimiter
+  callback of `Read-DelimitedFile`, so it checks the real header line (also
+  with `-HeaderRow`) and fails in the source-info step, before connecting.
+  It applies only when the extension is `.txt` and neither `source.format`
+  nor `source.delimiter` is set; `-Format tsv` skips it.
+- Fixtures: `unicode-text.txt` (UTF-16 LE with BOM, marked `-text` in
+  `.gitattributes`), `comma.txt`, `single-column.txt`.
+- Tests: CSV/TSV adapter (+8: UTF-16 `.txt`, single column, comma and
+  semicolon guard, `-Delimiter`, `-Format csv`, `-Format tsv`, `.tsv` not
+  guarded), registry (`.txt`/`.TXT`), and an engine-level test that the
+  guard fails before any PnP call.
+- Docs: `docs/sources/tabular.md` (table, new "`.txt` files" section,
+  example without `-Format tsv`, error table), README (formats, Changed
+  note).
+
+### Checks
+
+- Unit tests: 864 passed (from 853).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 864, OpenSpec
+  20/20).
+
+### Next
+
+- After the merge: archive `add-txt-as-tsv-default`, then apply
+  `add-suggestion-threshold-option`.
+
 ## 2026-12-12 (part 27): four "Later" changes proposed
 
 ### Done

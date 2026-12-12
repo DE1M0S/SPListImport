@@ -87,8 +87,8 @@ None open.
 - [ ] **Apply the four proposed changes** (proposed 2026-12-12, user
       decisions in SESSION_LOG part 27). Suggested order, smallest first;
       each is independent unless noted: `[spec]`
-      1. `add-txt-as-tsv-default`: `.txt` read as TSV, with a guard for
-         comma/semicolon headers.
+      1. ~~`add-txt-as-tsv-default`~~: implemented 2026-12-12 (see Done);
+         archive after the PR is merged.
       2. `add-suggestion-threshold-option`: `-SuggestionThreshold` 50-100
          (default 75), also `options.suggestionThreshold`.
       3. `add-profile-connection-settings`: profile `schemaVersion` 2 with a
@@ -104,6 +104,14 @@ None open.
       - national clouds for `sharepoint-connection`
 
 ## Done
+
+- [x] **2026-12-12: Implemented `add-txt-as-tsv-default`** (4/4 tasks, no
+      tenant needed). `.txt` is registered for the `tsv` adapter. A `.txt`
+      file whose format comes from the extension, without `-Delimiter`,
+      fails with `SPListImport.TextFileNotTabDelimited` when its header line
+      has `,` or `;` but no tab (before connecting). Code
+      `src/Sources/SourceRegistry.ps1`, `Assert-TextFileTabDelimited` in
+      `src/Sources/CsvSource.ps1`; docs `docs/sources/tabular.md#txt-files`.
 
 - [x] **2026-12-11: Implemented `add-nested-field-paths`** (11/11 tasks, no
       tenant needed). JSON objects and XML elements below a record become

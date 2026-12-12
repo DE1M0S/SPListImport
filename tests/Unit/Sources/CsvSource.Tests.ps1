@@ -114,6 +114,55 @@ Describe 'CSV/TSV adapter' {
             (Read-Fixture 'tab.tsv')[0].Fields['City, Country'] | Should -Be 'Berlin, DE'
         }
 
+        It 'reads a .txt file as tab-delimited without a format option' {
+            (Get-FixtureInfo 'unicode-text.txt').Details.delimiter | Should -Be "`t"
+            $records = Read-Fixture 'unicode-text.txt'
+            $records.Count | Should -Be 2
+            @($records[0].Fields.Keys) | Should -Be @('Title', 'Amount', 'City')
+            $records[0].Fields['City'] | Should -Be 'Zürich'
+            $records[1].Fields['City'] | Should -Be 'Genève'
+        }
+
+        It 'reads a single-column .txt file' {
+            $records = Read-Fixture 'single-column.txt'
+            @($records[0].Fields.Keys) | Should -Be @('Title')
+            @($records | ForEach-Object { $_.Fields['Title'] }) | Should -Be @('Alpha', 'Beta')
+        }
+
+        It 'fails on a .txt header line with commas but no tab and suggests -Format csv' {
+            { Get-FixtureInfo 'comma.txt' } |
+                Should -Throw -ErrorId 'SPListImport.TextFileNotTabDelimited' -ExpectedMessage '*-Format csv*'
+        }
+
+        It 'fails on a .txt header line with semicolons but no tab' {
+            $path = Join-Path $TestDrive 'semicolon.txt'
+            Set-Content -Path $path -Value "Titel;Betrag`nAlpha;12,5"
+            { InModuleScope SPListImport -Parameters @{ P = $path } { Get-ImportSourceInfo -Path $P -Format 'tsv' -Options @{} } } |
+                Should -Throw -ErrorId 'SPListImport.TextFileNotTabDelimited'
+        }
+
+        It 'reads a comma .txt file with the delimiter option' {
+            $records = Read-Fixture 'comma.txt' -Options @{ delimiter = ',' }
+            $records[0].Fields['Amount'] | Should -Be '12.5'
+        }
+
+        It 'reads a comma .txt file with -Format csv' {
+            $records = Read-Fixture 'comma.txt' -Format 'csv' -Options @{ format = 'csv' }
+            $records[0].Fields['Due'] | Should -Be '2026-01-31'
+        }
+
+        It 'skips the guard with an explicit -Format tsv' {
+            $records = Read-Fixture 'comma.txt' -Format 'tsv' -Options @{ format = 'tsv' }
+            @($records[0].Fields.Keys) | Should -Be @('Title,Amount,Due')
+        }
+
+        It 'does not apply the guard to .tsv files' {
+            $path = Join-Path $TestDrive 'comma.tsv'
+            Copy-Item (Join-Path $tabular 'comma.txt') $path
+            $records = InModuleScope SPListImport -Parameters @{ P = $path } { @(Read-ImportSourceRecord -Path $P -Format 'tsv' -Options @{}) }
+            @($records[0].Fields.Keys) | Should -Be @('Title,Amount,Due')
+        }
+
         It 'accepts tab as the delimiter option name' {
             (Read-Fixture 'tab.tsv' -Format 'csv' -Options @{ delimiter = 'tab' })[0].Fields['Amount'] | Should -Be '12.5'
         }
@@ -159,7 +208,8 @@ Describe 'CSV/TSV adapter' {
 
     Context 'registry' {
         It 'resolves <Extension> to <Format>' -ForEach @(
-            @{ Extension = '.csv'; Format = 'csv' }, @{ Extension = '.tsv'; Format = 'tsv' }, @{ Extension = '.tab'; Format = 'tsv' }
+            @{ Extension = '.csv'; Format = 'csv' }, @{ Extension = '.tsv'; Format = 'tsv' }, @{ Extension = '.tab'; Format = 'tsv' },
+            @{ Extension = '.txt'; Format = 'tsv' }, @{ Extension = '.TXT'; Format = 'tsv' }
         ) {
             InModuleScope SPListImport -Parameters @{ E = $Extension } { Resolve-ImportSourceFormat -Path "data$E" } | Should -Be $Format
         }
