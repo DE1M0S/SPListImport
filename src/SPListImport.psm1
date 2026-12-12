@@ -129,6 +129,19 @@ function Import-SPListData {
     .PARAMETER ReportDirectory
         Directory for the report files. Default: ./reports.
 
+    .PARAMETER ReportRetentionDays
+        At the end of the run, remove the report files of earlier runs that
+        started more than this many days before this run (at least 1). Only
+        files named <runId>.<kind> directly in the report directory are
+        removed; the current run and a resumed run are kept. Default: no
+        removal. -WhatIf lists the runs instead.
+
+    .PARAMETER ReportRetentionRuns
+        At the end of the run, keep only this many newest runs in the report
+        directory, this run included (at least 1). Can be combined with
+        -ReportRetentionDays; a run is removed if either rule selects it.
+        Default: no removal.
+
     .PARAMETER XlsxReport
         Also write the report as an XLSX workbook (Summary, Records and Issues
         sheets). The JSON and CSV reports are always written.
@@ -286,6 +299,12 @@ function Import-SPListData {
         [switch] $Execute,
 
         [string] $ReportDirectory,
+
+        [ValidateScript({ $_ -ge 1 }, ErrorMessage = 'The report retention in days must be at least 1; {0} is not allowed.')]
+        [int] $ReportRetentionDays,
+
+        [ValidateScript({ $_ -ge 1 }, ErrorMessage = 'The number of report runs to keep must be at least 1; {0} is not allowed.')]
+        [int] $ReportRetentionRuns,
 
         [switch] $XlsxReport,
 

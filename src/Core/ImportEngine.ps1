@@ -32,6 +32,7 @@
 #   RunStatus, AbortReason  Completed, or Aborted with the reason
 #   Journal     open journal of a real import (import-reporting D2), or $null
 #   ReportPath  path of the JSON report; ReportFiles: all report files
+#   ReportRetention  { Runs; Files; WhatIf } removed by report retention, or $null
 #   ManualMapping  manual mappings incl. interactive answers (set by the mapping
 #               stage); MappingSuggestions: unresolved fields' suggestions
 #   ResumeReport  the earlier report of a resume, or $null; Resume: the record
@@ -77,6 +78,7 @@ function Invoke-ImportEngine {
         Journal    = $null
         ReportPath = $null
         ReportFiles = @()
+        ReportRetention = $null
         ResumeReport = $ResumeReport
         Resume     = $null
         ManualMapping = $null
@@ -113,7 +115,7 @@ function Invoke-ImportEngine {
         $context.RunStatus = 'Aborted'
         $context.AbortReason = $_.Exception.Message
         try {
-            $context.ReportPath = Write-ImportReport -Context $context
+            $context.ReportPath = Write-ImportReport -Context $context -Cmdlet $Cmdlet
         } catch {
             Write-Warning "The report of the aborted run $($context.RunId) could not be written: $($_.Exception.Message)"
         } finally {
@@ -122,7 +124,7 @@ function Invoke-ImportEngine {
         throw
     }
 
-    $context.ReportPath = Write-ImportReport -Context $context
+    $context.ReportPath = Write-ImportReport -Context $context -Cmdlet $Cmdlet
 
     New-ImportResult -Context $context
 }

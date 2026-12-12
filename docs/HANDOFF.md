@@ -30,6 +30,19 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-12 (part 31): Report retention implemented
+
+- **Done:** archived `add-profile-connection-settings`; applied
+  `add-report-retention`, 5/5 tasks (`-ReportRetentionDays` /
+  `-ReportRetentionRuns`, opt-in). Pester 919 passed. Details in
+  SESSION_LOG part 31.
+- **State of the tree:** `feat/add-report-retention` (archive commit +
+  feature commit), PR against `main`. The user merges.
+- **Next session should:** after the merge, leave `add-report-retention`
+  active until `add-import-reporting` is archived (tenant needed). All four
+  "Later" changes are implemented; what remains is the tenant-dependent
+  integration tests and archives (TODO P1), or new work from the user.
+
 ### 2026-12-12 (part 30): Profile connection settings implemented
 
 - **Done:** archived `add-suggestion-threshold-option`; applied

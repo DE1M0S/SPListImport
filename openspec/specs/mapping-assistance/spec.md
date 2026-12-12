@@ -64,7 +64,7 @@ When a preview is requested, the dry run SHALL show the first N candidate record
 - **THEN** the preview is shown before the import confirmation prompt, and nothing is written until the user confirms
 
 ### Requirement: Save the confirmed mapping as a profile
-When the user asks to save a profile, the importer SHALL write the source options, the target site and list, and the final manual mapping, including ignored fields, to the given path. It SHALL NOT write credentials, secrets or tokens, and SHALL NOT overwrite an existing file without confirmation.
+When the user asks to save a profile, the importer SHALL write the source options, the target site and list, the final manual mapping, including ignored fields, and the run's non-secret connection settings to the given path. It SHALL NOT write credentials, secrets or tokens, and SHALL NOT overwrite an existing file without confirmation.
 
 #### Scenario: New profile
 - **WHEN** the user confirms a mapping interactively and saves it to `projects.profile.json`
@@ -73,6 +73,14 @@ When the user asks to save a profile, the importer SHALL write the source option
 #### Scenario: Existing file
 - **WHEN** the target path already exists
 - **THEN** the importer asks for confirmation and leaves the file unchanged if the user declines
+
+#### Scenario: Saved connection settings
+- **WHEN** the run signed in with a client ID, a tenant and a certificate file protected by a password, and the user saves a profile
+- **THEN** the file has `schemaVersion` 2 and a `connection` object with the client ID, tenant and certificate path, and does not contain the password
+
+#### Scenario: No connection settings to save
+- **WHEN** the run used an existing connection object and the user saves a profile
+- **THEN** the file has `schemaVersion` 1 and no `connection` object
 
 ### Requirement: Configurable similarity threshold
 The similarity threshold for suggestions SHALL be configurable as an integer percentage from 50 to 100, with default 75. A target SHALL be suggested only if its similarity, in percent, is at or above the threshold. A value outside the range SHALL fail before any connection to SharePoint is made, and the error SHALL name the allowed range.

@@ -5,14 +5,17 @@ function Write-ImportReport {
     <#
     .SYNOPSIS
         Stage 7: writes the report of the run (completed or aborted), closes
-        and deletes the journal of a real import, and returns the path of the
-        JSON report.
+        and deletes the journal of a real import, applies the report
+        retention (report-retention), and returns the path of the JSON report.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [Parameter(Mandatory)]
-        [hashtable] $Context
+        [hashtable] $Context,
+
+        # The calling cmdlet, for ShouldProcess on report retention.
+        [System.Management.Automation.PSCmdlet] $Cmdlet
     )
 
     $status = if ($Context['RunStatus'] -eq 'Aborted') { 'Aborted' } else { 'Completed' }
@@ -33,5 +36,8 @@ function Write-ImportReport {
         $counts.failed, $counts.unknown, $counts.notProcessed) -Tags 'SPListImport', 'Report'
     if ($Context['FailedRecordsPath']) { $paths = @($paths) + $Context.FailedRecordsPath }
     foreach ($path in $paths) { Write-Information -MessageData "Report file: $path" -Tags 'SPListImport', 'Report' }
+
+    # After the run's own files are written and closed (report-retention).
+    $Context.ReportRetention = Invoke-ImportReportRetention -Context $Context -Cmdlet $Cmdlet
     $paths[0]
 }

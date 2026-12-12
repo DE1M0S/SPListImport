@@ -77,6 +77,8 @@ comes from the command line or from the defaults.
 | `options.lookupKeyFields` | object | — | lookup field → field of the lookup list to match values against |
 | `options.duplicateCheckFields` | list of internal names | none | fields that identify an existing item |
 | `options.suggestionThreshold` | integer 50-100 | `75` | minimum similarity in percent for a mapping suggestion ([mapping](mapping.md#suggestions)) |
+| `options.reportRetentionDays` | integer ≥ 1 | none (nothing removed) | remove report runs older than N days at the end of each run ([reports](reports.md#removing-old-reports-retention)) |
+| `options.reportRetentionRuns` | integer ≥ 1 | none (nothing removed) | keep only the N newest report runs ([reports](reports.md#removing-old-reports-retention)) |
 | `connection.clientId` | GUID | — | version 2 only; client ID of the Entra ID app registration |
 | `connection.tenant` | string | — | version 2 only; e.g. `contoso.onmicrosoft.com`, needed for certificate sign-in |
 | `connection.certificateThumbprint` | 40 hex characters | — | version 2 only; certificate in the store (sign-in method) |

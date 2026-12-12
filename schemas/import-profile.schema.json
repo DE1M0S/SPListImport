@@ -147,6 +147,16 @@
           "type": "integer",
           "minimum": 50,
           "maximum": 100
+        },
+        "reportRetentionDays": {
+          "description": "At the end of each run, remove earlier runs' report files that started more than this many days before the run. At least 1. Default: nothing is removed.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "reportRetentionRuns": {
+          "description": "At the end of each run, keep only this many newest runs in the report directory, the current run included. At least 1. Default: nothing is removed.",
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

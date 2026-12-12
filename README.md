@@ -452,6 +452,17 @@ Every run writes its report into `./reports` (change it with
 | `<runId>.failed.csv` | failed and unknown records with their **original values** (real imports only) |
 | `<runId>.report.xlsx` | the same as an Excel workbook, with `-XlsxReport` |
 
+Old reports stay until you remove them. To let each run clean up, use
+`-ReportRetentionDays 90` (remove runs older than 90 days) or
+`-ReportRetentionRuns 30` (keep the 30 newest runs), or the same keys in a
+profile. Only run files directly in the report directory are removed, never
+the current or a resumed run; try it with `-WhatIf` first. Use one report
+directory per job. Details: [docs/reports.md](docs/reports.md#removing-old-reports-retention).
+
+> **Changed:** report files used to accumulate with no built-in cleanup.
+> Retention is opt-in, so nothing is removed unless you set one of the two
+> options.
+
 Reports contain no source values unless you pass `-IncludeValuesInReport`.
 The `.failed.csv` file is the exception, because its purpose is
 re-importing. Keep reports private if your data is. Details:

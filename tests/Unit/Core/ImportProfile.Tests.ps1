@@ -48,6 +48,7 @@ Describe 'Profile validation' {
         @{ File = 'batchsize-zero.json'; Pointer = '/options/batchSize'; Message = 'Must be at least 1.' }
         @{ File = 'batchsize-1001.json'; Pointer = '/options/batchSize'; Message = 'Must be at most 1000.' }
         @{ File = 'suggestion-threshold-101.json'; Pointer = '/options/suggestionThreshold'; Message = 'Must be at most 100.' }
+        @{ File = 'report-retention-runs-zero.json'; Pointer = '/options/reportRetentionRuns'; Message = 'Must be at least 1.' }
         @{ File = 'dryrun.json'; Pointer = '/options/dryRun'; Message = '*-Execute*' }
         @{ File = 'client-secret.json'; Pointer = '/clientSecret'; Message = 'Secrets do not belong*' }
         @{ File = 'nested-password.json'; Pointer = '/source/password'; Message = 'Secrets do not belong*' }
@@ -187,6 +188,8 @@ Describe 'Read-ImportProfile' {
         $options.options.lookupKeyFields['Customer'] | Should -Be 'CustomerNumber'
         @($options.options.duplicateCheckFields) | Should -Be @('Title', 'DueDate')
         $options.options.suggestionThreshold | Should -Be 85
+        $options.options.reportRetentionDays | Should -Be 90
+        $options.options.reportRetentionRuns | Should -Be 30
     }
 }
 
