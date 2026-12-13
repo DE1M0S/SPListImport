@@ -31,6 +31,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-13 (part 37): Edit permission check proposed
+
+- **Done:** proposed `add-edit-permission-check` (user choice): check
+  *Edit Items* before an `update`/`upsert` run; `update` no longer needs
+  *Add Items*. Details in SESSION_LOG part 37.
+- **State of the tree:** `spec/propose-edit-permission-check`, PR against
+  `main`. The user merges.
+- **Next session should:** after the merge, apply it (5 tasks, no tenant
+  needed). Archive only after `add-sharepoint-connection-and-schema-discovery`
+  and `add-upsert`.
+
 ### 2026-12-13 (part 36): Upsert implemented
 
 - **Done:** applied `add-upsert`, 17/17 tasks (`-WriteMode`/`-KeyFields`,

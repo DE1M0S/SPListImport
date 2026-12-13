@@ -7,6 +7,46 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 37): edit permission check proposed
+
+### Done
+
+- PR #44 (add-upsert) merged by the user. Nothing to archive: every open
+  change waits for the tenant, directly or through a change it modifies.
+- Asked the user what comes next (options: edit permission check, tenant
+  step, new source, GUI). The user chose the edit permission check.
+- Created `add-edit-permission-check` on
+  `spec/propose-edit-permission-check`:
+  - proposal, design D1-D4, tasks (5);
+  - delta `sharepoint-connection`: MODIFIED "Add permission checked before
+    writing" (only `insert`/`upsert`; new scenario: `update` without add
+    permission runs), ADDED "Edit permission checked before writing"
+    (`update`/`upsert`; dry run warns, real import stops with
+    `SPListImport.EditPermissionMissing` before reading fields or items).
+- Found while scoping: an `update` run by an identity that may edit but
+  not add items is stopped today by `AddPermissionMissing`; the change
+  fixes that.
+- Own scope calls (design): the check stays at the schema stage; `upsert`
+  always needs both permissions (rejected: skip the add check when
+  validation plans no create, because the outcome would depend on the
+  data); with both missing, `AddPermissionMissing` is reported first; no
+  integration test (needs a second, restricted identity).
+- Corrected the historical reference: the permission check comes from
+  req-de.md FR-02, not §7.
+
+### Checks run
+
+- `npx openspec validate add-edit-permission-check --strict`: valid (INFO:
+  the main spec `sharepoint-connection` does not exist yet, so archive
+  waits for `add-sharepoint-connection-and-schema-discovery`).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1008 passed, 0 failed.
+
+### Open / deferred
+
+- Apply `add-edit-permission-check` after the merge.
+
+---
+
 ## 2026-12-13 (part 36): upsert implemented
 
 ### Done
