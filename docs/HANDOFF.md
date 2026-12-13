@@ -30,6 +30,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-13 (part 35): Upsert proposed
+
+- **Done:** proposed `add-upsert` interactively: `writeMode`
+  insert/update/upsert, `keyFields`, `Updated`/`Unchanged`, updates file;
+  "Insert only" rewritten as "Writes limited to the write mode" (user
+  decision). Details in SESSION_LOG part 35.
+- **State of the tree:** `spec/propose-upsert`, PR against `main`. The
+  user merges.
+- **Next session should:** after the merge, apply `add-upsert` (17 tasks;
+  task 6.1 rewords AGENTS.md and `openspec/config.yaml`). Archive only
+  after the five changes it modifies are archived (tenant needed).
+
 ### 2026-12-13 (part 34): Integration test list setup script
 
 - **Done:** `tests/Integration/Initialize-TestList.ps1` builds the

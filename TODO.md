@@ -98,14 +98,27 @@ None open.
       Done) only after `add-sharepoint-connection-and-schema-discovery` is
       archived (its delta modifies "SharePoint Online only"; that change
       waits for the tenant). `[spec]`
+- [ ] **Apply `add-upsert`** (proposed 2026-12-13, user decisions in
+      SESSION_LOG part 35): `writeMode` insert/update/upsert, `keyFields`,
+      `Updated`/`Unchanged`, updates file. It can be implemented now (the
+      code of every stage is on `main`). Archive only after
+      `add-import-safety-guarantees`, `add-dry-run-and-import-execution`,
+      `add-record-validation`, `add-import-reporting` and
+      `add-import-resume` are archived, and after its upsert integration
+      test has run. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
-      - update/upsert (needs a key-field concept; it breaks the V1 insert-only
-        guarantee, so it needs its own safety review)
 
 ## Done
+
+- [x] **2026-12-13: Proposed `add-upsert`** (`[spec]`, interactive with
+      the user). New capability `item-update`; deltas for `import-safety`
+      ("Insert only" renamed and rewritten as "Writes limited to the write
+      mode"), `import-execution`, `dry-run`, `record-validation`,
+      `import-reporting`, `import-resume`, `import-command` and
+      `import-profiles`. Design D1-D8, 17 tasks.
 
 - [x] **2026-12-13: Integration test list setup script** (test tooling,
       `[todo-only]`). `tests/Integration/Initialize-TestList.ps1` creates the

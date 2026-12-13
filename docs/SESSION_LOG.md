@@ -7,6 +7,70 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 35): upsert proposed (interactive)
+
+### Done
+
+- PR #42 merged by the user; `main` updated, branch deleted. Nothing to
+  archive (the setup script had no change).
+- User question (German): does the import write in batches or line by
+  line? Answer: both, through `options.batchSize` (1-1000, default 100;
+  PnP batch per chunk, `batchSize` 1 = item by item). No change.
+- User asked to propose upsert interactively. Decisions (AskUserQuestion):
+  - Write modes `insert` (default) / `update` / `upsert` as option
+    `writeMode`; also `-WriteMode` on the command line, which overrides the
+    profile.
+  - Matching by a new `keyFields` option (composite key), separate from
+    `duplicateCheckFields`. Rejected: reusing `duplicateCheckFields`;
+    matching by item ID.
+  - Empty source cell on update: leave the field unchanged. Rejected:
+    clear; configurable.
+  - Key matches several items, or two source rows share a key: validation
+    error. Rejected: update all matches.
+  - Guard: the user rejected an extra `-AllowUpdate` switch: "the tool is
+    new, no productive installation known, let's reconsider the
+    convention". Follow-up decision: "Profile decides, prompt shows":
+    replace "Insert only" with "writes limited to the write mode"; no
+    delete, no schema change; the confirmation and the dry run show the
+    create and update counts.
+  - Traceability: changed fields plus old and new values (updates file).
+    Rejected: field names only; ID only.
+  - Matched item with identical values: status `Unchanged`, not written.
+- Created `add-upsert` on `spec/propose-upsert`:
+  - proposal;
+  - new capability `item-update` (8 requirements);
+  - deltas: `import-safety` (RENAMED + MODIFIED "Insert only" → "Writes
+    limited to the write mode"; confirmation; snapshot test),
+    `import-execution`, `dry-run`, `record-validation`, `import-reporting`
+    (counts, record entries, value exception, updates file),
+    `import-resume`, `import-command` (`-WriteMode`, `-KeyFields`, result
+    counts), `import-profiles` (options);
+  - design D1-D8; tasks (17).
+- Own scope calls recorded in the proposal and design:
+  - key types limited to Text, Number, Integer and single-value Choice;
+  - text keys case-insensitive (as CAML compares them);
+  - `Set-PnPListItem -UpdateType Update` in the same batch as creates
+    (`-Batch` checked locally in PnP 3.5.0);
+  - `reportVersion` 2;
+  - last writer wins, documented;
+  - `Unknown` updates keep the `-IncludeUnknown` rule;
+  - `-KeyFields` parameter, because every option has one.
+- Six deltas modify capabilities that are still deltas of unarchived
+  changes, so `openspec validate` notes that archive would refuse them
+  until those changes are archived. Archive order recorded in tasks and
+  TODO.
+
+### Checks
+
+- `npx openspec validate add-upsert --strict`: valid.
+- `npx openspec validate --all`: 19/19 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 950, OpenSpec 19/19; no code changed).
+
+### Next
+
+- After the merge: apply `add-upsert` (no tenant needed except the
+  integration test 5.1). Archive it after the five changes it depends on.
+
 ## 2026-12-13 (part 34): integration test list setup script
 
 ### Done
