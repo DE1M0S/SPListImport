@@ -55,7 +55,9 @@ None open.
       validation task 4.4; needs the unique field `ItCode`) and
       `ImportExecution.Tests.ps1` (import execution task 5.1; **adds items**
       to the test list) and `ImportSafety.Tests.ps1` (import safety task 5.1;
-      **adds 20 items**; the list needs existing items). Then archive the
+      **adds 20 items**; the list needs existing items) and
+      `ItemUpdate.Tests.ps1` (upsert task 5.1 of `add-upsert`; **adds 6
+      items and updates 2 of them**). Then archive the
       changes in dependency order: schema discovery, field resolvers, record
       validation, import execution + import reporting, import safety.
       `[todo-only]`
@@ -98,20 +100,36 @@ None open.
       Done) only after `add-sharepoint-connection-and-schema-discovery` is
       archived (its delta modifies "SharePoint Online only"; that change
       waits for the tenant). `[spec]`
-- [ ] **Apply `add-upsert`** (proposed 2026-12-13, user decisions in
-      SESSION_LOG part 35): `writeMode` insert/update/upsert, `keyFields`,
-      `Updated`/`Unchanged`, updates file. It can be implemented now (the
-      code of every stage is on `main`). Archive only after
-      `add-import-safety-guarantees`, `add-dry-run-and-import-execution`,
-      `add-record-validation`, `add-import-reporting` and
-      `add-import-resume` are archived, and after its upsert integration
-      test has run. `[spec]`
+- [ ] **Archive `add-upsert`** (implemented 2026-12-13, see Done) only
+      after `add-import-safety-guarantees`, `add-dry-run-and-import-execution`,
+      `add-record-validation`, `add-import-reporting` and `add-import-resume`
+      are archived (its deltas modify their requirements), and after
+      `tests/Integration/ItemUpdate.Tests.ps1` has run against the tenant
+      (task 5.1). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-13: Implemented `add-upsert`** (17/17 tasks; task 5.1's
+      integration test is written but not run: needs the tenant). New
+      `src/Core/WriteMode.ps1` (write mode and key field checks, matching
+      records to items with one query on the first key field, type-aware
+      change detection) and `src/Reporting/UpdatesFile.ps1`
+      (`<runId>.updates.csv`). `-WriteMode`/`-KeyFields` and profile
+      `options.writeMode`/`options.keyFields`; statuses `Updated` and
+      `Unchanged`; report `reportVersion` 2 (`action`, `changedFields`,
+      counts `updated`/`unchanged`, `resume.skippedUpdated`); resume keeps the
+      earlier run's write mode. `Set-PnPListItem -UpdateType Update` with
+      only the changed fields; an update can never clear a field. Deviation
+      from the proposal: the updates file is `<runId>.updates.csv` (not
+      `<runId>-updates.csv`) so report retention removes it with its run.
+      Not done: the *Edit Items* permission is not checked in advance
+      (documented; SharePoint rejects the update and the record is `Failed`).
+      Safety convention reworded in AGENTS.md, config.yaml, CONTRIBUTING,
+      README and docs/safety.md. Unit tests 962 → 1008.
 
 - [x] **2026-12-13: Proposed `add-upsert`** (`[spec]`, interactive with
       the user). New capability `item-update`; deltas for `import-safety`

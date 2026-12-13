@@ -149,6 +149,11 @@ items to the list:
 - **Dry run:** a warning, and the dry run completes.
 - **Real import:** the import stops before creating any item.
 
+The write modes `update` and `upsert` also need permission to **edit**
+items. That permission is not checked in advance: without it SharePoint
+rejects each update, and the record gets the status `Failed`
+([updating existing items](import-execution.md#updating-existing-items)).
+
 Errors that stop the run:
 
 | ErrorId | Cause |

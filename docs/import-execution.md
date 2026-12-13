@@ -2,9 +2,11 @@
 
 `Import-SPListData` runs every import as a **dry run** unless you pass
 `-Execute`. A dry run and a real import run the same stages up to
-[validation](validation.md); only a real import writes, and it only ever
-**adds** items with `Add-PnPListItem`. It never updates or deletes items and
-never changes the list schema.
+[validation](validation.md); only a real import writes. In the default write
+mode `insert` it only **adds** items with `Add-PnPListItem`; the write modes
+`update` and `upsert` also change existing items with `Set-PnPListItem`
+([updating existing items](#updating-existing-items)). It never deletes items
+and never changes the list schema.
 Normative behavior: the `import-execution` spec
 (`openspec/changes/add-dry-run-and-import-execution/specs/` until the change
 is archived, then `openspec/specs/import-execution/`).
@@ -61,10 +63,13 @@ gets one of three outcomes:
 | Status | Meaning | Issue |
 |---|---|---|
 | `Created` | the item exists; its ID is in the record's `ItemId` | — |
-| `Failed` | SharePoint rejected the request; no item was created | `write-failed` (error, with SharePoint's message) |
-| `Unknown` | the request may or may not have created an item | `write-outcome-unknown` (warning) |
+| `Updated` | the existing item `ItemId` was changed (write modes `update`, `upsert`) | — |
+| `Failed` | SharePoint rejected the request; no item was created or changed | `write-failed` (error, with SharePoint's message) |
+| `Unknown` | the request may or may not have created or changed an item | `write-outcome-unknown` (warning) |
 
-The summary line reads `Created 248 item(s); 1 failed; 1 unknown.`
+The summary line reads `Created 248 item(s); 1 failed; 1 unknown.` In the
+write modes `update` and `upsert` it reads
+`Created 12 item(s); updated 230; 1 failed; 0 unknown.`
 
 ### Unknown outcomes
 
@@ -107,6 +112,63 @@ Writing stopped after batch 1 of 3 because it had failed or unknown records and 
 
 With batch size 1 this stops at the first failed record.
 
+## Updating existing items
+
+The write mode decides what a real import may write. Set it with
+`-WriteMode` or the profile option `options.writeMode`; the parameter wins.
+
+| Write mode | A record whose key matches an item | A record without a matching item |
+|---|---|---|
+| `insert` (default) | is created as a new item (keys are not looked at) | is created |
+| `update` | updates that item | is invalid (`key-not-found`) |
+| `upsert` | updates that item | is created |
+
+`update` and `upsert` need **key fields** (`-KeyFields`, profile
+`options.keyFields`): one or more mapped target fields whose values identify an
+item, for example an article number, or a code plus a year. Key fields must be
+Text, Number, Integer or single-value Choice fields. With several key fields an
+item matches only when all of them are equal. How a key that is missing,
+repeated in the source or found on several items is handled is in
+[validation](validation.md#key-fields-update-and-upsert).
+
+```powershell
+Import-SPListData -Path ./articles.xlsx -SiteUrl https://contoso.sharepoint.com/sites/shop `
+    -List Articles -WriteMode upsert -KeyFields ArticleNo -Execute
+```
+
+What an update changes:
+
+- **Only mapped fields with a value.** An empty cell keeps the item's value;
+  an unmapped field is never touched. An update cannot clear a field.
+- **Only fields whose value differs.** The importer reads the matched items
+  and compares each mapped value with the item's value. A record whose values
+  are all equal gets the status **`Unchanged`** and is not written, so its
+  item keeps its *Modified* date and version. Running the same import twice
+  writes nothing the second time.
+- Values that cannot be compared reliably always count as changed and are
+  written: hyperlink/picture, managed metadata, and people that are added to
+  the site by this run.
+- Required fields need no value in an update record; the item already has one.
+- Updates use `Set-PnPListItem -UpdateType Update`, so *Modified* and
+  *Modified By* change and a new version is created where versioning is on.
+
+The confirmation prompt and the dry run show how many items would be created,
+updated and left unchanged, for example
+`Write mode upsert: create 12 list item(s) and update 230 (18 unchanged, not written)`.
+Every changed field, with its old and new value, goes to the
+[updates file](reports.md#updates-file).
+
+Things to know:
+
+- **Index the first key field** on large lists. The importer finds items with
+  one query on the first key field; on a list above the list view threshold
+  (5,000 items) that field must be indexed, otherwise the run stops during
+  validation, before anything is written (`SPListImport.KeyFieldNotIndexed`).
+- **Last writer wins.** An item that someone changes between the dry run (or
+  the read before writing) and the write is overwritten in the changed fields.
+- **Permissions.** Updating needs the *Edit Items* permission on the list.
+  Without it SharePoint rejects each update and the record becomes `Failed`.
+
 ## Failed-records file
 
 After a real import with `Failed` or `Unknown` records, the importer writes
@@ -136,6 +198,9 @@ local; reports are git-ignored.
 |---|---|---|
 | `IsDryRun` | `$true` | `$false` |
 | `Valid`, `Invalid`, `Empty` | counts after validation | same |
-| `Created`, `Failed`, `Unknown` | 0 | counts after writing |
+| `WriteMode` | `insert`, `update` or `upsert` | same |
+| `Unchanged` | matched records with no changed field (write modes `update`, `upsert`) | same; never written |
+| `Created`, `Updated`, `Failed`, `Unknown` | 0 | counts after writing |
+| `UpdatesPath` | `$null` | path of the [updates file](reports.md#updates-file), or `$null` if nothing was updated |
 | `FailedRecordsPath` | `$null` | path, or `$null` if nothing failed |
 | `RunId`, `ReportPath`, `ReportFiles` | the run ID and the [report files](reports.md) | same |

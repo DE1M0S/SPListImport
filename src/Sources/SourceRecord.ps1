@@ -9,9 +9,13 @@
 #             (import-reporting D5).
 #   Values  : $null until the conversion stage sets it: ordered dictionary
 #             target internal name -> SharePoint-ready value (null values left out)
-#   Status  : $null until set (Empty here; Invalid/Valid by validation;
-#             Created/Failed/Unknown by the write stage)
-#   ItemId  : $null until the write stage creates the item (Created only)
+#   Status  : $null until set (Empty here; Invalid/Valid/Unchanged by
+#             validation; Created/Updated/Failed/Unknown by the write stage)
+#   ItemId  : the matched item (update/upsert, set by validation) or the
+#             created item (set by the write stage); $null otherwise
+#   Action  : $null until validation plans the write: Create or Update
+#             (item-update); Current: the matched item's field values;
+#             Changes: list of { Field; Old; New } for an Update
 #
 # Neutral values: $null, [string], [decimal], [bool], [datetime] (or
 # [datetimeoffset] when the source states an offset), or [object[]] of
@@ -47,6 +51,9 @@ function New-SourceRecord {
         Values     = $null
         Status     = $null
         ItemId     = $null
+        Action     = $null
+        Current    = $null
+        Changes    = $null
     }
 }
 

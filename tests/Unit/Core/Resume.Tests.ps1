@@ -318,4 +318,52 @@ Describe 'Import resume' {
             & (Get-Module SPListImport) { Test-ImportFailedRecordSource -FieldName @('locator', 'Status', 'IssueCodes', 'IssueMessages') } | Should -BeFalse
         }
     }
+    Describe 'Write modes (add-upsert)' {
+        It 'resumes an upsert as an upsert and processes only the failed records' {
+            $source = New-Source 55
+            $first = Invoke-DryRun $source @{ WriteMode = 'upsert'; KeyFields = @('Title') }
+            Set-ReportStatus $first.ReportPath { param($n) if ($n -le 40) { 'Updated' } elseif ($n -le 50) { 'Unchanged' } else { 'Failed' } }
+
+            $output = @(Import-SPListData -ResumeFrom $first.ReportPath -ReportDirectory $reports 6>&1)
+            $result = $output | Where-Object { $_.PSObject.TypeNames -contains 'SPListImport.ImportResult' }
+            $result.WriteMode | Should -Be 'upsert'
+            $result.Total | Should -Be 5
+            $report = Get-Report $result.ReportPath
+            $report.options.options.writeMode | Should -Be 'upsert'
+            @($report.options.options.keyFields) | Should -Be @('Title')
+            $report.resume.skippedUpdated | Should -Be 50
+            $report.resume.selected | Should -Be 5
+            "$(($output | Where-Object { $_ -is [System.Management.Automation.InformationRecord] -and "$($_.MessageData)" -like 'Resuming*' }).MessageData)" |
+                Should -BeLike '*50 updated or unchanged record(s) skipped.'
+        }
+
+        It 'stops before connecting when -WriteMode differs from the earlier run' {
+            $source = New-Source 3
+            $first = Invoke-DryRun $source @{ WriteMode = 'upsert'; KeyFields = @('Title') }
+            { Import-SPListData -ResumeFrom $first.ReportPath -ReportDirectory $reports -WriteMode insert 6>$null } |
+                Should -Throw -ErrorId 'SPListImport.ResumeOptionNotAllowed*' -ExpectedMessage "*writeMode (now 'insert', in run * 'upsert')*"
+            Should -Invoke -ModuleName SPListImport Get-PnPField -Times 1 -Exactly -Scope It   # the first run only
+        }
+
+        It 'stops when -KeyFields differs from the earlier run' {
+            $source = New-Source 3
+            $first = Invoke-DryRun $source @{ WriteMode = 'upsert'; KeyFields = @('Title') }
+            { Import-SPListData -ResumeFrom $first.ReportPath -ReportDirectory $reports -KeyFields Status 6>$null } |
+                Should -Throw -ErrorId 'SPListImport.ResumeOptionNotAllowed*' -ExpectedMessage "*keyFields (now 'Status'*"
+        }
+
+        It 'still resumes a version 1 report, as an insert run' {
+            $source = New-Source 4
+            $first = Invoke-DryRun $source
+            Set-ReportStatus $first.ReportPath { param($n) if ($n -le 2) { 'Created' } else { 'Failed' } }
+            $model = Get-Content -Raw -LiteralPath $first.ReportPath | ConvertFrom-Json -AsHashtable
+            $model.reportVersion = 1
+            $model.options.options.Remove('writeMode'); $model.options.options.Remove('keyFields')
+            Set-Content -LiteralPath $first.ReportPath -Value (ConvertTo-Json $model -Depth 20) -Encoding utf8NoBOM
+
+            $result = Import-SPListData -ResumeFrom $first.ReportPath -ReportDirectory $reports -Execute -Confirm:$false 6>$null
+            $result.WriteMode | Should -Be 'insert'
+            $result.Created | Should -Be 2
+        }
+    }
 }

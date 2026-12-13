@@ -6,7 +6,8 @@
 # Stage contract: every stage takes the run context (a hashtable) and stores
 # its output in it. Records are buffered as one list, so every record is
 # validated before the first write. Each record carries a Status property
-# (Empty, Invalid, Valid, Created, Failed, Unknown) and its issues.
+# (Empty, Invalid, Valid, Unchanged, Created, Updated, Failed, Unknown) and
+# its issues; validation also plans its write (Action Create/Update).
 #
 # Context keys:
 #   Options     read-only options object (Core/Options.ps1)
@@ -27,6 +28,7 @@
 #   Output      run output: counts, mapping, records with converted values and
 #               issues (Reporting/RunOutput.ps1), for the report stage
 #   FailedRecordsPath  failed-records CSV of a real import, or $null
+#   UpdatesPath  updates CSV (old and new values) of a real import, or $null
 #   RunId, RunStartedUtc  run identity (import-reporting D3); RunFiles: files
 #               created for this run
 #   RunStatus, AbortReason  Completed, or Aborted with the reason
@@ -38,7 +40,7 @@
 #   ResumeReport  the earlier report of a resume, or $null; Resume: the record
 #               selection of a resume (Core/Resume.ps1), set after reading
 
-$script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Created', 'Failed', 'Unknown')
+$script:RecordStatuses = @('Empty', 'Invalid', 'Valid', 'Unchanged', 'Created', 'Updated', 'Failed', 'Unknown')
 
 function Invoke-ImportEngine {
     [CmdletBinding()]
@@ -70,6 +72,7 @@ function Invoke-ImportEngine {
         UserAdditions = [System.Collections.Generic.List[object]]::new()
         Output     = $null
         FailedRecordsPath = $null
+        UpdatesPath = $null
         RunStartedUtc = [datetime]::UtcNow
         RunId      = $null
         RunFiles   = [System.Collections.Generic.List[string]]::new()
@@ -90,6 +93,7 @@ function Invoke-ImportEngine {
     $context.Format = Assert-ImportSource -Options $Options
     Assert-ImportTargetSite -Options $Options
     if ($ResumeReport) { Assert-ImportResume -Options $Options -ResumeReport $ResumeReport }
+    Assert-ImportWriteMode -Options $Options
 
     # A crashed earlier run may have left a journal: render its report first.
     try { Complete-ImportLeftoverJournal -Context $context }
@@ -153,12 +157,17 @@ function Invoke-ImportPipeline {
     # set run.execute (Core/Options.ps1 never reads 'run' from a profile).
     if (-not $options.run.execute) { return }
 
-    $validCount = @($Context.Records | Where-Object Status -EQ 'Valid').Count
+    $valid = @($Context.Records | Where-Object Status -EQ 'Valid')
     $site = if ($options.connection.connection) { $options.connection.connection.Url } else { $options.siteUrl }
     $target = "list '$($options.listName)' at $site"
-    # A re-run is never silent (import-safety D5): without duplicate
-    # detection, the prompt states how many items the list already has.
-    $action = "Create $validCount list item(s)"
+    # The prompt names the write mode and what it writes (import-safety).
+    $mode = Get-ImportWriteMode -Options $options
+    $action = if ($mode -eq 'insert') { "Create $($valid.Count) list item(s)" } else {
+        $toCreate = @($valid | Where-Object Action -EQ 'Create').Count
+        $toUpdate = @($valid | Where-Object Action -EQ 'Update').Count
+        $unchanged = @($Context.Records | Where-Object Status -EQ 'Unchanged').Count
+        "Write mode $($mode): create $toCreate list item(s) and update $toUpdate ($unchanged unchanged, not written)"
+    }
     $resume = $Context['Resume']
     if ($resume) {
         $action += " (resuming run $($resume.PreviousRunId): $($resume.SkippedCreated) record(s) it created are skipped"
@@ -167,8 +176,10 @@ function Invoke-ImportPipeline {
         }
         $action += ')'
     }
+    # A re-run is never silent (import-safety D5): without duplicate
+    # detection, an insert prompt states how many items the list already has.
     $existing = [int] (Get-ObjectPropertyValue (Get-ObjectPropertyValue $Context.Schema 'List') 'ItemCount')
-    if ($existing -gt 0 -and @($options.options.duplicateCheckFields).Count -eq 0) {
+    if ($mode -eq 'insert' -and $existing -gt 0 -and @($options.options.duplicateCheckFields).Count -eq 0) {
         $action += " (the list already has $existing item(s); duplicate detection is off, so they are not " +
             'compared with the source: see -DuplicateCheckFields)'
     }
@@ -178,6 +189,7 @@ function Invoke-ImportPipeline {
         Start-ImportJournal -Context $Context
         Write-ImportRecord -Context $Context
         $Context.FailedRecordsPath = Write-ImportFailedRecord -Context $Context
+        $Context.UpdatesPath = Write-ImportUpdatesFile -Context $Context
     }
 }
 
@@ -194,6 +206,7 @@ function New-ImportResult {
         PSTypeName = 'SPListImport.ImportResult'
         RunId      = $Context['RunId']
         IsDryRun   = $Context.IsDryRun
+        WriteMode  = Get-ImportWriteMode -Options $Context.Options
         Source     = $Context.Options.source.path
         Format     = $Context.Format
         SiteUrl    = if ($Context.Options.connection.connection) { $Context.Options.connection.connection.Url } else { $Context.Options.siteUrl }
@@ -209,6 +222,7 @@ function New-ImportResult {
     $result.ReportPath = $Context.ReportPath
     $result.ReportFiles = @($Context['ReportFiles'])
     $result.FailedRecordsPath = $Context.FailedRecordsPath
+    $result.UpdatesPath = $Context['UpdatesPath']
 
     [pscustomobject] $result
 }

@@ -109,6 +109,22 @@ Describe 'Report schema' {
         Test-ReportJson ($report | ConvertTo-Json -Depth 20) | Should -BeFalse
     }
 
+    It 'accepts a version 2 report with updates, and rejects one without the update counts or with an Updated record without item ID' {
+        $report = $sample | ConvertFrom-Json -AsHashtable
+        $report.reportVersion = 2
+        $report.counts.unchanged = 0
+        $report.counts.updated = 1
+        $report.counts.read = 3
+        $report.records += @{ locator = @{ display = 'projects.xlsx, worksheet Import, row 19'; parts = @{ row = 19 } }
+            status = 'Updated'; action = 'Update'; itemId = 17; changedFields = @('Status'); issues = @() }
+        Test-ReportJson ($report | ConvertTo-Json -Depth 20) | Should -BeTrue
+
+        $noCounts = $report.Clone(); $noCounts.counts = $report.counts.Clone(); $noCounts.counts.Remove('updated')
+        Test-ReportJson ($noCounts | ConvertTo-Json -Depth 20) | Should -BeFalse
+        $report.records[2].itemId = $null
+        Test-ReportJson ($report | ConvertTo-Json -Depth 20) | Should -BeFalse
+    }
+
     It 'rejects an issue without a code' {
         $report = $sample | ConvertFrom-Json -AsHashtable
         $report.records[1].issues[0].Remove('code')
@@ -241,7 +257,7 @@ Describe 'Renderers' {
         ($raw -split "`r`n")[0] | Should -Be 'RunId,Locator,Severity,Code,Field,Message'
 
         $rows = @(Import-Csv -LiteralPath $recordsPath)
-        @($rows[0].PSObject.Properties.Name) | Should -Be @('RunId', 'Locator', 'Status', 'ItemId', 'IssueCodes', 'FirstErrorMessage')
+        @($rows[0].PSObject.Properties.Name) | Should -Be @('RunId', 'Locator', 'Status', 'ItemId', 'ChangedFields', 'IssueCodes', 'FirstErrorMessage')
         $rows[0].RunId | Should -Be $context.RunId
         $rows[0].IssueCodes | Should -Be 'text-too-long;possible-duplicate'
         $rows[0].FirstErrorMessage | Should -Be 'Too long, "really" too long.'
@@ -289,7 +305,7 @@ Describe 'Renderers' {
         try {
             @($package.Workbook.Worksheets | ForEach-Object Name) | Should -Be @('Summary', 'Records', 'Issues')
             $records = $package.Workbook.Worksheets['Records']
-            @(1..6 | ForEach-Object { $records.Cells[1, $_].Value }) | Should -Be @('RunId', 'Locator', 'Status', 'ItemId', 'IssueCodes', 'FirstErrorMessage')
+            @(1..7 | ForEach-Object { $records.Cells[1, $_].Value }) | Should -Be @('RunId', 'Locator', 'Status', 'ItemId', 'ChangedFields', 'IssueCodes', 'FirstErrorMessage')
             $records.Cells[2, 3].Value | Should -Be 'Created'
             $records.AutoFilterAddress | Should -Not -BeNullOrEmpty
             $issues = $package.Workbook.Worksheets['Issues']

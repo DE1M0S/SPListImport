@@ -35,6 +35,8 @@ $script:ImportOptionMap = [ordered]@{
     ContinueOnError       = 'options.continueOnError'
     LookupKeyFields       = 'options.lookupKeyFields'
     DuplicateCheckFields  = 'options.duplicateCheckFields'
+    WriteMode             = 'options.writeMode'
+    KeyFields             = 'options.keyFields'
     SuggestionThreshold   = 'options.suggestionThreshold'
     ReportRetentionDays   = 'options.reportRetentionDays'
     ReportRetentionRuns   = 'options.reportRetentionRuns'
@@ -102,6 +104,8 @@ function Get-ImportOptionDefault {
             continueOnError      = $true
             lookupKeyFields      = [ordered]@{}
             duplicateCheckFields = @()
+            writeMode            = 'insert'  # insert | update | upsert (item-update)
+            keyFields            = @()       # needed by update and upsert
             suggestionThreshold  = 75     # percent, 50-100 (mapping-assistance)
             reportRetentionDays  = $null  # no retention unless set (report-retention)
             reportRetentionRuns  = $null

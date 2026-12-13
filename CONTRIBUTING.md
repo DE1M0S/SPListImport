@@ -73,8 +73,8 @@ The line for this project (confirmed by the user on 2026-12-09):
 - the format of import profiles, reports or logs (anything a user or a
   future C# port depends on)
 - public command or parameter names, parameter defaults, exit codes
-- anything touching the safety guarantees (insert-only, dry-run default,
-  confirmation, validation-first, secret handling)
+- anything touching the safety guarantees (writes limited to the write mode,
+  dry-run default, confirmation, validation-first, secret handling)
 - architecture: module layout, new runtime dependency, major-version
   dependency bump, runtime/platform support
 

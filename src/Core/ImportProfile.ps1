@@ -112,6 +112,11 @@ function Format-ImportProfileSchemaMessage {
         }
         'const' { return "Must be $($SchemaNode['const'])." }
         'enum' { return "Must be one of: $(@($SchemaNode['enum']) -join ', ')." }
+        'minItems' {
+            if ($SchemaNode['minItems'] -eq 1) { return 'Must not be an empty list.' }
+            return "Must have at least $($SchemaNode['minItems']) entries."
+        }
+        'uniqueItems' { return 'Must not contain the same entry twice.' }
         'pattern' {
             if ($description) { return "Has an invalid format. Expected: $description" }
             return 'Has an invalid format.'

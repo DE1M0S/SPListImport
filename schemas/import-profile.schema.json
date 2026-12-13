@@ -142,6 +142,17 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
+        "writeMode": {
+          "description": "insert creates items only; update changes existing items only; upsert updates a matching item or creates one. Default: insert.",
+          "enum": ["insert", "update", "upsert"]
+        },
+        "keyFields": {
+          "description": "Target field internal names that together identify an existing item, for writeMode update and upsert. Default: none.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
         "suggestionThreshold": {
           "description": "Minimum similarity in percent for a mapping suggestion, 50-100. Default: 75.",
           "type": "integer",

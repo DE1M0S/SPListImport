@@ -5,7 +5,8 @@
 #   <runId>.records.csv   one row per record entry
 #   <runId>.issues.csv    one row per issue
 #   <runId>.report.xlsx   Summary/Records/Issues, only with -XlsxReport
-# (<runId>.failed.csv comes from the failed-records writer, FailedRecords.ps1.)
+# (<runId>.failed.csv comes from the failed-records writer, FailedRecords.ps1;
+# <runId>.updates.csv from the updates-file writer, UpdatesFile.ps1.)
 #
 # Privacy (D5): no source or converted values, unless the user opts in with
 # -IncludeValuesInReport; then each issue that names a field carries that
@@ -18,10 +19,10 @@
 # report is written; a journal left behind by a crashed run is rendered as
 # an Aborted report by the next run.
 
-$script:ReportVersion = 1
-$script:ReportRecordColumns = @('RunId', 'Locator', 'Status', 'ItemId', 'IssueCodes', 'FirstErrorMessage')
+$script:ReportVersion = 2   # 2: write modes (add-upsert); version 1 reports are still read
+$script:ReportRecordColumns = @('RunId', 'Locator', 'Status', 'ItemId', 'ChangedFields', 'IssueCodes', 'FirstErrorMessage')
 $script:ReportIssueColumns = @('RunId', 'Locator', 'Severity', 'Code', 'Field', 'Message')
-$script:ReportStatuses = @('Invalid', 'Valid', 'Created', 'Failed', 'Unknown', 'NotProcessed')
+$script:ReportStatuses = @('Invalid', 'Valid', 'Unchanged', 'Created', 'Updated', 'Failed', 'Unknown', 'NotProcessed')
 $script:JournalAbortReason = 'The run ended before its report was written (the process stopped unexpectedly).'
 
 function ConvertTo-ImportReportTime {
@@ -72,7 +73,7 @@ function Get-ImportReportOption {
         }
     }
     $settings = [ordered]@{}
-    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'suggestionThreshold', 'reportRetentionDays', 'reportRetentionRuns') {
+    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'writeMode', 'keyFields', 'suggestionThreshold', 'reportRetentionDays', 'reportRetentionRuns') {
         $settings[$key] = Copy-ImportReportData (Get-ObjectPropertyValue $options.options $key)
     }
     $run = [ordered]@{}
@@ -128,16 +129,24 @@ function ConvertTo-ImportReportIssue {
 function ConvertTo-ImportReportRecord {
     # One report entry. A record without a final status for its mode was not
     # processed: no status yet (aborted run), or still Valid after a real import.
+    # The planned action and the matched item ID come from validation
+    # (item-update); changed fields are names only, never values.
     [CmdletBinding()]
     param([Parameter(Mandatory)] [hashtable] $Context, [Parameter(Mandatory)] $Record)
     $status = $Record.Status
     if (-not $status -or (-not $Context.IsDryRun -and $status -eq 'Valid')) { $status = 'NotProcessed' }
     $itemId = Get-ObjectPropertyValue $Record 'ItemId'
+    $action = Get-ObjectPropertyValue $Record 'Action'
+    if ($status -in 'Invalid', 'Unchanged' -or $action -notin 'Create', 'Update') { $action = $null }
+    $keepId = $status -in 'Created', 'Updated', 'Unchanged' -or $action -eq 'Update'
+    $changed = if ($status -ne 'Unchanged') { @(Get-ObjectPropertyValue $Record 'Changes' | Where-Object { $null -ne $_ } | ForEach-Object { "$($_.Field)" }) } else { @() }
     [ordered]@{
-        locator = [ordered]@{ display = "$($Record.Locator.Display)"; parts = Copy-ImportReportData $Record.Locator.Parts }
-        status  = $status
-        itemId  = if ($status -eq 'Created' -and $null -ne $itemId) { [int] $itemId } else { $null }
-        issues  = @(foreach ($issue in $Record.Issues) { ConvertTo-ImportReportIssue -Context $Context -Record $Record -Issue $issue })
+        locator       = [ordered]@{ display = "$($Record.Locator.Display)"; parts = Copy-ImportReportData $Record.Locator.Parts }
+        status        = $status
+        action        = $action
+        itemId        = if ($keepId -and $null -ne $itemId) { [int] $itemId } else { $null }
+        changedFields = @($changed)
+        issues        = @(foreach ($issue in $Record.Issues) { ConvertTo-ImportReportIssue -Context $Context -Record $Record -Issue $issue })
     }
 }
 
@@ -172,6 +181,9 @@ function Update-ImportReportCount {
     $resume = if ($Model.Contains('resume')) { $Model['resume'] } else { $null }
     if ($resume) {
         $notes.Add("Resumed from run $($resume.previousRunId): $($resume.skippedCreated) record(s) created by that run were skipped.")
+        if ($resume['skippedUpdated'] -gt 0) {
+            $notes.Add("$($resume['skippedUpdated']) record(s) that run updated or found unchanged were skipped.")
+        }
         if ($resume.selected -eq 0) { $notes.Add('Nothing remains to import.') }
         if ($resume.excludedUnknown -gt 0) {
             $notes.Add("$($resume.excludedUnknown) record(s) were excluded pending verification (Unknown in run $($resume.previousRunId)): " +
@@ -239,7 +251,7 @@ function New-ImportReportModel {
         }
         target        = [ordered]@{ siteUrl = $siteUrl; list = $options.listName }
         options       = Get-ImportReportOption -Context $Context
-        counts        = [ordered]@{ read = 0; empty = $empty; invalid = 0; valid = 0; created = 0; failed = 0; unknown = 0; notProcessed = 0 }
+        counts        = [ordered]@{ read = 0; empty = $empty; invalid = 0; valid = 0; created = 0; failed = 0; unknown = 0; notProcessed = 0; unchanged = 0; updated = 0 }
         # Users SharePoint added to the site's user list for person fields
         # (import-safety D6: the one change outside list items; real imports only).
         usersAdded    = @(foreach ($user in @($Context['UserAdditions'])) {
@@ -284,6 +296,7 @@ function New-ImportReportModel {
             previousReport   = "$($resume.PreviousReport)"
             selected         = [int] $resume.Selected
             skippedCreated   = [int] $resume.SkippedCreated
+            skippedUpdated   = [int] (Get-ObjectPropertyValue $resume 'SkippedUpdated')
             skippedNotListed = [int] $resume.SkippedNotListed
             includedUnknown  = [int] $resume.IncludedUnknown
             excludedUnknown  = [int] $resume.ExcludedUnknown.Count
@@ -333,6 +346,7 @@ function Get-ImportReportRow {
             Locator           = $record.locator.display
             Status            = $record.status
             ItemId            = if ($null -ne $record.itemId) { "$($record.itemId)" } else { '' }
+            ChangedFields     = (@($record['changedFields']) | Where-Object { $_ }) -join ';'
             IssueCodes        = (@($record.issues | ForEach-Object { $_.code }) -join ';')
             FirstErrorMessage = if ($errors.Count -gt 0) { $errors[0].message } else { '' }
         }
@@ -367,10 +381,11 @@ function Write-ImportXlsxReport {
             @('Abort reason', $Model.run.abortReason), @('Started (UTC)', $Model.run.startedUtc), @('Ended (UTC)', $Model.run.endedUtc),
             @('Tool version', $Model.run.toolVersion), @('Source file', $Model.source.fileName), @('Source SHA-256', $Model.source.sha256),
             @('Source format', $Model.source.format), @('Site URL', $Model.target.siteUrl), @('List', $Model.target.list),
+            @('Write mode', $(if ($Model.options.options['writeMode']) { $Model.options.options['writeMode'] } else { 'insert' })),
             @('Authentication method', $Model.options.authenticationMethod))) {
         $summary.Add(@($pair[0], "$($pair[1])"))
     }
-    foreach ($key in 'read', 'empty', 'invalid', 'valid', 'created', 'failed', 'unknown', 'notProcessed') {
+    foreach ($key in 'read', 'empty', 'invalid', 'valid', 'unchanged', 'created', 'updated', 'failed', 'unknown', 'notProcessed') {
         $summary.Add(@("Count: $key", [int] $Model.counts[$key]))
     }
     foreach ($note in $Model.notes) { $summary.Add(@('Note', $note)) }
@@ -379,7 +394,7 @@ function Write-ImportXlsxReport {
     try {
         $sheets = @(
             @{ Name = 'Summary'; Columns = @('Item', 'Value'); Widths = @(28, 100); Rows = @($summary | ForEach-Object { , $_ }) }
-            @{ Name = 'Records'; Columns = $script:ReportRecordColumns; Widths = @(24, 40, 14, 10, 40, 80)
+            @{ Name = 'Records'; Columns = $script:ReportRecordColumns; Widths = @(24, 40, 14, 10, 30, 40, 80)
                 Rows = @($Rows.Records | ForEach-Object { $r = $_; , @($script:ReportRecordColumns | ForEach-Object { $r.$_ }) }) }
             @{ Name = 'Issues'; Columns = $Rows.IssueColumns; Widths = @(24, 40, 10, 30, 24, 80, 40)
                 Rows = @($Rows.Issues | ForEach-Object { $r = $_; , @($Rows.IssueColumns | ForEach-Object { $r.$_ }) }) }
@@ -482,7 +497,7 @@ function Add-ImportJournalOutcome {
         $position = 0
         if (-not $journal.Index.TryGetValue($record, [ref] $position)) { continue }
         $entry = ConvertTo-ImportReportRecord -Context $Context -Record $record
-        $line = [ordered]@{ i = $position; status = $entry.status; itemId = $entry.itemId; issues = $entry.issues }
+        $line = [ordered]@{ i = $position; status = $entry.status; action = $entry.action; itemId = $entry.itemId; changedFields = $entry.changedFields; issues = $entry.issues }
         $journal.Writer.WriteLine((ConvertTo-Json -InputObject $line -Depth 10 -Compress))
     }
     $journal.Writer.Flush(); $journal.Stream.Flush($true)
@@ -521,7 +536,9 @@ function Read-ImportJournal {
         try { $line = ConvertFrom-Json -InputObject $lines[$n] -AsHashtable } catch { Write-Verbose "Journal line $($n + 1) is incomplete; ignored."; continue }
         $entry = $model.records[[int] $line.i]
         $entry.status = $line.status
+        if ($line.Contains('action')) { $entry.action = $line.action }
         $entry.itemId = $line.itemId
+        if ($line.Contains('changedFields')) { $entry.changedFields = @($line.changedFields) }
         $entry.issues = @($line.issues)
     }
     $model.run.status = 'Aborted'

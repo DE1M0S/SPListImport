@@ -11,8 +11,9 @@
 #                               earlier report lists as not yet imported (D2, D3)
 #
 # A record is identified by its locator inside a source whose SHA-256 is
-# unchanged. Created records are never selected; Unknown records only with
-# -IncludeUnknown.
+# unchanged. Created, Updated and Unchanged records are never selected;
+# Unknown records only with -IncludeUnknown. A resume keeps the earlier
+# run's write mode and key fields (item-update).
 
 # Earlier statuses whose records a resume processes again (D2).
 $script:ResumeSelectedStatuses = @('Invalid', 'Valid', 'NotProcessed', 'Failed')
@@ -42,7 +43,8 @@ function Read-ImportResumeReport {
 
     $missing = [System.Collections.Generic.List[string]]::new()
     if ($model -isnot [System.Collections.IDictionary]) { $model = @{} }
-    if ($model['reportVersion'] -ne $script:ReportVersion) { $missing.Add("reportVersion $script:ReportVersion") }
+    # Version 1 reports (before write modes) mean writeMode insert.
+    if ($model['reportVersion'] -notin 1, $script:ReportVersion) { $missing.Add("reportVersion 1 to $script:ReportVersion") }
     foreach ($section in 'run', 'source', 'target', 'options') {
         if ($model[$section] -isnot [System.Collections.IDictionary]) { $missing.Add($section) }
     }
@@ -89,7 +91,21 @@ function Get-ImportResumeOptionLayer {
     foreach ($key in $script:ResumeSourceOptionKeys) {
         $layer["source.$key"] = $model.options.source[$key]
     }
+    $writeMode = Get-ImportResumeWriteMode -ResumeReport $ResumeReport
+    $layer['options.writeMode'] = $writeMode.Mode
+    $layer['options.keyFields'] = $writeMode.KeyFields
     $layer
+}
+
+function Get-ImportResumeWriteMode {
+    # The earlier run's write mode and key fields; a version 1 report (or one
+    # without them) was an insert run.
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $ResumeReport)
+    $settings = $ResumeReport.Model.options['options']
+    $mode = if ($settings -is [System.Collections.IDictionary] -and $settings['writeMode']) { "$($settings['writeMode'])".ToLowerInvariant() } else { 'insert' }
+    $keys = if ($settings -is [System.Collections.IDictionary]) { @($settings['keyFields'] | Where-Object { $_ } | ForEach-Object { "$_" }) } else { @() }
+    [pscustomobject]@{ Mode = $mode; KeyFields = [string[]] @($keys) }
 }
 
 function Test-ImportResumeValueEqual {
@@ -138,6 +154,22 @@ function Assert-ImportResume {
         throw (New-ImportError -Name 'ResumeOptionNotAllowed' -Category InvalidArgument `
                 -Message ("A resume reads the source with the options of run $($runId); these differ: " +
                     "$($changed -join '; '). Remove them from the command line or the profile."))
+    }
+
+    # Same write mode and key fields (item-update): other ones would write
+    # other items for the same records.
+    $expected = Get-ImportResumeWriteMode -ResumeReport $ResumeReport
+    $mode = Get-ImportWriteMode -Options $Options
+    $keys = Get-ImportKeyFieldName -Options $Options
+    $differs = @()
+    if ($mode -ne $expected.Mode) { $differs += "writeMode (now '$mode', in run $runId '$($expected.Mode)')" }
+    if (($keys -join ',') -ne ($expected.KeyFields -join ',')) {
+        $differs += "keyFields (now '$($keys -join ', ')', in run $runId '$($expected.KeyFields -join ', ')')"
+    }
+    if ($differs) {
+        throw (New-ImportError -Name 'ResumeOptionNotAllowed' -Category InvalidArgument `
+                -Message ("A resume writes with the write mode and key fields of run $($runId); these differ: " +
+                    "$($differs -join '; '). Remove them from the command line or the profile."))
     }
 
     # Same site and list.
@@ -201,6 +233,7 @@ function Select-ImportResumeRecord {
         PreviousReport      = $resumeReport.Path
         Selected            = 0
         SkippedCreated      = 0
+        SkippedUpdated      = 0
         SkippedNotListed    = 0
         IncludedUnknown     = 0
         ExcludedUnknown     = [System.Collections.Generic.List[object]]::new()
@@ -214,6 +247,8 @@ function Select-ImportResumeRecord {
             $selection.SkippedNotListed++
         } elseif ($status -eq 'Created') {
             $selection.SkippedCreated++
+        } elseif ($status -in 'Updated', 'Unchanged') {
+            $selection.SkippedUpdated++
         } elseif ($status -eq 'Unknown') {
             if ($includeUnknown) {
                 $selection.IncludedUnknown++
@@ -236,6 +271,8 @@ function Select-ImportResumeRecord {
     $Context.Records = $kept
     $Context.Resume = $selection
 
-    Write-Information -MessageData ("Resuming run {0}: {1} record(s) to process, {2} already created and skipped, {3} Unknown excluded, {4} Unknown included." -f
-        $selection.PreviousRunId, $selection.Selected, $selection.SkippedCreated, $selection.ExcludedUnknown.Count, $selection.IncludedUnknown) -Tags 'SPListImport', 'Resume'
+    $message = "Resuming run {0}: {1} record(s) to process, {2} already created and skipped, {3} Unknown excluded, {4} Unknown included." -f
+    $selection.PreviousRunId, $selection.Selected, $selection.SkippedCreated, $selection.ExcludedUnknown.Count, $selection.IncludedUnknown
+    if ($selection.SkippedUpdated -gt 0) { $message += " $($selection.SkippedUpdated) updated or unchanged record(s) skipped." }
+    Write-Information -MessageData $message -Tags 'SPListImport', 'Resume'
 }

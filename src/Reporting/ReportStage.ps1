@@ -31,10 +31,15 @@ function Write-ImportReport {
     $Context.ReportFiles = @($paths)
 
     $counts = $model.counts
-    Write-Information -MessageData ("Report ({0}, {1}): {2} read, {3} empty, {4} invalid, {5} valid, {6} created, {7} failed, {8} unknown, {9} not processed." -f
-        $model.run.mode, $model.run.status, $counts.read, $counts.empty, $counts.invalid, $counts.valid, $counts.created,
-        $counts.failed, $counts.unknown, $counts.notProcessed) -Tags 'SPListImport', 'Report'
+    $line = "Report ({0}, {1}): {2} read, {3} empty, {4} invalid, {5} valid, {6} created, {7} failed, {8} unknown, {9} not processed." -f
+    $model.run.mode, $model.run.status, $counts.read, $counts.empty, $counts.invalid, $counts.valid, $counts.created,
+    $counts.failed, $counts.unknown, $counts.notProcessed
+    if ((Get-ImportWriteMode -Options $Context.Options) -ne 'insert') {
+        $line = $line.TrimEnd('.') + ", $($counts.updated) updated, $($counts.unchanged) unchanged."
+    }
+    Write-Information -MessageData $line -Tags 'SPListImport', 'Report'
     if ($Context['FailedRecordsPath']) { $paths = @($paths) + $Context.FailedRecordsPath }
+    if ($Context['UpdatesPath']) { $paths = @($paths) + $Context.UpdatesPath }
     foreach ($path in $paths) { Write-Information -MessageData "Report file: $path" -Tags 'SPListImport', 'Report' }
 
     # After the run's own files are written and closed (report-retention).

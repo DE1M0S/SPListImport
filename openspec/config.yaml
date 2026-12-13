@@ -12,10 +12,12 @@ context: |
   conversion and validation. There is no hard-coded field mapping.
   Pipeline stages are separate modules: read -> schema discovery -> mapping ->
   conversion (one converter/resolver per field type) -> validation -> write
-  (Add-PnPListItem, batched) -> report.
-  V1 safety guarantees: insert only (no update/delete/schema change); dry run
-  is the default; validation happens before any write; every record's outcome
-  is traceable; no secrets in profiles/logs/reports.
+  (Add-PnPListItem / Set-PnPListItem, batched) -> report.
+  Safety guarantees: writes limited to the write mode (insert by default;
+  update/upsert change existing items matched by key fields; never delete,
+  never change the list schema); dry run is the default; validation happens
+  before any write; every record's outcome is traceable; no secrets in
+  profiles/logs/reports.
   Data models and import profiles must stay implementation-independent (a
   later C#/.NET port is possible).
   Original requirements: req-de.md (German, v0.1), deleted on 2026-12-09 after
@@ -31,7 +33,7 @@ rules:
   proposal:
     - Name the capabilities (and, where relevant, historical req-de.md FR ids) the change implements or deviates from
     - State explicitly what is out of scope
-    - State the impact on the V1 safety guarantees (insert-only, dry-run default, validation-first), or "none"
+    - State the impact on the safety guarantees (writes limited to the write mode, dry-run default, validation-first), or "none"
   specs:
     - Every requirement has at least one scenario with WHEN and THEN
     - Use fictional data only (contoso.sharepoint.com, example.com addresses)

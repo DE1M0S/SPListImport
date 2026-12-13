@@ -8,8 +8,8 @@
   "required": ["reportVersion", "run", "source", "target", "options", "counts", "usersAdded", "notes", "records"],
   "properties": {
     "reportVersion": {
-      "description": "Report format version. Changing an issue code or a key increments it.",
-      "const": 1
+      "description": "Report format version. Changing an issue code or a key increments it. Version 2 (add-upsert) adds the write mode's statuses Unchanged and Updated, their counts, and each record's planned action and changed fields; this schema accepts version 1 reports too.",
+      "enum": [1, 2]
     },
     "run": {
       "type": "object",
@@ -104,7 +104,9 @@
         "created": { "$ref": "#/$defs/count" },
         "failed": { "$ref": "#/$defs/count" },
         "unknown": { "$ref": "#/$defs/count" },
-        "notProcessed": { "$ref": "#/$defs/count" }
+        "notProcessed": { "$ref": "#/$defs/count" },
+        "unchanged": { "description": "Version 2: matched items that already had the source values; not written.", "$ref": "#/$defs/count" },
+        "updated": { "description": "Version 2: existing items the run changed.", "$ref": "#/$defs/count" }
       }
     },
     "usersAdded": {
@@ -157,6 +159,7 @@
         "previousReport": { "description": "Path of the earlier run's JSON report.", "type": "string", "minLength": 1 },
         "selected": { "description": "Records processed again: Invalid, Valid, NotProcessed or Failed before, plus included Unknown records.", "type": "integer", "minimum": 0 },
         "skippedCreated": { "description": "Records the earlier run created; never processed again.", "type": "integer", "minimum": 0 },
+        "skippedUpdated": { "description": "Version 2: records the earlier run updated or found unchanged; never processed again.", "type": "integer", "minimum": 0 },
         "skippedNotListed": { "description": "Records the earlier report does not list; not processed.", "type": "integer", "minimum": 0 },
         "includedUnknown": { "description": "Unknown records processed because of -IncludeUnknown.", "type": "integer", "minimum": 0 },
         "excludedUnknown": { "description": "Unknown records not processed; listed in records with status Unknown.", "type": "integer", "minimum": 0 }
@@ -173,6 +176,8 @@
       "items": { "$ref": "#/$defs/record" }
     }
   },
+  "if": { "properties": { "reportVersion": { "const": 2 } } },
+  "then": { "properties": { "counts": { "required": ["unchanged", "updated"] } } },
   "$defs": {
     "utcTime": {
       "type": ["string", "null"],
@@ -193,13 +198,37 @@
             "parts": { "type": "object" }
           }
         },
-        "status": { "enum": ["Invalid", "Valid", "Created", "Failed", "Unknown", "NotProcessed"] },
-        "itemId": { "type": ["integer", "null"], "minimum": 1 },
+        "status": { "enum": ["Invalid", "Valid", "Unchanged", "Created", "Updated", "Failed", "Unknown", "NotProcessed"] },
+        "action": {
+          "description": "Version 2: the write validation planned: Create or Update (writeMode update and upsert), null when nothing is written.",
+          "enum": ["Create", "Update", null]
+        },
+        "itemId": {
+          "description": "The created item, or the item an update matched (also before it is written).",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "changedFields": {
+          "description": "Version 2: internal names of the fields an update changed (Updated) or would change. Never values.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } }
       },
-      "if": { "properties": { "status": { "const": "Created" } } },
-      "then": { "properties": { "itemId": { "type": "integer" } } },
-      "else": { "properties": { "itemId": { "type": "null" } } }
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["Created", "Updated", "Unchanged"] } } },
+          "then": { "properties": { "itemId": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "Update" } }, "required": ["action"] },
+          "then": { "properties": { "itemId": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["Invalid", "Valid", "Failed", "Unknown", "NotProcessed"] }, "action": { "const": null } } },
+          "then": { "properties": { "itemId": { "type": "null" } } }
+        }
+      ]
     },
     "issue": {
       "type": "object",

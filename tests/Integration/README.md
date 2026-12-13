@@ -135,3 +135,26 @@ first run's report, and checks three things:
 
 It also checks that a resume with an edited source is refused. The new items
 stay in the list; their `ItText` starts with `it-resume-<run id>-`.
+
+## `ItemUpdate.Tests.ps1`
+
+**Writes to the test list and changes items, but only items it created.**
+This is the upsert proof (item-update; import-safety "Snapshot comparison
+for an upsert"). It runs these steps:
+
+1. It creates 5 items of its own (`ItCode` `IT-UPSERT-<run id>-1` to `-5`).
+2. It takes a snapshot of every item of the test list.
+3. It upserts 3 records with `-WriteMode upsert -KeyFields ItCode`. Two of
+   them match items 1 and 2 and carry a new `ItNumber`; one is new.
+
+It then checks four things:
+
+- every unmatched item, including all items from before the test, is
+  identical;
+- the two matched items differ only in `ItNumber` among their content
+  fields;
+- exactly one new item ID exists;
+- a second identical upsert reports all 3 records `Unchanged` and writes
+  nothing.
+
+The items stay in the list; their `ItText` starts with `it-upsert-<run id>-`.

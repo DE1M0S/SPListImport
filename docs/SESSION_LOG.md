@@ -7,6 +7,79 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 36): upsert implemented
+
+### Done
+
+- PR #43 (proposal) merged by the user. Nothing archived: `add-upsert`
+  modifies five changes that wait for the tenant.
+- Applied `add-upsert` on `feat/add-upsert`, 17/17 tasks (task 5.1: the
+  integration test is written but not run, needs the tenant):
+  - Profile schema: `options.writeMode` (enum) and `options.keyFields`
+    (`minItems` 1, `uniqueItems`), with messages for both keywords; three
+    invalid fixtures; `profiles/example-upsert.json`.
+  - `-WriteMode` (ValidateSet) and `-KeyFields`; the parameter overrides
+    the profile.
+  - New `src/Core/WriteMode.ps1`: `Assert-ImportWriteMode` (before
+    connecting; `WriteModeInvalid`, `KeyFieldsMissing`, warning for key
+    fields in `insert`), `Assert-ImportKeyField` (`KeyFieldInvalid`,
+    `KeyFieldNotIndexed` above the 5,000 threshold),
+    `Set-ImportRecordMatch` (one query on the first key field, composite
+    key compared like unique values; `key-value-missing`,
+    `key-duplicate-in-source`, `key-ambiguous`, `key-not-found`),
+    `Set-ImportRecordChange` (type-aware comparison; URL, taxonomy and
+    pending users count as changed; no change → `Unchanged`).
+  - Validation: update records skip the required-value checks; the unique
+    check against the list ignores the record's own item; an unmapped
+    required field stops only an executing `insert` run.
+  - Write stage: `Set-PnPListItem -Identity -Values <changed fields>
+    -UpdateType Update` in the same batch as creates; 2xx → `Updated`.
+  - Reports: `reportVersion` 2 (`action`, `changedFields`, counts
+    `updated`/`unchanged`, `resume.skippedUpdated`), `ChangedFields` in
+    `records.csv`, new `src/Reporting/UpdatesFile.ps1`
+    (`<runId>.updates.csv`: RunId, Locator, ItemId, Field, OldValue,
+    NewValue).
+  - Resume: accepts versions 1 and 2; a version 1 report means `insert`;
+    a different write mode or key fields → `ResumeOptionNotAllowed`;
+    `Updated`/`Unchanged` are never processed again.
+  - Prompt and dry-run summary show create/update/unchanged counts.
+  - Safety architecture test allows `Set-PnPListItem` only in
+    `WriteStage.ps1`.
+  - Docs: safety convention reworded (AGENTS.md, config.yaml,
+    CONTRIBUTING, README, docs/safety.md); write modes documented in
+    profiles, import-execution (new section "Updating existing items"),
+    validation, reports (updates file), resume, sharepoint-connection and
+    the README (common task, statuses, troubleshooting, limitations).
+- Deviation from the proposal: the updates file is `<runId>.updates.csv`
+  instead of `<runId>-updates.csv`, because report retention only
+  recognizes `<runId>.<kind>`. design.md and tasks.md updated.
+- Own scope call: the *Edit Items* permission is not checked in advance
+  (schema discovery checks only *Add Items*). SharePoint rejects the update
+  and the record is `Failed`; documented. Not raised with the user yet.
+
+### PowerShell pitfalls found
+
+- A function returning `, [string[]]` must be assigned before `foreach`.
+- `$x = if (...) { ... } else { @() }` gives `$null`; use `@(if ...)`.
+- `ListItemPipeBind.ToString()` is not the ID; mocks use `$Identity.Id`.
+- `-WarningVariable` does not capture a warning in a `Should -Throw`
+  block; call the function with `3>&1`.
+
+### Checks run
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1008
+  passed, 0 failed (was 962). PSScriptAnalyzer on
+  `tests/Integration/ItemUpdate.Tests.ps1`: clean. Without the
+  environment variables it skips its 6 tests.
+
+### Open / deferred
+
+- Run `ItemUpdate.Tests.ps1` against the tenant, then archive `add-upsert`
+  after the five changes it modifies.
+- Possibly check *Edit Items* before an update run (user decision).
+
+---
+
 ## 2026-12-13 (part 35): upsert proposed (interactive)
 
 ### Done
