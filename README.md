@@ -513,6 +513,7 @@ purpose is re-importing and undoing updates. Keep reports private if your data i
 | `SPListImport.ListNotFound` | check the list title; the URL or ID of the list also works |
 | `SPListImport.ListIsLibrary` | the target is a document library; only lists are supported |
 | `SPListImport.AddPermissionMissing` | your account (or the app) may not add items to the list |
+| `SPListImport.EditPermissionMissing` | `-WriteMode update` or `upsert`, but your account (or the app) may not edit items of the list |
 | `SPListImport.ProfileInvalid` | the message lists every problem in the profile, with its location |
 | `SPListImport.MappingInvalid` | a manual mapping names a field that does not exist, or uses a display name: use the internal name |
 | `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |

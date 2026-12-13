@@ -106,17 +106,26 @@ None open.
       are archived (its deltas modify their requirements), and after
       `tests/Integration/ItemUpdate.Tests.ps1` has run against the tenant
       (task 5.1). `[spec]`
-- [ ] **Apply `add-edit-permission-check`** (proposed 2026-12-13, user
-      choice): check *Edit Items* before an `update`/`upsert` run and stop
-      without it; `update` no longer needs *Add Items*. 5 tasks, no tenant
-      needed. Archive only after `add-sharepoint-connection-and-schema-discovery`
-      and `add-upsert` are archived. `[spec]`
+- [ ] **Archive `add-edit-permission-check`** (implemented 2026-12-13, see
+      Done) only after `add-sharepoint-connection-and-schema-discovery` (the
+      main spec `sharepoint-connection` exists only then) and `add-upsert`
+      are archived. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-13: Implemented `add-edit-permission-check`** (5/5 tasks,
+      no tenant needed). `Test-ImportAddPermission` became
+      `Test-ImportListPermission -Permission AddListItems|EditListItems`;
+      the schema stage checks add for `insert`/`upsert` and edit for
+      `update`/`upsert` (`SPListImport.EditPermissionMissing`, dry run
+      warns); target schema has `CanEditItems` (`$null` in `insert`). The
+      PnP mock defaults now include `EditListItems` (Contribute level), so
+      the existing update/upsert tests keep running. 7 new unit tests; Pester
+      1008 → 1015. No integration test (needs a restricted second identity).
 
 - [x] **2026-12-13: Proposed `add-edit-permission-check`** (`[spec]`). The
       user chose it over the tenant step and a new source. Delta for

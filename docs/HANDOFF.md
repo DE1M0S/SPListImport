@@ -31,6 +31,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-13 (part 38): Edit permission check implemented
+
+- **Done:** applied `add-edit-permission-check`, 5/5 tasks: the schema
+  stage checks the permissions of the write mode
+  (`SPListImport.EditPermissionMissing`); `update` no longer needs *Add
+  Items*. Pester 1015 passed. Details in SESSION_LOG part 38.
+- **State of the tree:** `feat/edit-permission-check`, PR against `main`.
+  The user merges.
+- **Next session should:** nothing to archive (all waits for the tenant).
+  The tenant step (TODO P1), or a "Later" item the user scopes (REST/SQL
+  source, GUI).
+
 ### 2026-12-13 (part 37): Edit permission check proposed
 
 - **Done:** proposed `add-edit-permission-check` (user choice): check

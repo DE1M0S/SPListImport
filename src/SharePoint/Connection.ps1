@@ -213,13 +213,18 @@ function Resolve-ImportTargetList {
     $target
 }
 
-function Test-ImportAddPermission {
-    # True when the connected identity may add items to the list (design D8).
+function Test-ImportListPermission {
+    # True when the connected identity has the permission kind on the list
+    # (schema discovery design D8; edit-permission-check D3). Permissions
+    # that were not loaded count as missing.
     [CmdletBinding()]
     [OutputType([bool])]
-    param([Parameter(Mandatory)] $List)
+    param(
+        [Parameter(Mandatory)] $List,
+        [Parameter(Mandatory)] [ValidateSet('AddListItems', 'EditListItems')] [string] $Permission
+    )
 
     $permissions = Get-ObjectPropertyValue $List 'EffectiveBasePermissions'
     if ($null -eq $permissions) { return $false }
-    [bool] $permissions.Has([Microsoft.SharePoint.Client.PermissionKind]::AddListItems)
+    [bool] $permissions.Has([Microsoft.SharePoint.Client.PermissionKind]::$Permission)
 }
