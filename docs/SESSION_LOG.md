@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 32): national clouds proposed
+
+### Done
+
+- PR #39 merged by the user. `add-report-retention` stays active (waits for
+  `add-import-reporting`).
+- User asked to propose national clouds (the smallest "Later" item).
+  Created `add-national-cloud-support` on `spec/propose-national-clouds`:
+  proposal, delta spec (`sharepoint-connection`: MODIFIED "SharePoint
+  Online only", ADDED "Sign-in to the site's cloud"), design D1-D4, tasks
+  (4).
+- Research: PnP.PowerShell 3.5.0 `-AzureEnvironment` values are
+  Production, PPE, China, Germany, USGovernment, USGovernmentHigh,
+  USGovernmentDoD, BleuCloud, DelosCloud, GovSGCloud, Custom (help XML).
+  PnP.Framework.dll contains `login.microsoftonline.us`,
+  `login.chinacloudapi.cn`, `graph.microsoft.us`, `dod-graph.microsoft.us`,
+  `microsoftgraph.chinacloudapi.cn`, `login.sovcloud-identity.{de,fr,sg}`.
+  Host mapping: `sharepoint.us` → USGovernmentHigh, `sharepoint-mil.us` →
+  USGovernmentDoD, `sharepoint.cn` → China; GCC moderate stays on
+  `sharepoint.com`/Production.
+- The modified requirement lives in the unarchived
+  `add-sharepoint-connection-and-schema-discovery`, so
+  `openspec validate` notes that archive would refuse the delta until that
+  change is archived. Recorded in proposal and tasks.
+
+### Checks
+
+- `npx openspec validate add-national-cloud-support --strict`: valid.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (OpenSpec 18/18; no code changed).
+
+### Next
+
+- After the merge: apply `add-national-cloud-support` (no tenant needed);
+  archive it only after `add-sharepoint-connection-and-schema-discovery`.
+
 ## 2026-12-12 (part 31): connection settings archived, report retention implemented
 
 ### Done
