@@ -93,16 +93,30 @@ None open.
       4. ~~`add-report-retention`~~: implemented 2026-12-12 (see Done).
          Archive only after the PR is merged **and** `add-import-reporting`
          is archived (that one waits for the tenant).
+- [ ] **Apply `add-national-cloud-support`** (proposed 2026-12-13): GCC
+      High (`sharepoint.us`), DoD (`sharepoint-mil.us`) and China
+      (`sharepoint.cn`) sites, cloud derived from the host, PnP
+      `-AzureEnvironment` on sign-in. No tenant needed to implement. Archive
+      only after `add-sharepoint-connection-and-schema-discovery` is archived
+      (its delta modifies "SharePoint Online only"). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
       - update/upsert (needs a key-field concept; it breaks the V1 insert-only
         guarantee, so it needs its own safety review)
-      - national clouds for `sharepoint-connection`
+      - ~~national clouds for `sharepoint-connection`~~: proposed
+        2026-12-13 as `add-national-cloud-support` (see below)
 
 ## Done
 
+- [x] **2026-12-13: Proposed `add-national-cloud-support`** (4/4
+      artifacts, `openspec validate --strict` passes). Hosts → cloud table
+      in a new `src/SharePoint/Clouds.psd1` (D1), no new parameter (D2),
+      `-AzureEnvironment` only outside `Production` (D3), existing
+      connections used as they are (D4). Out of scope: `sharepoint.de`
+      (retired), BleuCloud/DelosCloud/GovSGCloud, Custom. Endpoint names
+      checked against PnP.Framework 3.5.0 strings.
 - [x] **2026-12-12: Implemented `add-report-retention`** (5/5 tasks, no
       tenant needed). `-ReportRetentionDays` / `-ReportRetentionRuns`
       (`ValidateScript` ≥ 1, message "at least 1") and
