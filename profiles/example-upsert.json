@@ -1,0 +1,20 @@
+{
+  "$schema": "../schemas/import-profile.schema.json",
+  "schemaVersion": 1,
+  "siteUrl": "https://contoso.sharepoint.com/sites/pmo",
+  "listName": "Projects",
+  "source": {
+    "path": "projects.xlsx",
+    "worksheet": "Import"
+  },
+  "mapping": {
+    "Project Code": "Code",
+    "Status": "Status",
+    "Due Date": "DueDate"
+  },
+  "options": {
+    "culture": "de-DE",
+    "writeMode": "upsert",
+    "keyFields": ["Code"]
+  }
+}

@@ -3,11 +3,14 @@
 # import (design D1):
 #
 #   import-level checks (mapped fields writable, required fields mapped,
-#   duplicateCheckFields usable)                               -- stop on error
+#   duplicateCheckFields usable, key fields usable)            -- stop on error
+#     -> matching to existing items (update/upsert, WriteMode.ps1): planned
+#        action Create/Update per record, key errors
 #     -> per record: required values, text length, number range
 #     -> cross-record: unique values in the source and in the list,
 #        opt-in duplicate detection (duplicateCheckFields)
 #     -> status per record: Empty stays Empty; any Error -> Invalid; else Valid
+#     -> Update records: changed fields; none -> Unchanged (item-update)
 #
 # Conversion and resolution issues (and read issues) are already on the
 # records; validation adds its own and never stops at the first problem.
@@ -147,7 +150,9 @@ function Assert-ImportValidationSetting {
     $unmappedRequired = @($Context.Schema.Fields | Where-Object {
             $_.Required -and $_.Writable -and -not $mapped.Contains($_.InternalName) -and -not (Test-ImportFieldDefault -Field $_)
         })
-    if ($unmappedRequired.Count -gt 0 -and $options.run.execute) {
+    # Only an insert run must fill every required field; an update keeps the
+    # item's values, and in an upsert only the records to create need them.
+    if ($unmappedRequired.Count -gt 0 -and $options.run.execute -and (Get-ImportWriteMode -Options $options) -eq 'insert') {
         $names = ($unmappedRequired | ForEach-Object { "'$($_.InternalName)'" }) -join ', '
         throw (New-ImportError -Name 'RequiredFieldUnmapped' -Category InvalidData -TargetObject $listName `
                 -Message "Required fields without a default value are not mapped: $names. Nothing was written.")
@@ -175,7 +180,9 @@ function Test-ImportRecordValue {
     $values = Get-ObjectPropertyValue $Record 'Values'
     if ($null -eq $values) { $values = [ordered]@{} }
 
-    foreach ($field in $UnmappedRequired) {
+    $isUpdate = (Get-ObjectPropertyValue $Record 'Action') -eq 'Update'
+    $unmapped = if ($isUpdate) { @() } else { $UnmappedRequired }
+    foreach ($field in $unmapped) {
         Add-SourceRecordIssue -Record $Record -Severity Error -Code 'required-value-missing' -Field $field.InternalName `
             -Message "The required field '$($field.InternalName)' has no value: no source column is mapped to it, and it has no default value."
     }
@@ -187,7 +194,8 @@ function Test-ImportRecordValue {
 
         if ($null -eq $value) {
             $hasError = @($Record.Issues | Where-Object { $_.Field -eq $name -and $_.Severity -eq 'Error' }).Count -gt 0
-            if ($field.Required -and -not (Test-ImportFieldDefault -Field $field) -and -not $hasError) {
+            # An empty value in an update keeps the item's value (item-update).
+            if ($field.Required -and -not (Test-ImportFieldDefault -Field $field) -and -not $hasError -and -not $isUpdate) {
                 Add-SourceRecordIssue -Record $Record -Severity Error -Code 'required-value-missing' -Field $name `
                     -Message "The required field '$name' has no value, and it has no default value."
             }
@@ -268,6 +276,8 @@ function Test-ImportUniqueValue {
         foreach ($key in $groups.Keys) {
             if (-not $existing.ContainsKey($key)) { continue }
             foreach ($record in $groups[$key]) {
+                # The item the record updates may keep its own value.
+                if ($record.Action -eq 'Update' -and $record.ItemId -eq $existing[$key]) { continue }
                 Add-SourceRecordIssue -Record $record -Severity Error -Code 'unique-exists-in-list' -Field $name -Value $record.Values[$name] `
                     -Message "The field '$name' requires unique values, and the list already has an item with this value (item ID $($existing[$key]))."
             }
@@ -359,8 +369,10 @@ function Test-ImportRecord {
         })
 
     $unmappedRequired = Assert-ImportValidationSetting -Context $Context -Targets $targets
+    $keyFields = Assert-ImportKeyField -Context $Context -Targets $targets
 
     $records = @($Context.Records | Where-Object { $_.Status -ne 'Empty' })
+    Set-ImportRecordMatch -Context $Context -Records $records -Targets $targets -KeyField $keyFields
     foreach ($record in $records) {
         Test-ImportRecordValue -Record $record -Targets $targets -UnmappedRequired $unmappedRequired
     }
@@ -370,11 +382,17 @@ function Test-ImportRecord {
     foreach ($record in $records) {
         $record.Status = if (@($record.Issues | Where-Object Severity -EQ 'Error').Count -gt 0) { 'Invalid' } else { 'Valid' }
     }
+    Set-ImportRecordChange -Records $records -Targets $targets
 
     $valid = @($records | Where-Object Status -EQ 'Valid').Count
+    $unchanged = @($records | Where-Object Status -EQ 'Unchanged').Count
     $duplicates = @($records | Where-Object { @($_.Issues | Where-Object Code -EQ 'possible-duplicate').Count -gt 0 }).Count
     $message = 'Validated {0} record(s): {1} valid, {2} invalid, {3} empty.' -f
-    $records.Count, $valid, ($records.Count - $valid), (@($Context.Records).Count - $records.Count)
+    $records.Count, $valid, ($records.Count - $valid - $unchanged), (@($Context.Records).Count - $records.Count)
+    if ((Get-ImportWriteMode -Options $Context.Options) -ne 'insert') {
+        $message += ' {0} to create, {1} to update, {2} unchanged.' -f @($records | Where-Object { $_.Status -eq 'Valid' -and $_.Action -eq 'Create' }).Count,
+        @($records | Where-Object { $_.Status -eq 'Valid' -and $_.Action -eq 'Update' }).Count, $unchanged
+    }
     if (@($Context.Options.options.duplicateCheckFields | Where-Object { $_ }).Count -gt 0) {
         $message += " $duplicates possible duplicate(s)."
     }

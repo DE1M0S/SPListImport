@@ -53,6 +53,17 @@ Describe 'Run discovery (D1)' {
     }
 }
 
+Describe 'Updates file (add-upsert)' {
+    It 'counts the updates file as a file of its run' {
+        $directory = Join-Path $TestDrive 'updates'
+        $id = New-OldRun $directory 0 -Kind 'report.json', 'records.csv', 'updates.csv'
+        $runs = @(Get-Run $directory)
+        $runs[0].Id | Should -Be $id
+        @($runs[0].Files | ForEach-Object { [System.IO.Path]::GetFileName($_) } | Sort-Object) |
+            Should -Be @("$id.records.csv", "$id.report.json", "$id.updates.csv")
+    }
+}
+
 Describe 'Selection (D2-D4)' {
     BeforeAll {
         $script:now = [datetime]::new(2026, 6, 1, 12, 0, 0, [DateTimeKind]::Utc)

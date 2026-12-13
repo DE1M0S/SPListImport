@@ -30,15 +30,18 @@ function Import-SPListData {
         By default the command runs as a dry run: nothing is written to
         SharePoint. Only the -Execute switch starts a real import, and a real
         import asks for confirmation (suppress it with -Confirm:$false for
-        unattended runs). The import only creates new items. It never
-        updates or deletes items and never changes the list schema.
+        unattended runs). By default the import only creates new items
+        (-WriteMode insert); -WriteMode update and upsert change existing
+        items matched by -KeyFields. It never deletes items and never
+        changes the list schema.
 
         Options can come from an import profile (-ProfilePath). A value on the
         command line overrides the profile, and the profile overrides the
         built-in default. Authentication settings are command-line only.
 
         The command returns one result object with the number of records per
-        outcome status (Empty, Invalid, Valid, Created, Failed, Unknown) and
+        outcome status (Empty, Invalid, Valid, Unchanged, Created, Updated,
+        Failed, Unknown) and
         the report path. A run that cannot complete ends with a terminating
         error whose ErrorId starts with 'SPListImport.'.
 
@@ -121,8 +124,20 @@ function Import-SPListData {
         Target field internal names whose combined values must be unique
         among the source records. Default: none.
 
+    .PARAMETER WriteMode
+        What a real import may write: insert (create items only), update
+        (change existing items only; a record without a matching item is
+        an error) or upsert (update a matching item, else create one).
+        Updates change only mapped fields that have a value; an empty cell
+        keeps the item's value. Default: insert.
+
+    .PARAMETER KeyFields
+        Target field internal names that together identify an existing item
+        (Text, Number, Integer or single-value Choice fields, all mapped).
+        Needed by -WriteMode update and upsert.
+
     .PARAMETER Execute
-        Run a real import that creates list items. Without it the run is a
+        Run a real import that writes list items. Without it the run is a
         dry run. Only this switch can start a real import; no profile value
         can.
 
@@ -194,8 +209,9 @@ function Import-SPListData {
         Path of an earlier run's JSON report (<runId>.report.json) to resume
         from. The run reads the same, unchanged source file into the same
         list and processes only the records that report does not mark as
-        Created or Unknown. Source, site, list and source options default to
-        the report's values; a different value stops the run. Still a dry
+        Created, Updated, Unchanged or Unknown. Source, site, list, source
+        options, write mode and key fields default to the report's values; a
+        different value stops the run. Still a dry
         run unless -Execute is given. Command line only.
 
     .PARAMETER IncludeUnknown
@@ -231,6 +247,12 @@ function Import-SPListData {
         Import-SPListData -ProfilePath ./profiles/weekly.json -Execute -Confirm:$false
 
         Unattended real import with all settings from a profile.
+
+    .EXAMPLE
+        Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -WriteMode upsert -KeyFields Code
+
+        Dry run of an upsert: shows how many items would be created, how many
+        updated and how many are already up to date, matched on the Code field.
 
     .OUTPUTS
         SPListImport.ImportResult
@@ -290,6 +312,12 @@ function Import-SPListData {
         [hashtable] $LookupKeyFields,
 
         [string[]] $DuplicateCheckFields,
+
+        [ValidateSet('insert', 'update', 'upsert')]
+        [string] $WriteMode,
+
+        [ValidateNotNullOrEmpty()]
+        [string[]] $KeyFields,
 
         [ValidateScript({ $_ -ge 50 -and $_ -le 100 },
             ErrorMessage = 'The suggestion threshold must be from 50 to 100 (percent); {0} is outside this range.')]

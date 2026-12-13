@@ -3,8 +3,9 @@
 Import rows from Excel, CSV, TSV, JSON or XML files into an **existing SharePoint Online
 list**, safely. The tool reads the list's own field definitions and uses them
 to match columns, convert values and check every record **before anything is
-written**. It only ever **adds** new items: it never updates or deletes items
-and never changes the list.
+written**. By default it only **adds** new items. With `-WriteMode update`
+or `upsert` it also updates existing items, matched by key columns you
+choose. It never deletes items and never changes the list.
 
 > **Status: early development.** The V1 pipeline is implemented and covered by
 > unit tests with a mocked SharePoint. It has **not yet been run against a
@@ -34,7 +35,8 @@ source file ─► read ─► connect ─► list schema ─► column mapping 
                                  validation ─► dry run: report, nothing written
                                       │
                                       └──► -Execute + confirmation:
-                                           add items for valid records only, report
+                                           add (or, with -WriteMode, update)
+                                           items for valid records only, report
 ```
 
 - **Dry run by default.** Without `-Execute`, nothing is written. The dry
@@ -329,6 +331,30 @@ These are warnings only: the records are still imported if you run with
 `-Execute`. Remove the duplicates from the source first. Details:
 [docs/validation.md](docs/validation.md#duplicate-detection-opt-in).
 
+### Update existing items
+
+By default the tool only creates items. To change existing items instead,
+choose a write mode and name the **key fields** that identify an item, for
+example an article number:
+
+```powershell
+Import-SPListData -Path ./articles.xlsx -SiteUrl $site -List Articles -ClientId $app `
+    -WriteMode upsert -KeyFields ArticleNo
+```
+
+`update` changes only items whose key is in the list (a record without a
+match is invalid); `upsert` also creates the missing ones. Only mapped fields
+with a value are written, and only when the value differs: an empty cell
+keeps the item's value, and a record that would change nothing is
+`Unchanged` and not written. The dry run and the confirmation prompt show how
+many items would be created, updated and left unchanged. After the real
+import, `<runId>.updates.csv` lists every changed field with its old and new
+value. Items are never deleted. Details:
+[docs/import-execution.md](docs/import-execution.md#updating-existing-items).
+
+> **Changed:** the tool used to only create items. The default is still
+> `insert`, so existing commands and profiles behave as before.
+
 ### Finish an import that stopped part-way
 
 If a real import ended with `Failed`, `Unknown` or not attempted records
@@ -436,7 +462,9 @@ and `ReportFiles`.
 | `Empty` | the row has no values | nothing; skipped |
 | `Invalid` | at least one error; **never written** | fix the source and import the record again |
 | `Valid` | passed every check (dry run) | run with `-Execute` to import it |
+| `Unchanged` | matched an item that already has these values (`-WriteMode update` or `upsert`); not written | — |
 | `Created` | the item exists; the report has its ID | — |
+| `Updated` | the existing item was changed; the report has its ID and the changed fields | check `<runId>.updates.csv` |
 | `Failed` | SharePoint rejected the item; nothing was created | see the error; fix and re-import from the `.failed.csv` file |
 | `Unknown` | the connection broke at the wrong moment; the item **may or may not** exist | check the list **before** importing it again |
 | `NotProcessed` | the run stopped before writing this record (an error, or `-ContinueOnError $false` after a failed batch) | import it again |
@@ -456,6 +484,7 @@ Every run writes its report into `./reports` (change it with
 | `<runId>.issues.csv` | one row per issue |
 | `<runId>.report.json` | everything, machine-readable |
 | `<runId>.failed.csv` | failed and unknown records with their **original values** (real imports only) |
+| `<runId>.updates.csv` | every changed field of an updated item, with its **old and new value** (real imports that updated items) |
 | `<runId>.report.xlsx` | the same as an Excel workbook, with `-XlsxReport` |
 
 Old reports stay until you remove them. To let each run clean up, use
@@ -470,8 +499,8 @@ directory per job. Details: [docs/reports.md](docs/reports.md#removing-old-repor
 > options.
 
 Reports contain no source values unless you pass `-IncludeValuesInReport`.
-The `.failed.csv` file is the exception, because its purpose is
-re-importing. Keep reports private if your data is. Details:
+The `.failed.csv` and `.updates.csv` files are the exceptions, because their
+purpose is re-importing and undoing updates. Keep reports private if your data is. Details:
 [docs/reports.md](docs/reports.md).
 
 ## Troubleshooting
@@ -487,6 +516,9 @@ re-importing. Keep reports private if your data is. Details:
 | `SPListImport.ProfileInvalid` | the message lists every problem in the profile, with its location |
 | `SPListImport.MappingInvalid` | a manual mapping names a field that does not exist, or uses a display name: use the internal name |
 | `SPListImport.MappingIncomplete` | a required field has no source column; map one, or the list must give the field a default value |
+| `SPListImport.KeyFieldsMissing` | `-WriteMode update` or `upsert` needs `-KeyFields` (or `options.keyFields` in the profile) |
+| `SPListImport.KeyFieldNotIndexed` | the list has more than 5,000 items: index the first key field in the list settings |
+| `key-ambiguous` / `key-not-found` | several items have the key, or none has it with `-WriteMode update`: fix the data or the key fields |
 | `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
 | `SPListImport.ResumeSourceChanged` | the file changed since the run you resume from: import the corrected rows from its `<runId>.failed.csv` instead ([resume](docs/resume.md)) |
 | `SPListImport.InteractiveHostRequired` | `-InteractiveMapping` needs a person at the console: run it interactively, or map with `-Mapping` or a profile |
@@ -503,9 +535,10 @@ that raises it (see below).
 
 ## Limitations
 
-V1 deliberately does **not**:
+The tool deliberately does **not**:
 
-- update or delete existing items, or sync a list with a file;
+- delete items, clear field values, or sync a list with a file (it creates
+  and, with `-WriteMode`, updates items);
 - create or change lists, fields, content types or views;
 - import into document libraries, or upload attachments;
 - import values from arrays of JSON objects or repeated nested XML elements,

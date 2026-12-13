@@ -9,7 +9,8 @@
 **SPListImport** is an open-source (MIT) PowerShell 7 / PnP.PowerShell tool
 for importing structured data into existing **SharePoint Online lists**:
 XLSX/CSV/TSV in V1, JSON in V2, XML in V3. It is *schema-driven*: the target list's field types decide mapping, conversion
-and validation. It is insert-only, with dry run as the default.
+and validation. It creates items and, in the write modes `update` and
+`upsert`, updates them; it never deletes. Dry run is the default.
 
 ## Where to start reading
 
@@ -29,6 +30,20 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 ## Current State
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
+
+### 2026-12-13 (part 36): Upsert implemented
+
+- **Done:** applied `add-upsert`, 17/17 tasks (`-WriteMode`/`-KeyFields`,
+  `Updated`/`Unchanged`, `reportVersion` 2, `<runId>.updates.csv`, resume
+  keeps the write mode; safety convention reworded). Integration test
+  `ItemUpdate.Tests.ps1` written, not run. Pester 1008 passed. Details in
+  SESSION_LOG part 36.
+- **State of the tree:** `feat/add-upsert`, PR against `main`. The user
+  merges.
+- **Next session should:** do not archive `add-upsert` (waits for the
+  tenant and five other archives). Ask the user whether an update run
+  should check *Edit Items* in advance. Otherwise the tenant step (TODO P1)
+  or a "Later" item the user scopes.
 
 ### 2026-12-13 (part 35): Upsert proposed
 

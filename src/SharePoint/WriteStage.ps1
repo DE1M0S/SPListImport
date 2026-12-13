@@ -1,13 +1,17 @@
-# Write stage (import-execution): creates one new list item per Valid record.
-# Only called by the engine when -Execute was given and confirmed.
+# Write stage (import-execution, item-update): writes one list item per Valid
+# record, as validation planned it (Action). Only called by the engine when
+# -Execute was given and confirmed.
 #
-# - Only Add-PnPListItem is used for list items: never Set- or Remove-.
+# - Create records: Add-PnPListItem. Update records (writeMode update or
+#   upsert only): Set-PnPListItem -UpdateType Update with the changed fields
+#   only. Remove-PnPListItem is never used, and Unchanged records are never
+#   written.
 # - Records are written in source order, in chunks of options.batchSize
 #   (1-1000, default 100): one PnP batch per chunk (New-PnPBatch,
 #   Add-PnPListItem -Batch, Invoke-PnPBatch -Details). batchSize 1 writes
 #   item by item without -Batch, which gives exact outcomes (design D2).
-# - Every attempted record ends Created (with ItemId), Failed (with the
-#   error) or Unknown (design D3). Unknown records are never retried.
+# - Every attempted record ends Created (with ItemId), Updated, Failed (with
+#   the error) or Unknown (design D3). Unknown records are never retried.
 # - continueOnError = false stops after the first chunk with a Failed or
 #   Unknown record; records not attempted stay Valid (design D5).
 
@@ -20,6 +24,20 @@ function ConvertTo-ImportItemValue {
     param([AllowNull()] [System.Collections.IDictionary] $Values)
     $table = @{}
     if ($Values) { foreach ($key in $Values.Keys) { $table[$key] = $Values[$key] } }
+    $table
+}
+
+function Get-ImportUpdateValue {
+    # The values an update sends: the changed fields only (item-update D4/D5),
+    # taken from Values, where pending users were resolved before writing.
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([Parameter(Mandatory)] $Record)
+    $table = @{}
+    foreach ($change in @($Record.Changes)) {
+        if ($null -eq $change) { continue }
+        $table[$change.Field] = if ($Record.Values.Contains($change.Field)) { $Record.Values[$change.Field] } else { $change.New }
+    }
     $table
 }
 
@@ -97,20 +115,24 @@ function Set-ImportRecordOutcome {
         Justification = 'Changes an in-memory record only.')]
     param(
         [Parameter(Mandatory)] $Record,
-        [Parameter(Mandatory)] [ValidateSet('Created', 'Failed', 'Unknown')] [string] $Status,
+        [Parameter(Mandatory)] [ValidateSet('Created', 'Updated', 'Failed', 'Unknown')] [string] $Status,
         [AllowNull()] $ItemId,
         [string] $Message
     )
     $Record.Status = $Status
+    $isUpdate = (Get-ObjectPropertyValue $Record 'Action') -eq 'Update'
     switch ($Status) {
         'Created' { $Record.ItemId = [int] $ItemId }
+        'Updated' { }   # the item ID is known from validation
         'Failed' {
+            $what = if ($isUpdate) { "update item $($Record.ItemId)" } else { 'create the item' }
             Add-SourceRecordIssue -Record $Record -Severity Error -Code 'write-failed' `
-                -Message "SharePoint did not create the item: $Message"
+                -Message "SharePoint did not $($what): $Message"
         }
         'Unknown' {
+            $what = if ($isUpdate) { "item $($Record.ItemId) was updated" } else { 'the item was created' }
             Add-SourceRecordIssue -Record $Record -Severity Warning -Code 'write-outcome-unknown' `
-                -Message "It is not known whether the item was created ($Message). Check the list before re-importing this record."
+                -Message "It is not known whether $what ($Message). Check the list before re-importing this record."
         }
     }
 }
@@ -143,7 +165,9 @@ function Resolve-ImportBatchOutcome {
     $errorIndex = 0
     for ($i = 0; $i -lt $Records.Count; $i++) {
         $code = [int] $details[$i].HttpStatusCode
-        if ($code -ge 200 -and $code -lt 300) {
+        if ($code -ge 200 -and $code -lt 300 -and $Records[$i].Action -eq 'Update') {
+            Set-ImportRecordOutcome -Record $Records[$i] -Status Updated
+        } elseif ($code -ge 200 -and $code -lt 300) {
             $id = Get-ImportBatchItemId -ResponseJson $details[$i].ResponseJson
             if ($id) { Set-ImportRecordOutcome -Record $Records[$i] -Status Created -ItemId $id }
             else { Set-ImportRecordOutcome -Record $Records[$i] -Status Unknown -Message 'SharePoint reported success without an item ID' }
@@ -174,6 +198,16 @@ function Write-ImportRecordChunk {
 
     if ($BatchSize -eq 1) {
         foreach ($record in $Records) {
+            if ($record.Action -eq 'Update') {
+                try {
+                    $null = Set-PnPListItem -List $ListId -Identity $record.ItemId -Values (Get-ImportUpdateValue $record) -UpdateType Update @connection -ErrorAction Stop
+                    Set-ImportRecordOutcome -Record $record -Status Updated
+                } catch {
+                    $status = if (Test-ImportTransportError -Exception $_.Exception) { 'Unknown' } else { 'Failed' }
+                    Set-ImportRecordOutcome -Record $record -Status $status -Message $_.Exception.Message
+                }
+                continue
+            }
             try {
                 $item = Add-PnPListItem -List $ListId -Values (ConvertTo-ImportItemValue $record.Values) @connection -ErrorAction Stop
                 $id = Get-ImportLoadedValue $item 'Id'
@@ -190,7 +224,11 @@ function Write-ImportRecordChunk {
     try {
         $batch = New-PnPBatch @connection -ErrorAction Stop
         foreach ($record in $Records) {
-            Add-PnPListItem -List $ListId -Values (ConvertTo-ImportItemValue $record.Values) -Batch $batch @connection -ErrorAction Stop | Out-Null
+            if ($record.Action -eq 'Update') {
+                Set-PnPListItem -List $ListId -Identity $record.ItemId -Values (Get-ImportUpdateValue $record) -UpdateType Update -Batch $batch @connection -ErrorAction Stop | Out-Null
+            } else {
+                Add-PnPListItem -List $ListId -Values (ConvertTo-ImportItemValue $record.Values) -Batch $batch @connection -ErrorAction Stop | Out-Null
+            }
         }
     } catch {
         # Nothing was sent yet: queueing happens locally.
@@ -212,8 +250,9 @@ function Write-ImportRecordChunk {
 function Write-ImportRecord {
     <#
     .SYNOPSIS
-        Stage 6: creates one new list item per Valid record, in chunks of
-        batchSize, and sets Created/Failed/Unknown (import-execution).
+        Stage 6: creates or updates one list item per Valid record, as
+        validation planned it, in chunks of batchSize, and sets
+        Created/Updated/Failed/Unknown (import-execution, item-update).
     #>
     [CmdletBinding()]
     param(
@@ -235,7 +274,7 @@ function Write-ImportRecord {
     $stopped = $false
     for ($chunk = 0; $chunk -lt $chunkCount; $chunk++) {
         $records = @($valid[($chunk * $batchSize)..([Math]::Min(($chunk + 1) * $batchSize, $valid.Count) - 1)])
-        Write-Progress -Activity 'Creating list items' -Status "Batch $($chunk + 1) of $chunkCount" -PercentComplete ([int] (100 * $chunk / $chunkCount))
+        Write-Progress -Activity 'Writing list items' -Status "Batch $($chunk + 1) of $chunkCount" -PercentComplete ([int] (100 * $chunk / $chunkCount))
         Write-ImportRecordChunk -Records $records -ListId $listId -BatchSize $batchSize -Connection $Context.Connection
         Add-ImportJournalOutcome -Context $Context -Records $records
 
@@ -250,13 +289,15 @@ function Write-ImportRecord {
             break
         }
     }
-    Write-Progress -Activity 'Creating list items' -Completed
+    Write-Progress -Activity 'Writing list items' -Completed
 
     $created = @($valid | Where-Object Status -EQ 'Created').Count
+    $updated = @($valid | Where-Object Status -EQ 'Updated').Count
     $failed = @($valid | Where-Object Status -EQ 'Failed').Count
     $unknown = @($valid | Where-Object Status -EQ 'Unknown').Count
     $notAttempted = @($valid | Where-Object Status -EQ 'Valid').Count
-    $summary = "Created $created item(s); $failed failed; $unknown unknown."
+    $summary = if ((Get-ImportWriteMode -Options $options) -eq 'insert') { "Created $created item(s); $failed failed; $unknown unknown." }
+    else { "Created $created item(s); updated $updated; $failed failed; $unknown unknown." }
     if ($stopped -and $notAttempted -gt 0) { $summary += " $notAttempted not attempted." }
     Write-Information -MessageData $summary -Tags 'SPListImport', 'Write'
     if ($unknown -gt 0) {

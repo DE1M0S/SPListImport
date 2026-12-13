@@ -32,7 +32,13 @@ options (worksheet, header row, delimiter, encoding), so `-ResumeFrom` with
 the sign-in parameters (`-ClientId`, or `-Connection`) is enough. If you give
 any of these again, they must match the report.
 
-Mapping, conversion and write options do **not** come from the report. Give
+The report also supplies the **write mode and key fields**
+([updating existing items](import-execution.md#updating-existing-items)); a
+report from before write modes (`reportVersion` 1) means `insert`. A resume
+cannot change them: a different `-WriteMode` or `-KeyFields` stops it with
+`SPListImport.ResumeOptionNotAllowed`.
+
+Mapping, conversion and the other write options do **not** come from the report. Give
 the same profile or parameters as in the first run, for example the same
 `-ProfilePath` or `-Culture de-DE`. You may change them, for example a smaller
 `-BatchSize` after throttling. Every resumed record is validated again, so a
@@ -43,6 +49,7 @@ changed option can only reject records, never re-create them.
 | Status in the earlier report | In the resume |
 |---|---|
 | `Created` | **never** processed again |
+| `Updated`, `Unchanged` | **never** processed again |
 | `Failed` | processed again |
 | `NotProcessed` (not attempted, for example after a stop with `-ContinueOnError $false`) | processed |
 | `Valid` (a dry-run report) | processed |
@@ -73,7 +80,7 @@ skipped.
 | `SPListImport.ResumeReportInvalid` | the file is not a `<runId>.report.json` of SPListImport (the message names what is missing) |
 | `SPListImport.ResumeSourceChanged` | the source file's content differs from the earlier run (SHA-256). Records are found by their position (row or line), so an edited file could re-import created rows. Import the corrected data from the failed-records file instead. The message names it if it is next to the report |
 | `SPListImport.ResumeTargetMismatch` | a different site or list was given; the message names both |
-| `SPListImport.ResumeOptionNotAllowed` | a source option (format, worksheet, header row, delimiter, encoding, record path) differs from the earlier run |
+| `SPListImport.ResumeOptionNotAllowed` | a source option (format, worksheet, header row, delimiter, encoding, record path), the write mode or the key fields differ from the earlier run |
 | `SPListImport.OptionInvalid` | `-IncludeUnknown` without `-ResumeFrom` |
 
 A moved or renamed source file is fine as long as its content is unchanged:
@@ -156,6 +163,7 @@ The JSON report of a resumed run has a `resume` section (see
   "previousReport": "/srv/imports/reports/20261209T143012Z-7f3a.report.json",
   "selected": 300,
   "skippedCreated": 700,
+  "skippedUpdated": 0,
   "skippedNotListed": 0,
   "includedUnknown": 0,
   "excludedUnknown": 0

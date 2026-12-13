@@ -49,6 +49,9 @@ Describe 'Profile validation' {
         @{ File = 'batchsize-1001.json'; Pointer = '/options/batchSize'; Message = 'Must be at most 1000.' }
         @{ File = 'suggestion-threshold-101.json'; Pointer = '/options/suggestionThreshold'; Message = 'Must be at most 100.' }
         @{ File = 'report-retention-runs-zero.json'; Pointer = '/options/reportRetentionRuns'; Message = 'Must be at least 1.' }
+        @{ File = 'write-mode-sync.json'; Pointer = '/options/writeMode'; Message = 'Must be one of: insert, update, upsert.' }
+        @{ File = 'key-fields-empty.json'; Pointer = '/options/keyFields'; Message = 'Must not be an empty list.' }
+        @{ File = 'key-fields-twice.json'; Pointer = '/options/keyFields'; Message = 'Must not contain the same entry twice.' }
         @{ File = 'dryrun.json'; Pointer = '/options/dryRun'; Message = '*-Execute*' }
         @{ File = 'client-secret.json'; Pointer = '/clientSecret'; Message = 'Secrets do not belong*' }
         @{ File = 'nested-password.json'; Pointer = '/source/password'; Message = 'Secrets do not belong*' }
@@ -168,6 +171,8 @@ Describe 'Read-ImportProfile' {
         $options.options.culture | Should -Be 'invariant'
         $options.options.multiValueDelimiter | Should -Be ';'
         @($options.options.duplicateCheckFields).Count | Should -Be 0
+        $options.options.writeMode | Should -Be 'insert'
+        @($options.options.keyFields).Count | Should -Be 0
     }
 
     It 'makes every value of the full profile available to the import' {
@@ -187,6 +192,8 @@ Describe 'Read-ImportProfile' {
         $options.options.continueOnError | Should -BeFalse
         $options.options.lookupKeyFields['Customer'] | Should -Be 'CustomerNumber'
         @($options.options.duplicateCheckFields) | Should -Be @('Title', 'DueDate')
+        $options.options.writeMode | Should -Be 'upsert'
+        @($options.options.keyFields) | Should -Be @('Code', 'Year')
         $options.options.suggestionThreshold | Should -Be 85
         $options.options.reportRetentionDays | Should -Be 90
         $options.options.reportRetentionRuns | Should -Be 30

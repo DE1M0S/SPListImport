@@ -8,19 +8,32 @@ archived, then `openspec/specs/import-safety/`).
 
 | Guarantee | What it means | Tested by |
 |---|---|---|
-| Insert only | The only change to list content is creating new items. No update, no delete, no new or changed lists, fields, content types or views. | an architecture test that scans `src/` for changing PnP cmdlets; runs with every update/delete/schema cmdlet mocked to fail; the integration snapshot test |
+| Writes limited to the write mode | `-WriteMode insert` (the default) only creates items; `update` and `upsert` also change existing items matched by `-KeyFields`, only in mapped fields with values. No delete, no new or changed lists, fields, content types or views. | an architecture test that scans `src/` for changing PnP cmdlets; runs with every update/delete/schema cmdlet mocked to fail; the integration snapshot tests for insert and upsert |
 | Dry run by default | Without `-Execute`, nothing is written. A profile cannot turn a dry run into a real import. | dry-run tests with every write cmdlet mocked to fail; profile tests |
-| Confirmation | A real import asks before the first write. | tests that decline, confirm, use `-Confirm:$false` and `-WhatIf` |
+| Confirmation | A real import asks before the first write, naming the write mode and how many items it creates and updates. | tests that decline, confirm, use `-Confirm:$false` and `-WhatIf` |
 | Validation first | Every record is validated before the first item is created; invalid records are never written. | a test with 1000 records whose last one is invalid |
 | No secrets | Profiles, reports and console output never contain passwords, tokens, client secrets or keys. | profile, connection and report tests that search all output and files |
 | Minimal personal data | Messages name the row, the field and an issue code, not the values. | a test that searches all output and report files for the source values |
 | No silent duplicates | A re-run can detect records that already exist, and the prompt says how many items the list has. | duplicate detection and prompt tests |
 | Out-of-scope targets refused | Document libraries and attachments are refused. | refusal tests |
 
-## Insert only
+## Writes limited to the write mode
 
-The importer creates items with `Add-PnPListItem` and nothing else changes
-list content. A source column without a matching field is reported as not
+| Write mode | Creates items | Changes items | Deletes items |
+|---|---|---|---|
+| `insert` (default) | yes | no | never |
+| `update` | no | the item matched by the key fields | never |
+| `upsert` | for records without a match | the item matched by the key fields | never |
+
+In `insert` mode the importer creates items with `Add-PnPListItem` and
+nothing else changes list content. In `update` and `upsert` mode it also
+calls `Set-PnPListItem`, for matched items only, with only the mapped fields
+whose value differs from the item's (see
+[import execution](import-execution.md#updating-existing-items)). Every
+update is listed with its old and new value in the run's updates file (see
+[reports](reports.md)), so it can be undone by hand. V1 was insert-only; the
+convention was rewritten in the change `add-upsert`.
+ A source column without a matching field is reported as not
 imported; the importer never creates a field. Read-only, computed and system
 fields are never written (see [mapping](mapping.md)).
 
@@ -30,12 +43,12 @@ call, and where:
 | Cmdlet | Only in | Why |
 |---|---|---|
 | `Add-PnPListItem`, `New-PnPBatch`, `Invoke-PnPBatch` | `src/SharePoint/WriteStage.ps1` | creating items |
+| `Set-PnPListItem` | `src/SharePoint/WriteStage.ps1` | updating matched items (`update`/`upsert` only) |
 | `New-PnPUser` | `src/Converters/UserResolver.ps1` | the user side effect below, real imports only |
 | `Invoke-PnPSPRestMethod` | `src/Converters/UserResolver.ps1` | the people picker: resolves a user, changes nothing |
 
 Any other `Set-`, `Remove-`, `New-`, `Add-`, `Clear-`, `Move-` or `Invoke-`
-PnP call in `src/` fails the build. An update or upsert feature would have
-to change the `import-safety` spec first.
+PnP call in `src/` fails the build. `Remove-PnPListItem` is never allowed.
 
 ## The one side effect: users added to the site
 

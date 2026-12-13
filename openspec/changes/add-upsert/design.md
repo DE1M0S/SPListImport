@@ -154,7 +154,7 @@ an additional property that the dry-run output and the report read.
   becomes 2.
 - `Read-ImportResumeReport` accepts versions 1 and 2. A version 1 report
   means `insert`.
-- The **updates file** `<runId>-updates.csv` has the columns `RunId`,
+- The **updates file** `<runId>.updates.csv` has the columns `RunId`,
   `Locator`, `ItemId`, `Field`, `OldValue` and `NewValue`.
   - Values are in the invariant display form: lookup and user values as
     ID and label, multi-values joined with `;`.

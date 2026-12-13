@@ -48,6 +48,11 @@ data:
 }
 ```
 
+[`profiles/example-upsert.json`](../profiles/example-upsert.json) updates
+existing projects by their code and creates the ones that are missing
+(`"writeMode": "upsert"`, `"keyFields": ["Code"]`); see
+[updating existing items](import-execution.md#updating-existing-items).
+
 With `"$schema"`, editors such as VS Code validate the file and complete key
 names while you type. The tool checks the same schema.
 
@@ -76,6 +81,8 @@ comes from the command line or from the defaults.
 | `options.continueOnError` | boolean | `true` | go on after a failed record or batch |
 | `options.lookupKeyFields` | object | — | lookup field → field of the lookup list to match values against |
 | `options.duplicateCheckFields` | list of internal names | none | fields that identify an existing item |
+| `options.writeMode` | `insert`, `update` or `upsert` | `insert` | create only, update only, or both ([execution](import-execution.md#updating-existing-items)) |
+| `options.keyFields` | non-empty list of internal names, no repeats | none | fields that match a record to an existing item; required for `update` and `upsert`, ignored with a warning for `insert` |
 | `options.suggestionThreshold` | integer 50-100 | `75` | minimum similarity in percent for a mapping suggestion ([mapping](mapping.md#suggestions)) |
 | `options.reportRetentionDays` | integer ≥ 1 | none (nothing removed) | remove report runs older than N days at the end of each run ([reports](reports.md#removing-old-reports-retention)) |
 | `options.reportRetentionRuns` | integer ≥ 1 | none (nothing removed) | keep only the N newest report runs ([reports](reports.md#removing-old-reports-retention)) |

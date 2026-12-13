@@ -42,13 +42,18 @@ Pipeline stages, each a separate module that can be tested on its own:
 **read** (source adapters → neutral record model) → **schema discovery** (list fields, writability) →
 **mapping** (InternalName → DisplayName → normalized → optional fuzzy with
 confirmation) → **conversion** (one converter/resolver per SharePoint
-`TypeAsString`) → **validation** → **write** (`Add-PnPListItem`, batched) →
+`TypeAsString`) → **validation** → **write** (`Add-PnPListItem` /
+`Set-PnPListItem`, batched) →
 **report** (CSV/XLSX/JSON).
 
-Non-negotiable safety guarantees for V1 (from req-de.md §7 and §10, now `import-safety`):
+Non-negotiable safety guarantees (from req-de.md §7 and §10, now `import-safety`):
 
-- **Insert only.** No update or delete of existing items, and no list schema
-  changes.
+- **Writes limited to the write mode.** `insert` (the default) only creates
+  items; `update` and `upsert` change existing items matched by key fields,
+  only in mapped fields with values. No delete of items, ever, and no list
+  schema changes. (V1 was insert-only; the user rewrote this convention on
+  2026-12-13, change `add-upsert`, because no productive installation
+  existed.)
 - **Dry run is the default.** A real import needs explicit confirmation.
 - **Validation first.** Nothing is written for a record that failed validation.
 - Each record's outcome is traceable (source row → item ID or error). A
@@ -56,10 +61,11 @@ Non-negotiable safety guarantees for V1 (from req-de.md §7 and §10, now `impor
   were actually created.
 - No secrets (passwords, tokens, client secrets) in import profiles, logs,
   reports or the repository. Avoid needless personal data in error logs.
-- Integration tests must prove that existing list items are left unchanged.
+- Integration tests must prove that existing list items are left unchanged
+  (and, for update/upsert, that only the matched items change).
 
-V1 non-goals: document libraries, attachments, sync/update/delete, version
-history, full migration tooling.
+Non-goals: document libraries, attachments, sync/delete, version history,
+full migration tooling.
 
 Requirements: the living, English, validated requirements are the specs in
 `openspec/specs/` (filled as changes are archived) and, until then, the

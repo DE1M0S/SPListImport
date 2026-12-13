@@ -1,4 +1,5 @@
-# Import safety (add-import-safety-guarantees): insert only, explicit and
+# Import safety (add-import-safety-guarantees, add-upsert): writes limited to
+# the write mode (insert by default; never delete), explicit and
 # confirmed execution, validation first, no secrets, minimal personal data,
 # duplicate awareness, out-of-scope targets refused. Fictional data only.
 
@@ -11,7 +12,8 @@ BeforeAll {
     # (design D1, relative to src/). Everything else that changes SharePoint
     # is forbidden anywhere in src/.
     $script:AllowedWriteCalls = @{
-        'Add-PnPListItem'        = @('SharePoint/WriteStage.ps1')    # the only content change: new items
+        'Add-PnPListItem'        = @('SharePoint/WriteStage.ps1')    # new items
+        'Set-PnPListItem'        = @('SharePoint/WriteStage.ps1')    # updates, writeMode update/upsert only
         'New-PnPBatch'           = @('SharePoint/WriteStage.ps1')
         'Invoke-PnPBatch'        = @('SharePoint/WriteStage.ps1')
         'New-PnPUser'            = @('Converters/UserResolver.ps1')  # D6: ensure user, real imports only
@@ -124,7 +126,7 @@ namespace SPListImportTests {
     }
 }
 
-Describe 'Insert only' {
+Describe 'Writes limited to the write mode' {
     It 'finds no changing PnP call in src/ outside the allowed places' {
         @(Find-ImportWriteCall -Root $srcRoot) | Should -BeNullOrEmpty
     }
@@ -133,7 +135,7 @@ Describe 'Insert only' {
         $copy = Join-Path $TestDrive 'src-copy'
         Copy-Item -LiteralPath $srcRoot -Destination $copy -Recurse
         @(
-            'function Update-Something { Set-PnPListItem -List Tasks -Identity 1 -Values @{ Title = "x" } }'
+            'function Update-Something { Set-PnPListItem -List Tasks -Identity 1 -Values @{ Title = "x" } }'   # allowed in WriteStage.ps1 only
             'function Remove-Something { Remove-PnPListItem -List Tasks -Identity 1 -Force }'
             'function Add-Column { Add-PnPField -List Tasks -DisplayName X -InternalName X -Type Text }'
         ) | Set-Content -LiteralPath (Join-Path $copy 'Core/Sneaky.ps1')
@@ -145,7 +147,7 @@ Describe 'Insert only' {
             'Reporting/Sneaky.ps1:1 Add-PnPListItem')
     }
 
-    It 'calls no updating, deleting or schema-changing cmdlet in an executing run' {
+    It 'calls no updating, deleting or schema-changing cmdlet in an executing insert run' {
         Register-ListMock
         $forbidden = 'Set-PnPListItem', 'Remove-PnPListItem', 'Add-PnPField', 'Set-PnPField', 'Remove-PnPField', 'Set-PnPList',
             'New-PnPList', 'Remove-PnPList', 'Add-PnPContentTypeToList', 'Add-PnPView', 'Set-PnPView', 'Remove-PnPView'
@@ -154,6 +156,27 @@ Describe 'Insert only' {
         $result = Import-SPListData -Path (New-ItemSource 3) -SiteUrl $siteUrl -List 'Projects' -Execute -Confirm:$false 6>$null 3>$null
         $result.Created | Should -Be 3
         foreach ($command in $forbidden) { Should -Invoke -ModuleName SPListImport $command -Times 0 -Exactly }
+    }
+
+    It 'creates no item and deletes none in an executing update run' {
+        Register-ListMock -ItemCount 3
+        Mock -ModuleName SPListImport Get-PnPListItem {
+            foreach ($n in 1..3) { [pscustomobject]@{ Id = 40 + $n; FieldValues = @{ ID = 40 + $n; Title = "Item $n"; Amount = [double] 1 } } }
+        }
+        $script:Updates = [System.Collections.Generic.List[object]]::new()
+        Mock -ModuleName SPListImport Set-PnPListItem { $script:Queue++; $script:Updates.Add(@{ Id = $Identity.Id; Values = $Values }) }
+        Mock -ModuleName SPListImport Remove-PnPListItem { throw 'Called Remove-PnPListItem.' }
+
+        $source = New-ItemSource 3 -Amount { if ($args[0] -eq 2) { 5 } else { 1 } }
+        $result = Import-SPListData -Path $source -SiteUrl $siteUrl -List 'Projects' -WriteMode update -KeyFields Title -Execute -Confirm:$false 6>$null 3>$null
+        $result.Created | Should -Be 0
+        $result.Updated | Should -Be 1
+        $result.Unchanged | Should -Be 2
+        $script:Updates.Count | Should -Be 1
+        $script:Updates[0].Id | Should -Be 42
+        @($script:Updates[0].Values.Keys) | Should -Be @('Amount')
+        Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 0 -Exactly
+        Should -Invoke -ModuleName SPListImport Remove-PnPListItem -Times 0 -Exactly
     }
 
     It 'does not create a field for a source column without a matching field' {
@@ -200,6 +223,70 @@ Describe 'Out-of-scope targets' {
 
 Describe 'Explicit and confirmed execution' {
     BeforeEach { Register-ListMock }
+
+    Context 'upsert (item-update)' {
+        BeforeEach {
+            # Items 1 to 3 exist: item 1 unchanged, items 2 and 3 get a new amount, item 4 is new.
+            Mock -ModuleName SPListImport Get-PnPListItem {
+                foreach ($n in 1..3) { [pscustomobject]@{ Id = 40 + $n; FieldValues = @{ ID = 40 + $n; Title = "Item $n"; Amount = [double] 1 } } }
+            }
+            $script:upsertSource = New-ItemSource 4 -Name 'upsert.csv' -Amount { if ($args[0] -eq 1) { 1 } else { 7 } }
+        }
+
+        It 'names the write mode and the numbers to create and to update in the prompt' {
+            $run = Invoke-EngineWithAnswer -Answer $false -Bound @{
+                Path = $upsertSource; SiteUrl = $siteUrl; List = 'Projects'; Execute = $true; WriteMode = 'upsert'; KeyFields = @('Title')
+            }
+            $run.Questions | Should -Be @("Write mode upsert: create 1 list item(s) and update 2 (1 unchanged, not written) | list 'Projects' at $siteUrl")
+            $run.Result.WriteMode | Should -Be 'upsert'
+            $run.Result.Unchanged | Should -Be 1
+            $run.Result.Valid | Should -Be 3
+        }
+
+        It 'reports an executing upsert: counts add up, the JSON validates, the records CSV names changed fields only' {
+            Mock -ModuleName SPListImport Set-PnPListItem { $script:Queue++ }
+            $reports = Join-Path $TestDrive 'upsert-reports'
+            $result = Import-SPListData -Path $upsertSource -SiteUrl $siteUrl -List 'Projects' -WriteMode upsert -KeyFields Title `
+                -ReportDirectory $reports -Execute -Confirm:$false 6>$null 3>$null
+            $result.Created, $result.Updated, $result.Unchanged | Should -Be @(1, 2, 1)
+            $json = Get-Content -LiteralPath $result.ReportPath -Raw
+            Test-Json -Json $json -SchemaFile (Join-Path $RepoRoot 'schemas/import-report.schema.json') | Should -BeTrue
+            $report = $json | ConvertFrom-Json
+            $report.reportVersion | Should -Be 2
+            $report.options.options.writeMode | Should -Be 'upsert'
+            $c = $report.counts
+            $c.read | Should -Be 4
+            $c.empty + $c.invalid + $c.valid + $c.unchanged + $c.created + $c.updated + $c.failed + $c.unknown + $c.notProcessed | Should -Be 4
+            $c.updated, $c.unchanged, $c.created | Should -Be @(2, 1, 1)
+            $csv = Import-Csv -LiteralPath ($result.ReportFiles | Where-Object { $_ -like '*.records.csv' })
+            @($csv | ForEach-Object { "$($_.Status)/$($_.ItemId)/$($_.ChangedFields)" }) | Should -Be @('Unchanged/41/', 'Updated/42/Amount', 'Updated/43/Amount', 'Created/3/')
+            Get-Content -LiteralPath ($result.ReportFiles | Where-Object { $_ -like '*.records.csv' }) -Raw | Should -Not -BeLike '*,7,*'
+
+            # Updates file: one row per changed field, old and new value, without the values opt-in.
+            $result.UpdatesPath | Should -Be (Join-Path $reports "$($result.RunId).updates.csv")
+            $updates = @(Import-Csv -LiteralPath $result.UpdatesPath)
+            @($updates | ForEach-Object { "$($_.ItemId)/$($_.Field)/$($_.OldValue)/$($_.NewValue)" }) | Should -Be @('42/Amount/1/7', '43/Amount/1/7')
+            @($updates[0].PSObject.Properties.Name) | Should -Be @('RunId', 'Locator', 'ItemId', 'Field', 'OldValue', 'NewValue')
+            foreach ($file in $result.ReportFiles) { Get-Content -LiteralPath $file -Raw | Should -Not -Match '"(sourceValue|oldValue)"' }
+        }
+
+        It 'writes no updates file when nothing was updated' {
+            Mock -ModuleName SPListImport Get-PnPListItem { }
+            $result = Import-SPListData -Path $upsertSource -SiteUrl $siteUrl -List 'Projects' -WriteMode upsert -KeyFields Title `
+                -ReportDirectory (Join-Path $TestDrive 'no-updates') -Execute -Confirm:$false 6>$null 3>$null
+            $result.Created | Should -Be 4
+            $result.UpdatesPath | Should -BeNullOrEmpty
+            @(Get-ChildItem (Join-Path $TestDrive 'no-updates') -Filter '*.updates.csv').Count | Should -Be 0
+        }
+
+        It 'shows the same numbers in the dry-run summary, and the run output plans each record' {
+            $output = @(Import-SPListData -Path $upsertSource -SiteUrl $siteUrl -List 'Projects' -WriteMode upsert -KeyFields Title 6>&1 3>$null)
+            $summary = $output | Where-Object { $_ -is [System.Management.Automation.InformationRecord] -and "$($_.MessageData)" -like 'Dry run*' }
+            "$($summary.MessageData)" | Should -Be 'Dry run, write mode upsert: 4 record(s) read: 1 to create, 2 to update, 1 unchanged, 0 invalid, 0 empty. Nothing was written.'
+            $report = Get-Content -LiteralPath ($output | Where-Object { $_.PSObject.TypeNames -contains 'SPListImport.ImportResult' }).ReportPath -Raw | ConvertFrom-Json
+            @($report.records | ForEach-Object { "$($_.status)/$($_.action)/$($_.itemId)" }) | Should -Be @('Unchanged//41', 'Valid/Update/42', 'Valid/Update/43', 'Valid/Create/')
+        }
+    }
 
     It 'writes nothing when the user declines, and the result shows the run as not executed' {
         $run = Invoke-EngineWithAnswer -Bound @{ Path = (New-ItemSource 120); SiteUrl = $siteUrl; List = 'Projects'; Execute = $true } -Answer $false

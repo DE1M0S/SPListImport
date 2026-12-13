@@ -264,6 +264,136 @@ Describe 'Write stage' {
     }
 }
 
+Describe 'Write stage with updates (item-update)' {
+    BeforeAll {
+        function New-UpdateRecord {
+            param([int] $Row, [int] $ItemId, [System.Collections.IDictionary] $Changed)
+            $record = New-Record $Row
+            $record.Values = [ordered]@{ Title = "Task $Row"; Code = "P-$Row" }
+            foreach ($key in $Changed.Keys) { $record.Values[$key] = $Changed[$key] }
+            $record.Action = 'Update'
+            $record.ItemId = $ItemId
+            $changes = [System.Collections.Generic.List[object]]::new()
+            foreach ($key in $Changed.Keys) { $changes.Add([pscustomobject]@{ Field = $key; Old = 'Open'; New = $Changed[$key] }) }
+            $record.Changes = $changes
+            $record
+        }
+        function New-CreateRecord([int] $Row) { $record = New-Record $Row; $record.Action = 'Create'; $record }
+    }
+
+    BeforeEach {
+        $script:Queue = $null
+        $script:Batches = [System.Collections.Generic.List[object]]::new()
+        $script:NextId = 300
+        $script:BatchAnswer = {
+            param($Requests)
+            foreach ($request in $Requests) {
+                if ($request.Kind -eq 'Set') { New-Detail 204 '' } else { $script:NextId++; New-Created $script:NextId }
+            }
+        }
+        Mock -ModuleName SPListImport New-PnPBatch {
+            $script:Queue = [System.Collections.Generic.List[object]]::new()
+            [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([PnP.PowerShell.Commands.Model.PnPBatch])
+        }
+        Mock -ModuleName SPListImport Add-PnPListItem {
+            if ($Batch) { $script:Queue.Add([pscustomobject]@{ Kind = 'Add'; Title = $Values['Title'] }); return }
+            $script:NextId++
+            [pscustomobject]@{ Id = $script:NextId }
+        }
+        Mock -ModuleName SPListImport Set-PnPListItem {
+            if ($Batch) { $script:Queue.Add([pscustomobject]@{ Kind = 'Set'; Identity = "$($Identity.Id)"; Values = $Values; UpdateType = "$UpdateType" }); return }
+            [pscustomobject]@{ Id = $Identity.Id }
+        }
+        Mock -ModuleName SPListImport Invoke-PnPBatch {
+            $script:Batches.Add(@($script:Queue))
+            & $script:BatchAnswer @($script:Queue)
+        }
+        Mock -ModuleName SPListImport Remove-PnPListItem { throw 'must not be called' }
+    }
+
+    AfterEach {
+        Should -Invoke -ModuleName SPListImport Remove-PnPListItem -Times 0 -Exactly
+    }
+
+    It 'queues creates and updates in one batch, in source order' {
+        $records = @(
+            New-CreateRecord 1
+            New-UpdateRecord 2 17 ([ordered]@{ Status = 'Done' })
+            New-CreateRecord 3
+        )
+        Invoke-Write (New-WriteContext -Records $records -Bound @{ WriteMode = 'upsert'; KeyFields = @('Code') })
+        $script:Batches.Count | Should -Be 1
+        @($script:Batches[0].Kind) | Should -Be @('Add', 'Set', 'Add')
+        @($records.Status) | Should -Be @('Created', 'Updated', 'Created')
+        $records[1].ItemId | Should -Be 17
+        $records[2].ItemId | Should -Be 302
+    }
+
+    It 'sends only the changed fields, as a regular update of the matched item' {
+        $record = New-UpdateRecord 2 17 ([ordered]@{ Status = 'Done'; Due = '2026-03-01T00:00:00Z' })
+        Invoke-Write (New-WriteContext -Records @($record) -Bound @{ WriteMode = 'update'; KeyFields = @('Code') })
+        $request = $script:Batches[0][0]
+        $request.Identity | Should -Be '17'
+        $request.UpdateType | Should -Be 'Update'
+        @($request.Values.Keys | Sort-Object) | Should -Be @('Due', 'Status')
+        $request.Values['Status'] | Should -Be 'Done'
+    }
+
+    It 'updates item by item without a batch when batchSize is 1' {
+        $records = @(New-UpdateRecord 2 17 ([ordered]@{ Status = 'Done' }); New-CreateRecord 3)
+        Invoke-Write (New-WriteContext -Records $records -Bound @{ WriteMode = 'upsert'; KeyFields = @('Code'); BatchSize = 1 })
+        Should -Invoke -ModuleName SPListImport Set-PnPListItem -Times 1 -Exactly -ParameterFilter { -not $Batch -and $Identity.Id -eq 17 -and "$UpdateType" -eq 'Update' }
+        Should -Invoke -ModuleName SPListImport New-PnPBatch -Times 0 -Exactly
+        @($records.Status) | Should -Be @('Updated', 'Created')
+    }
+
+    It 'never writes an Unchanged record' {
+        $unchanged = New-UpdateRecord 2 17 ([ordered]@{})
+        $unchanged.Status = 'Unchanged'
+        Invoke-Write (New-WriteContext -Records @($unchanged, (New-CreateRecord 3)) -Bound @{ WriteMode = 'upsert'; KeyFields = @('Code') })
+        @($script:Batches[0].Kind) | Should -Be @('Add')
+        $unchanged.Status | Should -Be 'Unchanged'
+    }
+
+    It 'resolves a mixed upsert batch: 40 created, 59 updated, 1 failed' {
+        $records = @(1..100 | ForEach-Object { if ($_ % 5 -lt 2) { New-CreateRecord $_ } else { New-UpdateRecord $_ (1000 + $_) ([ordered]@{ Status = 'Done' }) } })
+        $failing = $records | Where-Object Action -EQ 'Update' | Select-Object -Last 1
+        $script:BatchAnswer = {
+            param($Requests)
+            foreach ($request in $Requests) {
+                if ($request.Kind -eq 'Set' -and $request.Identity -eq "$($failing.ItemId)") {
+                    New-Detail 400 '{"odata.error":{"message":{"value":"The item was changed by another user."}}}'
+                    [pscustomobject]@{ ErrorMessage = 'The item was changed by another user.' }
+                } elseif ($request.Kind -eq 'Set') { New-Detail 204 '' } else { $script:NextId++; New-Created $script:NextId }
+            }
+        }
+        $context = New-WriteContext -Records $records -Bound @{ WriteMode = 'upsert'; KeyFields = @('Code') }
+        $output = & (Get-Module SPListImport) { param($C) Write-ImportRecord -Context $C } $context 6>&1 3>$null
+        @($records | Where-Object Status -EQ 'Created').Count | Should -Be 40
+        @($records | Where-Object Status -EQ 'Updated').Count | Should -Be 59
+        $failing.Status | Should -Be 'Failed'
+        $failing.Issues[0].Message | Should -BeLike "SharePoint did not update item $($failing.ItemId): The item was changed by another user.*"
+        "$(@($output | Where-Object { $_ -is [System.Management.Automation.InformationRecord] })[-1].MessageData)" |
+            Should -Be 'Created 40 item(s); updated 59; 1 failed; 0 unknown.'
+    }
+
+    It 'makes updates of an interrupted batch Unknown' {
+        $script:BatchAnswer = { param($Requests) throw [System.IO.IOException]::new('The connection was closed.') }
+        $record = New-UpdateRecord 2 17 ([ordered]@{ Status = 'Done' })
+        Invoke-Write (New-WriteContext -Records @($record) -Bound @{ WriteMode = 'update'; KeyFields = @('Code') })
+        $record.Status | Should -Be 'Unknown'
+        $record.Issues[0].Message | Should -BeLike '*whether item 17 was updated*'
+    }
+
+    It 'marks a single update that fails on the server as Failed' {
+        Mock -ModuleName SPListImport Set-PnPListItem { throw 'Access denied.' }
+        $record = New-UpdateRecord 2 17 ([ordered]@{ Status = 'Done' })
+        Invoke-Write (New-WriteContext -Records @($record) -Bound @{ WriteMode = 'update'; KeyFields = @('Code'); BatchSize = 1 })
+        $record.Status | Should -Be 'Failed'
+        $record.Issues[0].Message | Should -BeLike '*did not update item 17: Access denied.*'
+    }
+}
+
 Describe 'Failed-records file' {
     BeforeAll {
         function Write-FailedFile($Context) {
