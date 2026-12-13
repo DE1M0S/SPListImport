@@ -21,7 +21,8 @@
 #   Connection  PnP connection (set by the schema discovery stage)
 #   AuthenticationMethod  how the connection was obtained (name only, never secrets)
 #   Schema      target list schema: List, Fields (descriptors), TimeZone,
-#               CanAddItems (set by the schema discovery stage)
+#               CanAddItems, CanEditItems ($null in write mode insert)
+#               (set by the schema discovery stage)
 #   Mapping     Rows, Issues, HasErrors (set by the mapping stage)
 #   UserAdditions  users added to the site during a real import, before the
 #               first write (field-resolvers; Complete-ImportUserResolution)

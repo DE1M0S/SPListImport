@@ -166,8 +166,11 @@ Things to know:
   validation, before anything is written (`SPListImport.KeyFieldNotIndexed`).
 - **Last writer wins.** An item that someone changes between the dry run (or
   the read before writing) and the write is overwritten in the changed fields.
-- **Permissions.** Updating needs the *Edit Items* permission on the list.
-  Without it SharePoint rejects each update and the record becomes `Failed`.
+- **Permissions.** `update` needs the *Edit Items* permission on the list,
+  `upsert` needs *Edit Items* and *Add Items*. Without them a real import
+  stops before anything is written (`SPListImport.EditPermissionMissing`,
+  `SPListImport.AddPermissionMissing`); a dry run warns
+  ([permissions](sharepoint-connection.md#permissions-on-the-list)).
 
 ## Failed-records file
 

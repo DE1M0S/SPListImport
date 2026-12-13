@@ -394,6 +394,71 @@ Describe 'Add permission' {
     }
 }
 
+Describe 'Edit permission (edit-permission-check)' {
+    BeforeAll {
+        function Invoke-Schema([hashtable] $Bound) {
+            $context = New-TestContext $Bound
+            $context.Connection = New-PnPMockConnection -Url $script:siteUrl
+            & (Get-Module SPListImport) { param($C) Get-ImportTargetSchema -Context $C } $context 3>&1 6>$null
+            $context
+        }
+        function Get-Warning($Output) { @($Output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] } | ForEach-Object { "$_" }) }
+        $script:title = @(New-PnPMockField -InternalName 'Title' -Type 'Text')
+    }
+
+    It 'warns in an upsert dry run when the identity cannot edit items, and completes' {
+        Register-PnPMock -Permission 'ViewListItems', 'AddListItems' -Field $script:title
+        $output = @(Invoke-Schema @{ WriteMode = 'upsert'; KeyFields = 'Title' })
+        $warnings = @(Get-Warning $output)
+        $warnings.Count | Should -Be 1
+        $warnings[0] | Should -BeLike "*cannot edit items of the list 'Projects'*write mode 'upsert'*A real import would stop before writing."
+        $schema = ($output | Where-Object { $_ -is [hashtable] }).Schema
+        $schema.CanEditItems | Should -BeFalse
+        $schema.CanAddItems | Should -BeTrue
+    }
+
+    It 'stops a real <Mode> import before fields or items are read' -ForEach @(@{ Mode = 'update' }, @{ Mode = 'upsert' }) {
+        Register-PnPMock -Permission 'ViewListItems', 'AddListItems' -Field $script:title
+        Mock -ModuleName SPListImport Get-PnPListItem {}
+        Mock -ModuleName SPListImport Set-PnPListItem {}
+        { Invoke-Schema @{ Execute = [switch] $true; WriteMode = $Mode; KeyFields = 'Title' } } |
+            Should -Throw -ErrorId 'SPListImport.EditPermissionMissing' -ExpectedMessage "*write mode '$Mode'*Nothing was written."
+        foreach ($command in 'Get-PnPField', 'Get-PnPListItem', 'Add-PnPListItem', 'Set-PnPListItem') {
+            Should -Invoke -ModuleName SPListImport $command -Times 0 -Exactly
+        }
+    }
+
+    It 'runs an update without the add permission' {
+        Register-PnPMock -Permission 'ViewListItems', 'EditListItems' -Field $script:title
+        $output = @(Invoke-Schema @{ Execute = [switch] $true; WriteMode = 'update'; KeyFields = 'Title' })
+        (Get-Warning $output).Count | Should -Be 0
+        $schema = ($output | Where-Object { $_ -is [hashtable] }).Schema
+        $schema.CanAddItems | Should -BeFalse
+        $schema.CanEditItems | Should -BeTrue
+    }
+
+    It 'does not check the edit permission in write mode insert' {
+        Register-PnPMock -Permission 'ViewListItems', 'AddListItems' -Field $script:title
+        $output = @(Invoke-Schema @{ Execute = [switch] $true })
+        (Get-Warning $output).Count | Should -Be 0
+        ($output | Where-Object { $_ -is [hashtable] }).Schema.CanEditItems | Should -BeNullOrEmpty
+    }
+
+    It 'reports the missing add permission first when an upsert has neither' {
+        Register-PnPMock -Permission 'ViewListItems' -Field $script:title
+        { Invoke-Schema @{ Execute = [switch] $true; WriteMode = 'upsert'; KeyFields = 'Title' } } |
+            Should -Throw -ErrorId 'SPListImport.AddPermissionMissing'
+    }
+
+    It 'warns about both permissions in an upsert dry run that has neither' {
+        Register-PnPMock -Permission 'ViewListItems' -Field $script:title
+        $warnings = @(Get-Warning @(Invoke-Schema @{ WriteMode = 'upsert'; KeyFields = 'Title' }))
+        $warnings.Count | Should -Be 2
+        $warnings[0] | Should -BeLike '*cannot add items*'
+        $warnings[1] | Should -BeLike '*cannot edit items*'
+    }
+}
+
 Describe 'No secrets in the output' {
     It 'never writes the certificate password or a token to any output stream or error, but names site, list and client ID' {
         Register-PnPMock -Field @(New-PnPMockField -InternalName 'Title' -Type 'Text')

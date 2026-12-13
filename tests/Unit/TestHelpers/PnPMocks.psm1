@@ -47,7 +47,7 @@ function New-PnPMockPermission {
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-    param([string[]] $Kind = @('ViewListItems', 'AddListItems'))
+    param([string[]] $Kind = @('ViewListItems', 'AddListItems', 'EditListItems'))
     $permissions = [Microsoft.SharePoint.Client.BasePermissions]::new()
     foreach ($name in $Kind) { $permissions.Set([Microsoft.SharePoint.Client.PermissionKind]::$name) }
     $permissions
@@ -144,8 +144,9 @@ function Register-PnPMock {
         [object] $List,
         [switch] $NoList,
 
-        # Permission kinds of the signed-in identity on the list.
-        [string[]] $Permission = @('ViewListItems', 'AddListItems'),
+        # Permission kinds of the signed-in identity on the list (default:
+        # what SharePoint's Contribute level gives for items).
+        [string[]] $Permission = @('ViewListItems', 'AddListItems', 'EditListItems'),
 
         # Get-PnPConnection's result; without it, "not signed in".
         [object] $CurrentConnection,

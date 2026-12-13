@@ -7,6 +7,45 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 38): edit permission check implemented
+
+### Done
+
+- PR #45 (proposal) merged by the user. Nothing archived (waits for
+  `add-sharepoint-connection-and-schema-discovery` and `add-upsert`).
+- Applied `add-edit-permission-check` on `feat/edit-permission-check`,
+  5/5 tasks:
+  - `src/SharePoint/Connection.ps1`: `Test-ImportListPermission -List
+    -Permission AddListItems|EditListItems` replaces
+    `Test-ImportAddPermission`.
+  - `src/SharePoint/SchemaDiscovery.ps1`: add check only for
+    `insert`/`upsert`; edit check for `update`/`upsert` with
+    `SPListImport.EditPermissionMissing` (real import) or a warning (dry
+    run); add is checked first. `CanEditItems` on the target schema.
+  - Tests: 7 new in `tests/Unit/SharePoint/Connection.Tests.ps1` (upsert
+    dry run warns; real update/upsert stops before `Get-PnPField`,
+    `Get-PnPListItem`, `Add-PnPListItem`, `Set-PnPListItem`; update without
+    add runs; insert without edit silent; upsert without both reports add
+    first; dry run warns twice).
+  - `tests/Unit/TestHelpers/PnPMocks.psm1`: `Register-PnPMock -Permission`
+    and `New-PnPMockPermission -Kind` default to View, Add and Edit (the
+    Contribute level). Without that, 4 safety tests of update/upsert runs
+    failed with the new error, which was the intended behavior.
+  - Docs: `docs/sharepoint-connection.md` (table write mode → permissions,
+    error ID), `docs/import-execution.md`, README troubleshooting.
+
+### Checks run
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1015
+  passed, 0 failed (was 1008).
+
+### Open / deferred
+
+- Archive after `add-sharepoint-connection-and-schema-discovery` and
+  `add-upsert` (tenant).
+
+---
+
 ## 2026-12-13 (part 37): edit permission check proposed
 
 ### Done

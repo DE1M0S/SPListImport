@@ -143,16 +143,27 @@ one step.
 
 ## Permissions on the list
 
-Before writing, the importer checks whether the signed-in identity may add
-items to the list:
+Before reading the fields, the importer checks whether the signed-in
+identity has the permissions that the
+[write mode](import-execution.md#updating-existing-items) needs:
+
+| Write mode | Needs |
+|---|---|
+| `insert` (default) | *Add Items* |
+| `update` | *Edit Items* (not *Add Items*: an update run creates nothing) |
+| `upsert` | *Add Items* and *Edit Items*, even if every record matches an item |
+
+SharePoint's *Contribute* permission level has both. For each missing
+permission:
 
 - **Dry run:** a warning, and the dry run completes.
-- **Real import:** the import stops before creating any item.
+- **Real import:** the import stops before reading the fields or any item,
+  so nothing is written. With both permissions missing, it reports the add
+  permission.
 
-The write modes `update` and `upsert` also need permission to **edit**
-items. That permission is not checked in advance: without it SharePoint
-rejects each update, and the record gets the status `Failed`
-([updating existing items](import-execution.md#updating-existing-items)).
+The check uses the permissions on the list. An item with its own
+permissions can still reject an update; that record gets the status
+`Failed`.
 
 Errors that stop the run:
 
@@ -164,7 +175,8 @@ Errors that stop the run:
 | `SPListImport.ListNotFound` | no list with that title, URL or ID on the site |
 | `SPListImport.ListIsLibrary` | the target is a document library |
 | `SPListImport.ListAccessDenied` | the list cannot be read with this connection |
-| `SPListImport.AddPermissionMissing` | real import, but the identity cannot add items |
+| `SPListImport.AddPermissionMissing` | real import in write mode `insert` or `upsert`, but the identity cannot add items |
+| `SPListImport.EditPermissionMissing` | real import in write mode `update` or `upsert`, but the identity cannot edit items |
 | `SPListImport.SiteTimeZoneUnknown` / `SiteTimeZoneMismatch` | the site's time zone cannot be mapped (please report it) |
 
 ## Which fields are written
