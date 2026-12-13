@@ -30,6 +30,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-13 (part 33): National clouds implemented
+
+- **Done:** applied `add-national-cloud-support`, 4/4 tasks (GCC High,
+  DoD, China; cloud from the site host; `-AzureEnvironment` on sign-in).
+  Pester 943 passed. Details in SESSION_LOG part 33.
+- **State of the tree:** `feat/add-national-cloud-support`, PR against
+  `main`. The user merges.
+- **Next session should:** after the merge, leave the change active until
+  `add-sharepoint-connection-and-schema-discovery` is archived (tenant
+  needed). Then: tenant work (TODO P1) or a "Later" item the user picks.
+
 ### 2026-12-13 (part 32): National clouds proposed
 
 - **Done:** proposed `add-national-cloud-support` (GCC High, DoD, China;

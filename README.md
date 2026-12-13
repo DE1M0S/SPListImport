@@ -54,8 +54,14 @@ source file ─► read ─► connect ─► list schema ─► column mapping 
   "requires a minimum PowerShell version of '7.4.6'"; update PowerShell
   (from 7.4.0–7.4.5 this is a patch update within the 7.4 LTS line).
 - **PnP.PowerShell 3.5.0** and **ImportExcel 7.8.10**, these exact versions.
-- **SharePoint Online.** SharePoint Server and national clouds are not
-  supported.
+- **SharePoint Online**, worldwide or in the GCC High, DoD and China
+  national clouds (the site URL selects the cloud; see
+  [national clouds](docs/sharepoint-connection.md#national-clouds)).
+  SharePoint Server is not supported.
+
+  > **Changed:** national-cloud sites (`sharepoint.us`,
+  > `sharepoint-mil.us`, `sharepoint.cn`) used to be rejected. They are now
+  > accepted, and sign-in goes to the matching cloud.
 - An **Entra ID app registration** in your tenant (see
   [below](#one-time-setup-an-app-registration)) and permission to add items
   to the target list.
@@ -474,7 +480,7 @@ re-importing. Keep reports private if your data is. Details:
 |---|---|
 | "requires a minimum PowerShell version of '7.4.6'" | your PowerShell is older than 7.4.6: update it (`$PSVersionTable.PSVersion` shows the version) |
 | `SPListImport.ClientIdRequired` | no `-ClientId` and no existing connection: pass your app registration's client ID |
-| `SPListImport.SiteNotSupported` | the URL is not `https://<tenant>.sharepoint.com/...` |
+| `SPListImport.SiteNotSupported` | the URL is not a SharePoint Online site (`https://<tenant>.sharepoint.com/...`, or a [national cloud](docs/sharepoint-connection.md#national-clouds)) |
 | `SPListImport.ListNotFound` | check the list title; the URL or ID of the list also works |
 | `SPListImport.ListIsLibrary` | the target is a document library; only lists are supported |
 | `SPListImport.AddPermissionMissing` | your account (or the app) may not add items to the list |
