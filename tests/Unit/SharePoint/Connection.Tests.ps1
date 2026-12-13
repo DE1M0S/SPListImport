@@ -5,8 +5,9 @@ BeforeAll {
     $script:clientId = '11111111-2222-3333-4444-555555555555'
 
     function New-TestContext([hashtable] $Bound = @{}) {
-        $bound = @{ SiteUrl = $script:siteUrl; List = 'Projects' } + $Bound
-        $options = & (Get-Module SPListImport) { param($B) Get-ImportOption -BoundParameters $B } $bound
+        $parameters = @{ SiteUrl = $script:siteUrl; List = 'Projects' }
+        foreach ($key in $Bound.Keys) { $parameters[$key] = $Bound[$key] }
+        $options = & (Get-Module SPListImport) { param($B) Get-ImportOption -BoundParameters $B } $parameters
         @{ Options = $options; Connection = $null; AuthenticationMethod = $null; Schema = $null; Records = [System.Collections.Generic.List[object]]::new() }
     }
 
@@ -31,12 +32,25 @@ Describe 'SharePoint Online URL check' {
     It 'rejects <_>' -ForEach @(
         'https://sharepoint.contoso.local/sites/projects',   # on-premises
         'http://contoso.sharepoint.com/sites/projects',      # not https
-        'https://contoso.sharepoint.us/sites/projects',      # national cloud (GCC High)
-        'https://contoso.sharepoint.cn/sites/projects',      # national cloud (China)
+        'https://contoso.sharepoint.de/sites/projects',      # retired Microsoft Cloud Deutschland
+        'http://contoso.sharepoint.us/sites/projects',       # national cloud, not https
         'https://contoso.sharepoint.com.evil.example/sites/x',
+        'https://contoso.sharepoint.us.example.com/sites/x',
+        'https://contoso.notsharepoint.us/sites/x',
+        'https://a.contoso.sharepoint.cn/sites/x',
         'contoso.sharepoint.com/sites/projects', ''
     ) {
         InModuleScope SPListImport -Parameters @{ U = $_ } { Test-SharePointOnlineUrl $U } | Should -BeFalse
+    }
+
+    It 'maps <Url> to <Environment>' -ForEach @(
+        @{ Url = 'https://contoso.sharepoint.com/sites/projects'; Environment = 'Production' }
+        @{ Url = 'https://contoso.sharepoint.us/sites/projects'; Environment = 'USGovernmentHigh' }
+        @{ Url = 'https://Contoso.SharePoint-Mil.US/sites/projects/'; Environment = 'USGovernmentDoD' }
+        @{ Url = 'https://contoso-dev.sharepoint.cn'; Environment = 'China' }
+    ) {
+        InModuleScope SPListImport -Parameters @{ U = $Url } { Test-SharePointOnlineUrl $U } | Should -BeTrue
+        (InModuleScope SPListImport -Parameters @{ U = $Url } { Get-SharePointCloud $U }).AzureEnvironment | Should -Be $Environment
     }
 
     It 'stops an import with an on-premises URL before any PnP cmdlet is called' {
@@ -45,6 +59,22 @@ Describe 'SharePoint Online URL check' {
         "Title`nA" | Set-Content $source
         { Import-SPListData -Path $source -SiteUrl 'https://sharepoint.contoso.local/sites/projects' -List 'Projects' -ClientId $clientId } |
             Should -Throw -ErrorId 'SPListImport.SiteNotSupported,Import-SPListData' -ExpectedMessage '*Only SharePoint Online*'
+        @(Get-PnPMockCall).Count | Should -Be 0
+    }
+
+    It 'lists the supported host forms when it rejects a sharepoint.de site, before any PnP cmdlet is called' {
+        Register-PnPMock
+        $source = Join-Path $TestDrive 'de.csv'
+        "Title`nA" | Set-Content $source
+        $thrown = $null
+        try {
+            Import-SPListData -Path $source -SiteUrl 'https://contoso.sharepoint.de/sites/projects' -List 'Projects' -ClientId $clientId
+        } catch { $thrown = $_ }
+        $thrown.FullyQualifiedErrorId | Should -Be 'SPListImport.SiteNotSupported,Import-SPListData'
+        foreach ($form in 'https://<tenant>.sharepoint.com/...', 'https://<tenant>.sharepoint.us/...',
+            'https://<tenant>.sharepoint-mil.us/...', 'https://<tenant>.sharepoint.cn/...') {
+            $thrown.Exception.Message | Should -BeLike "*$form*"
+        }
         @(Get-PnPMockCall).Count | Should -Be 0
     }
 
@@ -142,6 +172,68 @@ Describe 'Connection resolution' {
         Register-PnPMock
         { Invoke-Connect (New-TestContext @{ ClientId = $clientId; CertificateThumbprint = 'ABCDEF' }) } |
             Should -Throw -ErrorId 'SPListImport.TenantRequired'
+        Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
+    }
+
+    It 'passes no -AzureEnvironment for a worldwide site' {
+        Register-PnPMock
+        $null = Invoke-Connect (New-TestContext @{ ClientId = $clientId })
+        (Get-PnPMockCall -Command 'Connect-PnPOnline').Parameters.Keys | Should -Not -Contain 'AzureEnvironment'
+    }
+
+    It 'signs in to <Environment> for <Url> (<Method>)' -ForEach @(
+        foreach ($cloud in @(
+                @{ Url = 'https://contoso.sharepoint.us/sites/projects'; Environment = 'USGovernmentHigh'; Name = 'US Government GCC High' }
+                @{ Url = 'https://contoso.sharepoint-mil.us/sites/projects'; Environment = 'USGovernmentDoD'; Name = 'US Government DoD' }
+                @{ Url = 'https://contoso.sharepoint.cn/sites/projects'; Environment = 'China'; Name = 'China (21Vianet)' }
+            )) {
+            foreach ($method in @(
+                    @{ Method = 'Interactive'; Bound = @{}; Key = 'Interactive' }
+                    @{ Method = 'DeviceLogin'; Bound = @{ DeviceLogin = [switch] $true }; Key = 'DeviceLogin' }
+                    @{ Method = 'CertificateThumbprint'; Bound = @{ Tenant = 'contoso.onmicrosoft.com'; CertificateThumbprint = 'ABCDEF0123456789' }; Key = 'Thumbprint' }
+                    @{ Method = 'CertificateFile'; Bound = @{ Tenant = 'contoso.onmicrosoft.com'; CertificatePath = '/certs/app.pfx' }; Key = 'CertificatePath' }
+                )) {
+                $cloud + $method
+            }
+        }
+    ) {
+        Register-PnPMock
+        $context = New-TestContext (@{ SiteUrl = $Url; ClientId = $clientId } + $Bound)
+        $null = Invoke-Connect $context
+
+        $call = (Get-PnPMockCall -Command 'Connect-PnPOnline').Parameters
+        $call.Url | Should -Be $Url
+        $call.AzureEnvironment | Should -Be $Environment
+        $call.Keys | Should -Contain $Key
+        $call.Keys | Should -Not -Contain 'PersistLogin'
+        $context.AuthenticationMethod | Should -Be $Method
+    }
+
+    It 'names the national cloud in the verbose sign-in line' {
+        Register-PnPMock
+        $context = New-TestContext @{ SiteUrl = 'https://contoso.sharepoint.us/sites/projects'; ClientId = $clientId }
+        $records = & (Get-Module SPListImport) { param($C) Connect-ImportTarget -Context $C -Verbose } $context 4>&1
+        $line = @($records | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] } | ForEach-Object Message) -match '^Signing in'
+        $line | Should -HaveCount 1
+        $line[0] | Should -BeLike '*(Interactive, US Government GCC High, client ID*'
+    }
+
+    It 'uses a passed connection to a national-cloud site without signing in' {
+        Register-PnPMock
+        $connection = New-PnPMockConnection -Url 'https://contoso.sharepoint.cn/sites/projects'
+        $context = New-TestContext @{ SiteUrl = 'https://contoso.sharepoint.cn/sites/projects'; Connection = $connection }
+        $result = Invoke-Connect $context
+        [object]::ReferenceEquals($result, $connection) | Should -BeTrue
+        Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
+    }
+
+    It 'uses the current PnP connection to a national-cloud site without signing in' {
+        $current = New-PnPMockConnection -Url 'https://contoso.sharepoint-mil.us/sites/projects'
+        Register-PnPMock -CurrentConnection $current
+        $context = New-TestContext @{ SiteUrl = 'https://contoso.sharepoint-mil.us/sites/projects'; ClientId = $clientId }
+        $result = Invoke-Connect $context
+        [object]::ReferenceEquals($result, $current) | Should -BeTrue
+        $context.AuthenticationMethod | Should -Be 'CurrentConnection'
         Should -Invoke -ModuleName SPListImport Connect-PnPOnline -Times 0 -Exactly
     }
 

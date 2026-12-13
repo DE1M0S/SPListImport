@@ -9,6 +9,9 @@
 # Lives as long as the module, i.e. the PowerShell session.
 $script:ImportConnectionCache = @{}
 
+# Supported SharePoint Online clouds by host suffix (add-national-cloud-support D1).
+$script:SharePointClouds = (Import-PowerShellDataFile (Join-Path $PSScriptRoot 'Clouds.psd1')).Clouds
+
 function Get-ObjectPropertyValue {
     # Reads a property that may be missing (Set-StrictMode-safe).
     param([AllowNull()] $InputObject, [string] $Name)
@@ -25,15 +28,29 @@ function Get-NormalizedSiteUrl {
     $Url.Trim().TrimEnd('/').ToLowerInvariant()
 }
 
+function Get-SharePointCloud {
+    # The cloud entry from Clouds.psd1 for https://<tenant>.<HostSuffix>/...,
+    # or $null for any other URL (add-national-cloud-support D1).
+    [CmdletBinding()]
+    param([AllowNull()] [AllowEmptyString()] [string] $Url)
+
+    $uri = $null
+    if (-not $Url -or -not [uri]::TryCreate($Url, [UriKind]::Absolute, [ref] $uri)) { return $null }
+    if ($uri.Scheme -ne 'https') { return $null }
+    foreach ($cloud in $script:SharePointClouds) {
+        if ($uri.Host -match "^[a-z0-9-]+\.$([regex]::Escape($cloud.HostSuffix))`$") { return $cloud }
+    }
+    $null
+}
+
 function Test-SharePointOnlineUrl {
-    # True for https://<tenant>.sharepoint.com/... (design D4).
+    # True for a site in a supported SharePoint Online cloud (design D4,
+    # add-national-cloud-support D1).
     [CmdletBinding()]
     [OutputType([bool])]
     param([AllowNull()] [AllowEmptyString()] [string] $Url)
 
-    $uri = $null
-    if (-not $Url -or -not [uri]::TryCreate($Url, [UriKind]::Absolute, [ref] $uri)) { return $false }
-    $uri.Scheme -eq 'https' -and $uri.Host -match '^[a-z0-9-]+\.sharepoint\.com$'
+    $null -ne (Get-SharePointCloud $Url)
 }
 
 function Assert-ImportTargetSite {
@@ -44,9 +61,10 @@ function Assert-ImportTargetSite {
     $connection = $Options.connection.connection
     $url = if ($connection) { Get-ObjectPropertyValue $connection 'Url' } else { $Options.siteUrl }
     if (-not (Test-SharePointOnlineUrl $url)) {
+        $supported = ($script:SharePointClouds | ForEach-Object { "https://<tenant>.$($_.HostSuffix)/... ($($_.Name))" }) -join ', '
         throw (New-ImportError -Name 'SiteNotSupported' -Category InvalidArgument -TargetObject $url `
                 -Message ("The site '$url' is not a SharePoint Online site. Only SharePoint Online " +
-                'sites (https://<tenant>.sharepoint.com/...) are supported.'))
+                "sites are supported: $supported."))
     }
 }
 
@@ -121,6 +139,13 @@ function Connect-ImportTarget {
         ErrorAction      = 'Stop'
     }
     if ($connectionOptions.tenant) { $connect.Tenant = $connectionOptions.tenant }
+    # National clouds only: worldwide sign-ins call PnP exactly as before (D3).
+    $cloud = Get-SharePointCloud $options.siteUrl
+    $cloudNote = ''
+    if ($cloud -and $cloud.AzureEnvironment -ne 'Production') {
+        $connect.AzureEnvironment = $cloud.AzureEnvironment
+        $cloudNote = ", $($cloud.Name)"
+    }
     switch ($method) {
         'CertificateThumbprint' { $connect.Thumbprint = $connectionOptions.certificateThumbprint }
         'CertificateFile' {
@@ -131,7 +156,7 @@ function Connect-ImportTarget {
         default { $connect.Interactive = $true }
     }
 
-    Write-Verbose "Signing in to $($options.siteUrl) ($method, client ID $($connectionOptions.clientId))."
+    Write-Verbose "Signing in to $($options.siteUrl) ($method$cloudNote, client ID $($connectionOptions.clientId))."
     $connection = Connect-PnPOnline @connect
     $script:ImportConnectionCache[$site] = $connection
     $Context.AuthenticationMethod = $method

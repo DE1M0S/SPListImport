@@ -93,23 +93,30 @@ None open.
       4. ~~`add-report-retention`~~: implemented 2026-12-12 (see Done).
          Archive only after the PR is merged **and** `add-import-reporting`
          is archived (that one waits for the tenant).
-- [ ] **Apply `add-national-cloud-support`** (proposed 2026-12-13): GCC
-      High (`sharepoint.us`), DoD (`sharepoint-mil.us`) and China
-      (`sharepoint.cn`) sites, cloud derived from the host, PnP
-      `-AzureEnvironment` on sign-in. No tenant needed to implement. Archive
-      only after `add-sharepoint-connection-and-schema-discovery` is archived
-      (its delta modifies "SharePoint Online only"). `[spec]`
+- [ ] **Archive `add-national-cloud-support`** (implemented 2026-12-13, see
+      Done) only after `add-sharepoint-connection-and-schema-discovery` is
+      archived (its delta modifies "SharePoint Online only"; that change
+      waits for the tenant). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
         engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
       - update/upsert (needs a key-field concept; it breaks the V1 insert-only
         guarantee, so it needs its own safety review)
-      - ~~national clouds for `sharepoint-connection`~~: proposed
-        2026-12-13 as `add-national-cloud-support` (see below)
 
 ## Done
 
+- [x] **2026-12-13: Implemented `add-national-cloud-support`** (4/4 tasks,
+      no tenant needed). New `src/SharePoint/Clouds.psd1` (host suffix →
+      PnP `AzureEnvironment` and display name) and `Get-SharePointCloud`;
+      `Test-SharePointOnlineUrl` is based on it, and the `SiteNotSupported`
+      message lists the supported host forms from the table.
+      `Connect-ImportTarget` passes `-AzureEnvironment` only for national
+      clouds and names the cloud in the verbose sign-in line. Tests (+24):
+      host mapping, look-alike and `sharepoint.de` rejection, message,
+      3 clouds × 4 sign-in methods, no environment for worldwide, passed
+      and current national-cloud connections. Docs:
+      `docs/sharepoint-connection.md#national-clouds`, README.
 - [x] **2026-12-13: Proposed `add-national-cloud-support`** (4/4
       artifacts, `openspec validate --strict` passes). Hosts → cloud table
       in a new `src/SharePoint/Clouds.psd1` (D1), no new parameter (D2),

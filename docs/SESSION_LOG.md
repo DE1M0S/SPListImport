@@ -7,6 +7,48 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 33): national clouds implemented
+
+### Done
+
+- PR #40 (proposal) merged by the user. Nothing to archive first.
+- Applied `add-national-cloud-support` on `feat/add-national-cloud-support`:
+  4/4 tasks.
+  - `src/SharePoint/Clouds.psd1` (D1): `sharepoint.com` → Production,
+    `sharepoint.us` → USGovernmentHigh, `sharepoint-mil.us` →
+    USGovernmentDoD, `sharepoint.cn` → China, each with a display name.
+  - `Get-SharePointCloud` (https, host `^[a-z0-9-]+\.<escaped suffix>$`);
+    `Test-SharePointOnlineUrl` is now `$null -ne (Get-SharePointCloud ...)`.
+    The `SiteNotSupported` message lists the host forms from the table and
+    still contains "Only SharePoint Online".
+  - `Connect-ImportTarget` adds `AzureEnvironment` only when it is not
+    Production (D3); the verbose line reads "(Interactive, US Government
+    GCC High, client ID ...)". Passed/current/cached connections unchanged
+    (D4).
+- Tests (+24) in `Connection.Tests.ps1`. The `New-TestContext` helper used
+  `@{...} + $Bound`, which throws on a duplicate `SiteUrl`; it now copies
+  `$Bound` over the defaults. Pitfall: `$bound` and `$Bound` are the same
+  variable in PowerShell (case-insensitive), so the copy target is
+  `$parameters`.
+- The docs test rejects any `` `-Name` `` span that is not an
+  `Import-SPListData` parameter, so `-AzureEnvironment` appears only inside
+  a `Connect-PnPOnline ...` code span.
+- Docs: `docs/sharepoint-connection.md` (new "National clouds" section,
+  "not yet verified" note with `-Connection` as the escape hatch, error
+  table), README (requirements + Changed note, error table).
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 943 from 919,
+  OpenSpec 18/18, PSScriptAnalyzer clean).
+
+### Next
+
+- After the merge: do **not** archive `add-national-cloud-support`; it
+  waits for `add-sharepoint-connection-and-schema-discovery` (tenant).
+  Remaining "Later" items (GUI, REST/SQL sources, upsert) need user scope
+  decisions; otherwise the tenant work in TODO P1.
+
 ## 2026-12-13 (part 32): national clouds proposed
 
 ### Done

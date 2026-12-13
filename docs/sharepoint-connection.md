@@ -4,10 +4,10 @@ How `Import-SPListData` signs in, what it needs from your tenant, and which
 list fields it can write. Normative behavior: the `sharepoint-connection`
 and `schema-discovery` specs.
 
-Only **SharePoint Online** is supported (`https://<tenant>.sharepoint.com/...`).
-SharePoint Server and national clouds (`sharepoint.us`, `sharepoint.cn`, ...)
-are rejected before any sign-in. The target must be a list, not a document
-library.
+Only **SharePoint Online** is supported, worldwide and in the national
+clouds listed under [National clouds](#national-clouds). SharePoint Server
+and any other host are rejected before any sign-in. The target must be a
+list, not a document library.
 
 ## Ways to connect
 
@@ -46,6 +46,33 @@ Import-SPListData -Path ./projects.xlsx -SiteUrl https://contoso.sharepoint.com/
 
 The importer never replaces your current PnP connection. It opens its own
 connections with `-ReturnConnection`.
+
+## National clouds
+
+The site URL decides which cloud the importer signs in to. There is no
+extra parameter or profile key:
+
+| Site URL | Cloud |
+|---|---|
+| `https://<tenant>.sharepoint.com/...` | worldwide, including US Government GCC (moderate) |
+| `https://<tenant>.sharepoint.us/...` | US Government GCC High |
+| `https://<tenant>.sharepoint-mil.us/...` | US Government DoD |
+| `https://<tenant>.sharepoint.cn/...` | China (operated by 21Vianet) |
+
+Every sign-in method works the same way in every cloud. When the importer
+signs in itself, it passes the matching environment to PnP
+(`Connect-PnPOnline -AzureEnvironment USGovernmentHigh`, `USGovernmentDoD`
+or `China`). The app registration must be in that cloud's Entra ID; create
+it in the cloud's own admin center.
+
+Not supported: the retired Microsoft Cloud Deutschland (`sharepoint.de`)
+and the newer sovereign clouds.
+
+> **Not yet verified against a real national-cloud tenant.** Support rests
+> on the host names above and PnP's cloud handling, and is covered by unit
+> tests only. If sign-in fails in your cloud, connect yourself with
+> `Connect-PnPOnline -ReturnConnection` and the right environment, pass the
+> connection with `-Connection`, and please report the problem.
 
 ## Sign-in settings from a profile
 
@@ -126,7 +153,7 @@ Errors that stop the run:
 
 | ErrorId | Cause |
 |---|---|
-| `SPListImport.SiteNotSupported` | not a SharePoint Online URL |
+| `SPListImport.SiteNotSupported` | not a supported SharePoint Online URL ([national clouds](#national-clouds)) |
 | `SPListImport.ClientIdRequired` | no client ID (`-ClientId` or profile) and no existing connection |
 | `SPListImport.TenantRequired` | certificate sign-in without a tenant (`-Tenant` or profile) |
 | `SPListImport.ListNotFound` | no list with that title, URL or ID on the site |
