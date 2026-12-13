@@ -21,6 +21,27 @@ Invoke-Pester ./tests/Integration -Output Detailed
 Use a **dedicated test site**: the tests only read, but later write tests
 will add items.
 
+## Setting up the test lists
+
+`Initialize-TestList.ps1` builds everything described below in one go: the
+lookup target list `SPListImport Lookup Target` (items `Alpha` and `Beta`),
+the test list with all fields, and one item with an `ItCode` value. It
+creates only what is missing and never changes or removes anything; a field
+that exists with another type is reported as `Mismatch` and left for you to
+fix. You need a term set for the two managed metadata fields; pass it as
+`Group|Term set`.
+
+```powershell
+Connect-PnPOnline -Url 'https://<tenant>.sharepoint.com/sites/<test-site>' -Interactive -ClientId '<client ID>'
+./tests/Integration/Initialize-TestList.ps1 -TermSetPath '<group>|<term set>' -WhatIf   # see what it would do
+./tests/Integration/Initialize-TestList.ps1 -TermSetPath '<group>|<term set>'
+```
+
+The connected identity needs permission to create lists on the test site.
+Then set `SPLISTIMPORT_IT_TERM` to a term of that term set and
+`SPLISTIMPORT_IT_USER` to a user of the site. To build the lists by hand
+instead, follow the sections below.
+
 ## Test list for `SchemaDiscovery.Tests.ps1`
 
 A custom list (not a library) with these fields (internal names), besides

@@ -7,6 +7,39 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-13 (part 34): integration test list setup script
+
+### Done
+
+- PR #41 merged by the user. `add-national-cloud-support` stays active
+  (waits for `add-sharepoint-connection-and-schema-discovery`).
+- Every open item needs the tenant or a user scope decision, so this
+  session lowered the cost of the tenant step: new
+  `tests/Integration/Initialize-TestList.ps1` (test tooling, no OpenSpec
+  change: not pipeline behavior). It builds the lookup target list, the
+  test list with the 17 README fields and an `ItCode` seed item; adds only
+  what is missing; `-WhatIf` supported. README section "Setting up the test
+  lists".
+- PnP details: `-List` is a `ListPipeBind` (only `ListInstance` is public;
+  `ToString()` returns the name or ID), so the script passes list titles
+  and the mocks read `"$List"`. `-Connection` needs a real `PnPConnection`
+  (`New-PnPMockConnection`). In mock bodies, `$script:` resolves to the
+  invoked script's scope, so the mocks use unqualified variables that
+  resolve up to the test file.
+- Lint (the checks lint only `src` and `build`): renamed helpers to avoid
+  state-changing verbs; `PSShouldProcess` suppressed on `Get-OrNewList`,
+  which uses the script's `$PSCmdlet`.
+
+### Checks
+
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed (Pester 950 from
+  943). PSScriptAnalyzer on the two new files: clean.
+
+### Next
+
+- The script has not run against a tenant. With a test site: run it with
+  `-WhatIf`, then for real, then the integration tests (TODO P1).
+
 ## 2026-12-13 (part 33): national clouds implemented
 
 ### Done
