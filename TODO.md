@@ -67,8 +67,9 @@ None open.
       `docs/SESSION_LOG.md`. `[todo-only]`
 - [ ] **Integration test environment** (needs the user): a dedicated
       SharePoint Online test site, the test list described in
-      `tests/Integration/README.md`, and an app registration (credentials kept
-      outside the repo). The first run closes task 3.1 of
+      `tests/Integration/README.md` (built by
+      `tests/Integration/Initialize-TestList.ps1`, which needs a term set),
+      and an app registration (credentials kept outside the repo). The first run closes task 3.1 of
       `add-sharepoint-connection-and-schema-discovery` and also checks, against
       a real tenant:
       - `Get-PnPWeb -Includes RegionalSettings.TimeZone`;
@@ -106,6 +107,17 @@ None open.
 
 ## Done
 
+- [x] **2026-12-13: Integration test list setup script** (test tooling,
+      `[todo-only]`). `tests/Integration/Initialize-TestList.ps1` creates the
+      lookup target list (Alpha, Beta), the test list with the 17 `It*`
+      fields of the README table (field XML; taxonomy via
+      `Add-PnPTaxonomyField -TermSetPath`), and an `ItCode` seed item. Adds
+      only what is missing, reports `Created`/`Exists`/`Mismatch`/`WhatIf`,
+      refuses a non-list with the same title, needs a PnP connection.
+      `tests/Unit/IntegrationSetup.Tests.ps1` (7 tests, mocked PnP) checks
+      the field set against the README table, the field settings, a second
+      run, a type mismatch, `-WhatIf`, a library, and no connection. Not
+      yet run against a tenant.
 - [x] **2026-12-13: Implemented `add-national-cloud-support`** (4/4 tasks,
       no tenant needed). New `src/SharePoint/Clouds.psd1` (host suffix →
       PnP `AzureEnvironment` and display name) and `Get-SharePointCloud`;

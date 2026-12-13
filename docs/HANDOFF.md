@@ -30,6 +30,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-13 (part 34): Integration test list setup script
+
+- **Done:** `tests/Integration/Initialize-TestList.ps1` builds the
+  integration test lists (idempotent, `-WhatIf`), with 7 mocked unit tests.
+  Pester 950 passed. Details in SESSION_LOG part 34.
+- **State of the tree:** `chore/integration-test-list-setup`, PR against
+  `main`. The user merges.
+- **Next session should:** the tenant step (TODO P1): run the setup
+  script, then the integration tests, then archive in dependency order.
+  Otherwise a "Later" item the user scopes (GUI, REST/SQL source, upsert).
+
 ### 2026-12-13 (part 33): National clouds implemented
 
 - **Done:** applied `add-national-cloud-support`, 4/4 tasks (GCC High,
