@@ -31,6 +31,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 43): Display-name resolution proposed
+
+- **Done:** proposed `add-user-display-name-resolution` (opt-in; exact
+  match in site users and directory; ambiguity is an error; counts-only
+  report note). Details in SESSION_LOG part 43.
+- **State of the tree:** `spec/propose-user-display-names`, PR against
+  `main`. The user merges.
+- **Next session should:** apply it (no tenant needed except task 4.1).
+  `add-import-result-details` is also ready to apply; ask the user which
+  comes first (the migration needs the display names).
+
 ### 2026-12-14 (part 42): Dry-run analysis and XLSX diagnostics
 
 - **Done:** term loading was confirmed on the tenant, and the first full
