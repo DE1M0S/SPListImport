@@ -124,15 +124,22 @@ None open.
       2026-12-14, see Done; all tasks except 4.1, whose integration test is
       written but has not run: it needs the test tenant). Archive after
       `add-field-resolvers` and after 4.1 has run. `[spec]`
-- [ ] **Propose `add-sharepoint-export-values`** (user decision 2026-12-14:
-      own change, own option): `Label;#ID` lookup notation → labels (source
-      IDs ignored), `;#` as the multi-value delimiter, edge line breaks and
-      spaces trimmed in single-line text with the warning `text-trimmed`
-      (inner line breaks stay errors). `[spec]`
+- [ ] **Apply `add-sharepoint-export-values`** (proposed 2026-12-14, see
+      Done): opt-in `sharePointExportValues`; `Label;#ID` lookups → labels,
+      `;#` as multi-value delimiter, edge trimming of Text with
+      `text-trimmed`. 8 tasks, no tenant needed. Archive after
+      `add-field-resolvers`. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-14: Proposed `add-sharepoint-export-values`** (`[spec]`)
+      after the tenant dry run (lookup values in `Label;#ID` notation, `;#`
+      between multi-value items, edge line breaks in single-line text, all
+      from a SharePoint Excel export). User decision: its own change and its
+      own option. Out of scope: mapping source lookup IDs, `Label|GUID` and
+      `ID;#Name` notations, trimming Note fields.
 
 - [x] **2026-12-14: Implemented `add-user-display-name-resolution`**
       (`[spec]`; branch `feat/user-display-names`). `options.resolveUserDisplayNames`

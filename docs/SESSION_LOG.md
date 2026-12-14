@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 46): SharePoint export values proposed
+
+### Done
+
+- PR #53 (display-name resolution) merged by the user. Nothing could be
+  archived: the open changes wait for tenant integration tests or for
+  `add-field-resolvers`.
+- Proposed `add-sharepoint-export-values` on
+  `spec/propose-sharepoint-export-values` (user decision from part 44: own
+  change, own option `sharePointExportValues`):
+  - D2: one preprocessing function, called both in `ConvertTo-ImportFieldValue`
+    and in `Initialize-ImportResolution`, turns `Label;#ID` pairs of lookup
+    values into a list of labels, so the existing shared rules give a
+    single lookup one item, or `multiple-values-not-allowed`. Rejected:
+    parsing in the lookup resolver (it only sees items after the `;` split,
+    and the cache keys would differ between the two paths).
+  - D3: `;#` replaces the delimiter when the string contains it.
+  - D4: `String.Trim()` of Text values with the warning `text-trimmed`; the
+    line break check runs on the trimmed text.
+  - Deltas: `value-conversion` (MODIFIED "Text and Note values" and
+    "Multi-value input", ADDED "SharePoint export lookup notation" and
+    "Edge whitespace in single-line text"), `import-profiles` (ADDED option).
+
+### Checks run
+
+- `openspec validate add-sharepoint-export-values --strict`: valid.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+
+### Open / deferred
+
+- Apply it next (no tenant needed). Data questions for the user remain
+  (`global` term, choices `Excel` / `tbd`, PR cycle `6`).
+
+---
+
 ## 2026-12-14 (part 45): display-name resolution implemented
 
 ### Done
