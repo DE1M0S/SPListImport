@@ -7,6 +7,58 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 39): result details and GUI proposed
+
+### Done
+
+- PR #46 (add-edit-permission-check) merged by the user. Nothing to
+  archive (all waits for the tenant).
+- The user chose "GUI (phase 4)". Explore session (no code). User answers:
+  - audience: admins who already use PowerShell, and power users;
+  - platform: Windows only is fine;
+  - size: a few thousand rows, recurring imports → approach 1.
+- Findings that shaped the proposals:
+  - same-process GUI: no JSON process contract, previews with values are
+    in memory only, the PnP connection is shared;
+  - the engine is one pass; a GUI with loops needs either a full dry run
+    per change (approach 1) or a staged engine API (approach 2, rejected
+    for now);
+  - `Import-SPListData` already returns `SPListImport.ImportResult`, but
+    only with counts and paths. `RunOutput` (`src/Reporting/RunOutput.ps1`)
+    already holds records with values and issues, and the mapping stage
+    holds all rows including unmapped ones.
+  - The GUI is listed in req-de.md "Phase 4: Optionales GUI", not §8 as
+    TODO.md said (corrected).
+- Created on `spec/propose-gui`:
+  - `add-import-result-details`: proposal, design D1-D6, tasks (4), delta
+    `import-command` with 3 ADDED requirements (detailed result on request,
+    records in it, not persisted). "Result object" is not MODIFIED because
+    `add-upsert` already modifies it.
+  - `add-gui`: proposal, design D1-D7, tasks (7 groups), new capability
+    `gui` (13 requirements). Key decisions: separate module
+    `gui/SPListImport.Gui/`; logic without WPF types, tested on Linux; one
+    long-lived worker runspace (spike first, with a fallback); a check
+    fingerprint gates Import; the GUI's own confirmation dialog, then
+    `-Confirm:$false`; Import runs the saved profile; the saved profile
+    freezes the full mapping; Windows CI job loads the XAML; manual
+    checklist for the full flow.
+
+### Checks run
+
+- `npx openspec validate add-import-result-details --strict` and
+  `npx openspec validate add-gui --strict`: valid.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1015 passed, 0 failed.
+
+### Open / deferred
+
+- Apply `add-import-result-details` after the merge.
+- `add-gui` needs the user's Windows machine for the spike (task 1.1) and
+  the manual checklist (task 5.2).
+- Open question in the `add-gui` design: site and list pickers instead of
+  text fields.
+
+---
+
 ## 2026-12-13 (part 38): edit permission check implemented
 
 ### Done
