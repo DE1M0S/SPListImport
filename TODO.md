@@ -130,6 +130,21 @@ None open.
 
 ## Done
 
+- [x] **2026-12-14: Check dependencies when the module script is imported
+      directly** (`[todo-only]`, bug fix; branch `fix/load-without-manifest`).
+      The user imported `src/SPListImport.psm1` instead of the manifest, so
+      PowerShell skipped `RequiredModules` and `PowerShellVersion`; reading
+      `.xlsx` then failed with "Unable to find type
+      [OfficeOpenXml.ExcelPackage]", which the new XLSX diagnosis (PR #50)
+      misreported as an unreadable package. Now `Assert-ImportModuleDependency`
+      (called from the `.psm1`) repeats the version check and loads the pinned
+      modules (no-op after a manifest import), or stops with
+      `DependencyMissing` / `DependencyVersionConflict` /
+      `PowerShellVersionNotSupported`. The XLSX reader checks for the EPPlus
+      type first (`DependencyMissing`). README: import the manifest, new
+      troubleshooting rows. Pester 1030 → 1037 (one test imports the `.psm1`
+      in a child pwsh).
+
 - [x] **2026-12-14: Proposed `add-user-display-name-resolution`**
       (`[spec]`) after the tenant dry run (about 1,300 person values per field
       were display names from a SharePoint Excel export). User decisions:

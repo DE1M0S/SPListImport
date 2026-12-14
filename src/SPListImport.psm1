@@ -16,6 +16,10 @@ foreach ($folder in 'Core', 'Sources', 'Converters', 'SharePoint', 'Reporting') 
     }
 }
 
+# Loaded as SPListImport.psm1 instead of through the manifest: check the
+# PowerShell version and load the pinned modules (src/Core/ModuleDependencies.ps1).
+Assert-ImportModuleDependency -ManifestPath (Join-Path $PSScriptRoot 'SPListImport.psd1')
+
 function Import-SPListData {
     <#
     .SYNOPSIS
