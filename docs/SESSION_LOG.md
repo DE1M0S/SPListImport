@@ -7,6 +7,44 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 43): display-name resolution proposed
+
+### Done
+
+- PR #50 (XLSX diagnostics) merged by the user.
+- The user asked for a change that resolves person display names. Asked
+  two scoping questions; answers: opt-in (recommended), site users and
+  directory (recommended).
+- Created `add-user-display-name-resolution` on
+  `spec/propose-user-display-names`:
+  - proposal; design D1-D6; tasks (9);
+  - delta `field-resolvers`: MODIFIED "User identifiers"; ADDED "User
+    display names on request", "Display name ambiguity", "Display name
+    matches noted in the report";
+  - delta `import-profiles`: ADDED "User display name option".
+- Own scope calls:
+  - always ask the directory, even after a unique site match (D3);
+  - exact `DisplayText` match only, for the resolved entity too, because
+    the picker resolves prefixes;
+  - a site user missing from the directory still resolves;
+  - a marker on cached resolutions so the conversion stage counts items (D5);
+  - a hint in `user-identifier-invalid` when the option is off.
+- Checked: a bound switch overrides the profile, `:$false` included
+  (`src/Core/Options.ps1`). FR-05 is the req-de reference.
+
+### Checks run
+
+- `npx openspec validate add-user-display-name-resolution --strict`: valid
+  (INFO: the main spec `field-resolvers` does not exist yet; archive waits
+  for `add-field-resolvers`).
+
+### Open / deferred
+
+- Apply after the merge. Task 4.1 needs the tenant, and also confirms
+  whether the picker's `DisplayText` equals the user's `Title`.
+
+---
+
 ## 2026-12-14 (part 42): dry-run analysis and XLSX diagnostics
 
 ### Done

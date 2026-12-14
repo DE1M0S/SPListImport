@@ -120,10 +120,26 @@ None open.
       5.2 is a manual checklist on Windows against the test list. Both need
       the user's Windows machine. Archive after `add-import-result-details`
       and after the manual checklist has run. `[spec]`
+- [ ] **Apply `add-user-display-name-resolution`** (proposed 2026-12-14,
+      see Done): opt-in `resolveUserDisplayNames`, exact match in site users
+      and directory, any second person → `user-ambiguous`, counts-only report
+      note. 9 tasks; task 4.1 (integration test) needs the tenant. Archive
+      after `add-field-resolvers` and after 4.1 has run. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-14: Proposed `add-user-display-name-resolution`**
+      (`[spec]`) after the tenant dry run (about 1,300 person values per field
+      were display names from a SharePoint Excel export). User decisions:
+      opt-in (option `resolveUserDisplayNames`, switch
+      `-ResolveUserDisplayNames`); look up in site users **and** the tenant
+      directory (people picker, exact `DisplayText` only). Own calls: the
+      directory is asked even after a unique site match (namesakes elsewhere
+      → `user-ambiguous`; rejected: site-only shortcut); group names keep
+      winning; no fuzzy matching or reordering of names; the report notes
+      counts only.
 
 - [x] **2026-12-14: Explain why an `.xlsx` cannot be read** (`[todo-only]`;
       branch `fix/xlsx-unreadable-diagnostics`). Two `.xlsx` files from the
