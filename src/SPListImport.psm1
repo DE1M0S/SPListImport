@@ -125,6 +125,15 @@ function Import-SPListData {
         name. Default: off (display names cause user-identifier-invalid).
         -ResolveUserDisplayNames:$false turns off a profile's setting.
 
+    .PARAMETER SharePointExportValues
+        Accepts values as a SharePoint list export (Export to Excel) writes
+        them: lookup values in the notation 'Label;#ID' become their labels
+        (the IDs of the source list are ignored, and each label must match
+        an item of the lookup list), ';#' separates the items of multi-value
+        fields, and line breaks and spaces at the start or end of single-line
+        text are removed with the warning text-trimmed. Default: off.
+        -SharePointExportValues:$false turns off a profile's setting.
+
     .PARAMETER ContinueOnError
         Whether a failed record or batch lets the run continue. Default: $true.
 
@@ -337,6 +346,8 @@ function Import-SPListData {
         [int] $SuggestionThreshold,
 
         [switch] $ResolveUserDisplayNames,
+
+        [switch] $SharePointExportValues,
 
         # Run options
         [switch] $Execute,

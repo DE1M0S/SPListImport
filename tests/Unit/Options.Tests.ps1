@@ -52,6 +52,18 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
         }
     }
 
+    It 'takes sharePointExportValues from the profile, lets -SharePointExportValues:$false override it, and is off by default' {
+        InModuleScope SPListImport {
+            $importProfile = @{ options = @{ sharePointExportValues = $true } }
+            (Get-ImportOption -BoundParameters @{}).options.sharePointExportValues | Should -BeFalse
+            (Get-ImportOption -BoundParameters @{} -ImportProfile $importProfile).options.sharePointExportValues | Should -BeTrue
+            $off = [System.Management.Automation.SwitchParameter]::new($false)
+            (Get-ImportOption -BoundParameters @{ SharePointExportValues = $off } -ImportProfile $importProfile).options.sharePointExportValues | Should -BeFalse
+            $on = [System.Management.Automation.SwitchParameter]::new($true)
+            (Get-ImportOption -BoundParameters @{ SharePointExportValues = $on }).options.sharePointExportValues | Should -BeTrue
+        }
+    }
+
     It 'takes the report retention from the profile, the parameter over the profile, and none by default' {
         InModuleScope SPListImport {
             $importProfile = @{ options = @{ reportRetentionDays = 90; reportRetentionRuns = 10 } }

@@ -18,10 +18,10 @@ BeforeAll {
     }
 
     function New-Settings {
-        param([hashtable] $LookupKeyFields = @{}, [switch] $DisplayNames)
+        param([hashtable] $LookupKeyFields = @{}, [switch] $DisplayNames, [switch] $Export)
         & (Get-Module SPListImport) {
-            param($K, $D) New-ImportConversionSetting -Culture 'de-DE' -LookupKeyFields $K -ResolveUserDisplayNames $D
-        } $LookupKeyFields ([bool] $DisplayNames)
+            param($K, $D, $E) New-ImportConversionSetting -Culture 'de-DE' -LookupKeyFields $K -ResolveUserDisplayNames $D -SharePointExportValues $E
+        } $LookupKeyFields ([bool] $DisplayNames) ([bool] $Export)
     }
 
     function Convert-Value {
@@ -263,6 +263,15 @@ Describe 'Resolver cache and two-phase resolution' {
         $context = Invoke-Stage -Records $records -Fields @($projectField, $ownerField) -Rows $rows
         $context.DisplayNameMatches.Values | Should -Be 0
         $context.Records[0].Issues.Code | Should -Be 'user-identifier-invalid'
+    }
+
+    It 'caches the labels of SharePoint export lookup values: 100 records with Beta;#17 query once' {
+        $records = foreach ($row in 1..100) { New-Record $row ([ordered]@{ Project = 'Beta;#17'; Owner = $null }) }
+        $context = Invoke-Stage -Records $records -Fields @($projectField, $ownerField) -Rows $rows -Bound @{ SharePointExportValues = [switch] $true }
+
+        Should -Invoke -ModuleName SPListImport Get-PnPListItem -Times 1 -Exactly
+        @($context.Records | Where-Object { $_.Values['Project'] -eq 3 }).Count | Should -Be 100
+        @($context.Records | Where-Object { $_.Issues.Count -gt 0 }).Count | Should -Be 0
     }
 
     It 'keeps one cache per run' {
@@ -891,6 +900,84 @@ Describe 'Multi-value resolution' {
     ) {
         $field = New-Field $Type @{ LookupList = $lookupListId.ToString(); LookupField = 'Title'; TermSetId = $termSetId; UserSelectionMode = 'PeopleOnly'; UserSelectionGroup = 0 }
         Get-Code (Convert-Value $Values $field) | Should -Be 'multiple-values-not-allowed'
+    }
+}
+
+Describe 'SharePoint export values: lookups and multi-value resolvers' {
+    BeforeEach { Register-ResolverMock }
+
+    BeforeAll {
+        $script:single = New-Field Lookup @{ InternalName = 'Project'; LookupList = $lookupListId.ToString(); LookupField = 'Title' }
+        $script:multi = New-Field LookupMulti @{ InternalName = 'Projects'; LookupList = $lookupListId.ToString(); LookupField = 'Title' }
+    }
+
+    It 'reads one Label;#ID pair as its label and ignores the source ID' {
+        $result = Convert-Value 'Beta;#17' $single (New-Settings -Export)
+        $result.Value | Should -Be 3
+        $result.Issues | Should -BeNullOrEmpty
+    }
+
+    It 'reads several pairs of a LookupMulti value as their labels' {
+        $result = Convert-Value 'Beta;#17;#Gamma;#23' $multi (New-Settings -Export)
+        $result.Value | Should -Be @(3, 4)
+        $result.Issues | Should -BeNullOrEmpty
+    }
+
+    It 'rejects several pairs for a single-value Lookup field' {
+        Get-Code (Convert-Value 'Beta;#17;#Gamma;#23' $single (New-Settings -Export)) | Should -Be 'multiple-values-not-allowed'
+    }
+
+    It 'reports a label the lookup list does not have, without the ID' {
+        $result = Convert-Value 'Delta;#4' $single (New-Settings -Export)
+        Get-Code $result | Should -Be 'lookup-not-found'
+        $result.Issues[0].Value | Should -Be 'Delta'
+    }
+
+    It 'ignores a leading and a trailing ;#' {
+        (Convert-Value ';#Beta;#17;#Gamma;#23;#' $multi (New-Settings -Export)).Value | Should -Be @(3, 4)
+    }
+
+    It 'reads a value without pairs as before' {
+        (Convert-Value 'Beta' $single (New-Settings -Export)).Value | Should -Be 3
+    }
+
+    It 'splits a LookupMulti value without IDs at ;#' {
+        (Convert-Value 'Beta;#Gamma' $multi (New-Settings -Export)).Value | Should -Be @(3, 4)
+    }
+
+    It 'leaves <Case> unchanged' -ForEach @(
+        @{ Case = 'an odd part count'; Value = 'Beta;#17;#Gamma'; Expected = @('Beta', '17', 'Gamma') }
+        @{ Case = 'a non-numeric ID'; Value = 'Beta;#x7'; Expected = @('Beta', 'x7') }
+    ) {
+        $converted = & (Get-Module SPListImport) {
+            param($V, $F, $S) ConvertFrom-ImportExportNotation -Value $V -Field $F -Settings $S
+        } $Value $single (New-Settings -Export)
+        $converted | Should -BeExactly $Value
+        # As a LookupMulti value it is only split at ;#.
+        $items = & (Get-Module SPListImport) {
+            param($V, $F, $S) (Get-ImportValueItem -Value $V -Field $F -Settings $S).Items
+        } $Value $multi (New-Settings -Export)
+        $items | Should -Be $Expected
+    }
+
+    It 'leaves the notation unchanged without the option' {
+        $converted = & (Get-Module SPListImport) {
+            param($V, $F, $S) ConvertFrom-ImportExportNotation -Value $V -Field $F -Settings $S
+        } 'Beta;#17' $single (New-Settings)
+        $converted | Should -BeExactly 'Beta;#17'
+    }
+
+    It 'splits a UserMulti value at ;#' {
+        $field = New-Field UserMulti @{ InternalName = 'Team'; UserSelectionMode = 'PeopleOnly'; UserSelectionGroup = 0 }
+        $result = Convert-Value "adele.vance@$domain;#alex.wilber@$domain" $field (New-Settings -Export)
+        $result.Value | Should -Be @(11, 12)
+        $result.Issues | Should -BeNullOrEmpty
+    }
+
+    It 'splits a TaxonomyFieldTypeMulti value at ;#' {
+        $field = New-Field TaxonomyFieldTypeMulti @{ InternalName = 'Regions'; TermSetId = $termSetId; TermStoreId = $termStoreId; AnchorId = $null }
+        $result = Convert-Value 'Germany;#Japan' $field (New-Settings -Export)
+        $result.Value | Should -Be @('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c2')
     }
 }
 

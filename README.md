@@ -151,6 +151,12 @@ with a list `Projects`, and the placeholder client ID
   display names, `-ResolveUserDisplayNames` resolves exact, unambiguous
   names ([details](docs/resolvers.md#display-names-opt-in)).
 - Put several values for a multi-value field in one cell, separated by `;`.
+- **Importing a SharePoint list export?** Pass `-SharePointExportValues`
+  (often together with `-ResolveUserDisplayNames`). It reads lookup values
+  written as `Label;#ID` by their labels, splits multi-value cells at `;#`,
+  and removes line breaks at the ends of single-line text
+  ([lookups](docs/resolvers.md#sharepoint-export-notation-opt-in),
+  [conversion](docs/conversion.md)).
 
 ### 2. Run a dry run
 
@@ -539,6 +545,8 @@ purpose is re-importing and undoing updates. Keep reports private if your data i
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
 | `user-identifier-invalid` | a person was given by display name: use the e-mail address, or pass `-ResolveUserDisplayNames` ([display names](docs/resolvers.md#display-names-opt-in)) |
+| `lookup-not-found` for a value with `;#` (for example `Alpha;#17`) | the file is a SharePoint list export: pass `-SharePointExportValues` ([export notation](docs/resolvers.md#sharepoint-export-notation-opt-in)) |
+| `text-line-break` | a single-line text value holds a line break. If it is only at the start or end (common in a SharePoint export), `-SharePointExportValues` removes it; otherwise fix the data or map the column to a multi-line field |
 | `number-invalid` / `date-invalid` | set `-Culture` (and `-DateFormats`) to the notation of the file |
 | `choice-invalid` | the value is not one of the field's choices (the message lists them) |
 | Warning "ImportExcel Module Cannot Autosize" on Linux | harmless: the tool does not use autosize |

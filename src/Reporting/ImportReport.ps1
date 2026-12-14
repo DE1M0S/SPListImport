@@ -73,7 +73,7 @@ function Get-ImportReportOption {
         }
     }
     $settings = [ordered]@{}
-    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'writeMode', 'keyFields', 'suggestionThreshold', 'resolveUserDisplayNames', 'reportRetentionDays', 'reportRetentionRuns') {
+    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'writeMode', 'keyFields', 'suggestionThreshold', 'resolveUserDisplayNames', 'sharePointExportValues', 'reportRetentionDays', 'reportRetentionRuns') {
         $settings[$key] = Copy-ImportReportData (Get-ObjectPropertyValue $options.options $key)
     }
     $run = [ordered]@{}

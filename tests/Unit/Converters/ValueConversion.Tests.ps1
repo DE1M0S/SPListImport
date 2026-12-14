@@ -9,11 +9,11 @@ BeforeAll {
     }
 
     function New-Settings {
-        param([string] $Culture = 'invariant', [string[]] $DateFormats = @(), [string] $Delimiter = ';', [string] $TimeZone = 'Europe/Berlin')
+        param([string] $Culture = 'invariant', [string[]] $DateFormats = @(), [string] $Delimiter = ';', [string] $TimeZone = 'Europe/Berlin', [switch] $Export)
         & (Get-Module SPListImport) {
-            param($C, $D, $M, $T)
-            New-ImportConversionSetting -Culture $C -DateFormats $D -MultiValueDelimiter $M -TimeZone ([TimeZoneInfo]::FindSystemTimeZoneById($T))
-        } $Culture $DateFormats $Delimiter $TimeZone
+            param($C, $D, $M, $T, $E)
+            New-ImportConversionSetting -Culture $C -DateFormats $D -MultiValueDelimiter $M -TimeZone ([TimeZoneInfo]::FindSystemTimeZoneById($T)) -SharePointExportValues $E
+        } $Culture $DateFormats $Delimiter $TimeZone ([bool] $Export)
     }
 
     function Convert-Value {
@@ -164,6 +164,67 @@ Describe 'Text and Note' {
         $field = New-Field Note @{ RichText = $true }
         (Convert-Value 'a < b' $field).Value | Should -BeExactly 'a &lt; b'
         (Convert-Value "<b>x</b> & y`r`nz`nw" $field).Value | Should -BeExactly '&lt;b&gt;x&lt;/b&gt; &amp; y<br>z<br>w'
+    }
+}
+
+Describe 'SharePoint export values: Text' {
+    It 'trims <Case> with the warning text-trimmed' -ForEach @(
+        @{ Case = 'a trailing line break'; Value = "Project Alpha`n" }
+        @{ Case = 'a leading CRLF and trailing spaces'; Value = "`r`nProject Alpha  " }
+        @{ Case = 'a tab and a non-breaking space'; Value = "`tProject Alpha$([char] 0xA0)" }
+    ) {
+        $result = Convert-Value $Value (New-Field Text) (New-Settings -Export)
+        $result.Value | Should -BeExactly 'Project Alpha'
+        $result.Issues.Count | Should -Be 1
+        $result.Issues[0].Severity | Should -Be 'Warning'
+        $result.Issues[0].Code | Should -Be 'text-trimmed'
+        $result.Issues[0].Message | Should -BeLike "*'MyText'*"
+        $result.Issues[0].Message | Should -Not -BeLike '*Project Alpha*'
+    }
+
+    It 'still rejects an inner line break' {
+        $result = Convert-Value "first`nsecond`n" (New-Field Text) (New-Settings -Export)
+        $result.Value | Should -BeNullOrEmpty
+        Get-Code $result | Should -Be 'text-line-break'
+    }
+
+    It 'gives no issue when there is nothing to trim' {
+        $result = Convert-Value 'Project Alpha' (New-Field Text) (New-Settings -Export)
+        $result.Value | Should -BeExactly 'Project Alpha'
+        $result.Issues | Should -BeNullOrEmpty
+    }
+
+    It 'leaves a Note field unchanged' {
+        $result = Convert-Value " first`nsecond`n" (New-Field Note) (New-Settings -Export)
+        $result.Value | Should -BeExactly " first`nsecond`n"
+        $result.Issues | Should -BeNullOrEmpty
+    }
+
+    It 'leaves Text unchanged without the option' {
+        (Convert-Value ' as is ' (New-Field Text)).Value | Should -BeExactly ' as is '
+        Get-Code (Convert-Value "Project Alpha`n" (New-Field Text)) | Should -Be 'text-line-break'
+    }
+}
+
+Describe 'SharePoint export values: multi-value delimiter' {
+    It 'splits a MultiChoice value at ;#' {
+        $field = New-Field MultiChoice @{ Choices = @('Red', 'Blue') }
+        $result = Convert-Value 'Red;#Blue' $field (New-Settings -Export)
+        $result.Value | Should -Be @('Red', 'Blue')
+        $result.Issues | Should -BeNullOrEmpty
+        (Convert-Value ';#Red;#Blue;#' $field (New-Settings -Export)).Value | Should -Be @('Red', 'Blue')
+    }
+
+    It 'still splits at the configured delimiter when the value has no ;#' {
+        $field = New-Field MultiChoice @{ Choices = @('Red', 'Blue') }
+        (Convert-Value 'Red;Blue' $field (New-Settings -Export)).Value | Should -Be @('Red', 'Blue')
+    }
+
+    It 'splits at ; without the option, so #Blue is not a choice' {
+        $field = New-Field MultiChoice @{ Choices = @('Red', 'Blue') }
+        $result = Convert-Value 'Red;#Blue' $field
+        Get-Code $result | Should -Be 'choice-invalid'
+        $result.Issues[0].Value | Should -Be '#Blue'
     }
 }
 

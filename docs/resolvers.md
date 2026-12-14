@@ -134,6 +134,22 @@ No matching item is the error `lookup-not-found`; several matching items are
 items titled `Alpha` and `alpha`). Choose a key field with unique values,
 such as a project code, to avoid this.
 
+### SharePoint export notation (opt-in)
+
+A SharePoint list export (Export to Excel) writes a lookup value as
+`Label;#ID`, and several values as `Alpha;#17;#Beta;#23`. With
+`options.sharePointExportValues` (`-SharePointExportValues`), such a value is
+read as its labels, `Alpha` and `Beta`. The IDs belong to the source list and
+are ignored: each label is matched against the key field of the target's
+lookup list as above, so a label the list does not have is still
+`lookup-not-found`. Several pairs for a single-value Lookup field are
+`multiple-values-not-allowed`.
+
+A value is read this way only if it splits at `;#` into pairs whose second
+part is a whole number; a leading or trailing `;#` is ignored. Any other
+value is matched as it is. Without the option, `Alpha;#17` is matched as
+written and gives `lookup-not-found`.
+
 ## Managed metadata (TaxonomyFieldType, TaxonomyFieldTypeMulti)
 
 | Value | Example |

@@ -28,6 +28,7 @@
     "keyFields": ["Code", "Year"],
     "suggestionThreshold": 85,
     "resolveUserDisplayNames": true,
+    "sharePointExportValues": true,
     "reportRetentionDays": 90,
     "reportRetentionRuns": 30
   }

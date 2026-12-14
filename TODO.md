@@ -124,15 +124,32 @@ None open.
       2026-12-14, see Done; all tasks except 4.1, whose integration test is
       written but has not run: it needs the test tenant). Archive after
       `add-field-resolvers` and after 4.1 has run. `[spec]`
-- [ ] **Apply `add-sharepoint-export-values`** (proposed 2026-12-14, see
-      Done): opt-in `sharePointExportValues`; `Label;#ID` lookups → labels,
-      `;#` as multi-value delimiter, edge trimming of Text with
-      `text-trimmed`. 8 tasks, no tenant needed. Archive after
-      `add-field-resolvers`. `[spec]`
+- [ ] **Archive `add-sharepoint-export-values`** (implemented 2026-12-14,
+      see Done; all 8 tasks done, no tenant test needed). Archive after
+      `add-field-resolvers`, whose delta defines the lookup behavior that
+      this change's lookup notation builds on. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-14: Implemented `add-sharepoint-export-values`** (`[spec]`;
+      branch `feat/sharepoint-export-values`). `options.sharePointExportValues`
+      / `-SharePointExportValues` (default off). `ConvertFrom-ImportExportNotation`
+      turns a Lookup/LookupMulti string of `Label;#ID` pairs (≥ 2 parts, even
+      count, every second part `^\d+$`, empty parts from a leading/trailing
+      `;#` dropped) into the list of labels; it runs in both conversion paths
+      (`ConvertTo-ImportFieldValue` and `Initialize-ImportResolution`), so the
+      resolver cache is keyed by the labels (one SharePoint query for 100
+      records with `Beta;#17`). The existing shared rules then give one item
+      for Lookup, `multiple-values-not-allowed` for several pairs on a single
+      Lookup, and the items for LookupMulti. `Get-ImportValueItem` splits at
+      `;#` instead of the delimiter when the option is on and the string
+      contains it. `ConvertTo-TextFieldValue` trims Text strings
+      (`String.Trim()`) with the warning `text-trimmed` (message without the
+      value), then checks line breaks on the trimmed text. Settings read the
+      flag with `Get-ObjectPropertyValue` (StrictMode-safe for settings built
+      without it). 25 new unit tests; Pester 1089 passed.
 
 - [x] **2026-12-14: Proposed `add-sharepoint-export-values`** (`[spec]`)
       after the tenant dry run (lookup values in `Label;#ID` notation, `;#`

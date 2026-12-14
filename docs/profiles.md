@@ -84,6 +84,7 @@ comes from the command line or from the defaults.
 | `options.writeMode` | `insert`, `update` or `upsert` | `insert` | create only, update only, or both ([execution](import-execution.md#updating-existing-items)) |
 | `options.keyFields` | non-empty list of internal names, no repeats | none | fields that match a record to an existing item; required for `update` and `upsert`, ignored with a warning for `insert` |
 | `options.resolveUserDisplayNames` | boolean | `false` | also resolve person values given by display name, when exactly one person has the name ([resolvers](resolvers.md#display-names-opt-in)); `-ResolveUserDisplayNames` |
+| `options.sharePointExportValues` | boolean | `false` | accept values as a SharePoint list export writes them: lookup `Label;#ID` pairs become labels, `;#` separates multi-value items, line breaks and spaces at the ends of single-line text are removed with the warning `text-trimmed` ([conversion](conversion.md), [resolvers](resolvers.md#sharepoint-export-notation-opt-in)); `-SharePointExportValues` |
 | `options.suggestionThreshold` | integer 50-100 | `75` | minimum similarity in percent for a mapping suggestion ([mapping](mapping.md#suggestions)) |
 | `options.reportRetentionDays` | integer ≥ 1 | none (nothing removed) | remove report runs older than N days at the end of each run ([reports](reports.md#removing-old-reports-retention)) |
 | `options.reportRetentionRuns` | integer ≥ 1 | none (nothing removed) | keep only the N newest report runs ([reports](reports.md#removing-old-reports-retention)) |

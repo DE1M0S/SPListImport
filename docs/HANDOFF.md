@@ -31,6 +31,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 47): SharePoint export values implemented
+
+- **Done:** applied `add-sharepoint-export-values` (all 8 tasks; opt-in
+  `-SharePointExportValues`). Details in SESSION_LOG part 47.
+- **State of the tree:** `feat/sharepoint-export-values`, PR against
+  `main`. The user merges.
+- **Next session should:** archive it after `add-field-resolvers`; have the
+  user rerun the dry run with `-ResolveUserDisplayNames
+  -SharePointExportValues` and run the pending tenant integration tests.
+
 ### 2026-12-14 (part 46): SharePoint export values proposed
 
 - **Done:** proposed `add-sharepoint-export-values` (opt-in
