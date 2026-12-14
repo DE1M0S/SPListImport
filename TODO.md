@@ -120,15 +120,35 @@ None open.
       5.2 is a manual checklist on Windows against the test list. Both need
       the user's Windows machine. Archive after `add-import-result-details`
       and after the manual checklist has run. `[spec]`
-- [ ] **Apply `add-user-display-name-resolution`** (proposed 2026-12-14,
-      see Done): opt-in `resolveUserDisplayNames`, exact match in site users
-      and directory, any second person → `user-ambiguous`, counts-only report
-      note. 9 tasks; task 4.1 (integration test) needs the tenant. Archive
-      after `add-field-resolvers` and after 4.1 has run. `[spec]`
+- [ ] **Archive `add-user-display-name-resolution`** (implemented
+      2026-12-14, see Done; all tasks except 4.1, whose integration test is
+      written but has not run: it needs the test tenant). Archive after
+      `add-field-resolvers` and after 4.1 has run. `[spec]`
+- [ ] **Propose `add-sharepoint-export-values`** (user decision 2026-12-14:
+      own change, own option): `Label;#ID` lookup notation → labels (source
+      IDs ignored), `;#` as the multi-value delimiter, edge line breaks and
+      spaces trimmed in single-line text with the warning `text-trimmed`
+      (inner line breaks stay errors). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-14: Implemented `add-user-display-name-resolution`**
+      (`[spec]`; branch `feat/user-display-names`). `options.resolveUserDisplayNames`
+      / `-ResolveUserDisplayNames` (default off). With it, a person value that
+      is no identifier and no allowed site group is matched by exact display
+      name in the site users (persons only, `SiteUsersByTitle` from the same
+      `Get-PnPUser` pass) and in the directory (people picker, users only,
+      exact `DisplayText`); the union by account must hold exactly one
+      person. Resolutions carry `MatchedBy = 'DisplayName'`; the conversion
+      stage counts values and distinct names; the report gets
+      `displayNameMatches` (schema updated) and a note, without names. The
+      `user-identifier-invalid` message names the option. Integration test
+      written (not run). Docs: resolvers, profiles, reports, README (also a
+      troubleshooting row for "The required module 'PnP.PowerShell' is not
+      loaded", seen on the user's machine with PnP.PowerShell 3.1.0
+      installed). Pester 1037 → 1064.
 
 - [x] **2026-12-14: Check dependencies when the module script is imported
       directly** (`[todo-only]`, bug fix; branch `fix/load-without-manifest`).

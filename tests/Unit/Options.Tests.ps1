@@ -40,6 +40,18 @@ Describe 'Options precedence (defaults <- profile <- bound parameters)' {
         }
     }
 
+    It 'takes resolveUserDisplayNames from the profile, lets -ResolveUserDisplayNames:$false override it, and is off by default' {
+        InModuleScope SPListImport {
+            $importProfile = @{ options = @{ resolveUserDisplayNames = $true } }
+            (Get-ImportOption -BoundParameters @{}).options.resolveUserDisplayNames | Should -BeFalse
+            (Get-ImportOption -BoundParameters @{} -ImportProfile $importProfile).options.resolveUserDisplayNames | Should -BeTrue
+            $off = [System.Management.Automation.SwitchParameter]::new($false)
+            (Get-ImportOption -BoundParameters @{ ResolveUserDisplayNames = $off } -ImportProfile $importProfile).options.resolveUserDisplayNames | Should -BeFalse
+            $on = [System.Management.Automation.SwitchParameter]::new($true)
+            (Get-ImportOption -BoundParameters @{ ResolveUserDisplayNames = $on }).options.resolveUserDisplayNames | Should -BeTrue
+        }
+    }
+
     It 'takes the report retention from the profile, the parameter over the profile, and none by default' {
         InModuleScope SPListImport {
             $importProfile = @{ options = @{ reportRetentionDays = 90; reportRetentionRuns = 10 } }

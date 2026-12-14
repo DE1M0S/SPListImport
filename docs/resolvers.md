@@ -32,10 +32,10 @@ item gets its own issue. A single-value field rejects several items with
 | User principal name | `adele@contoso.example.com` | yes |
 | Claims login name | `i:0#.f\|membership\|adele.vance@contoso.example.com` | yes |
 | Name of a SharePoint group of the site | `Project Owners` | only if the field allows people **and groups** |
-| Display name | `Adele Vance` | no: `user-identifier-invalid` |
+| Display name | `Adele Vance` | only with `options.resolveUserDisplayNames` (`-ResolveUserDisplayNames`); otherwise `user-identifier-invalid` |
 
-Matching ignores case and surrounding spaces. Display names are rejected
-because two people can have the same name.
+Matching ignores case and surrounding spaces. By default display names are
+rejected, because two people can have the same name.
 
 How a user is found:
 
@@ -48,6 +48,38 @@ How a user is found:
 If the field restricts selection to the members of a SharePoint group, a
 user (or group) outside that group is the error
 `user-not-in-selection-group`.
+
+### Display names (opt-in)
+
+A SharePoint export (for example an Excel export of a list) shows people by
+display name. With `options.resolveUserDisplayNames: true` in the profile,
+or `-ResolveUserDisplayNames` on the command line, such values are resolved
+too. The rules are strict, so that a name never picks a guess:
+
+1. A value that looks like an e-mail address or login name is always
+   resolved as an identifier, never as a name.
+2. A site group name still wins where the field allows groups.
+3. Otherwise the value is looked up as a display name in **both** sources:
+   the site's users (persons only, not groups or system accounts) and the
+   tenant directory through the people picker (users only). Only an exact
+   name counts, ignoring case and surrounding spaces; the picker's
+   suggestions of similar names never do.
+4. The persons from both sources are merged by account:
+   - none → `user-not-found`;
+   - more than one → `user-ambiguous` (two site users with the name, or a
+     site user and a different person in the directory);
+   - exactly one → that person. A site user who has left the directory
+     still resolves from the site. A person who is only in the directory
+     gets the warning `user-will-be-added`, as above.
+
+The directory is asked once per distinct name and run, even when the site
+has a match, because a namesake there makes the name ambiguous. The report
+notes how many person values were matched by display name
+([`displayNameMatches`](reports.md#json-report)); check them in the dry run
+before a real import.
+
+Names in the form `Vance, Adele` contain a comma: keep the default
+`multiValueDelimiter` (`;`) with this option, never `,`.
 
 ### Users not yet in the site
 

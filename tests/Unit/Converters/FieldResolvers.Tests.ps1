@@ -18,10 +18,10 @@ BeforeAll {
     }
 
     function New-Settings {
-        param([hashtable] $LookupKeyFields = @{})
+        param([hashtable] $LookupKeyFields = @{}, [switch] $DisplayNames)
         & (Get-Module SPListImport) {
-            param($K) New-ImportConversionSetting -Culture 'de-DE' -LookupKeyFields $K
-        } $LookupKeyFields
+            param($K, $D) New-ImportConversionSetting -Culture 'de-DE' -LookupKeyFields $K -ResolveUserDisplayNames $D
+        } $LookupKeyFields ([bool] $DisplayNames)
     }
 
     function Convert-Value {
@@ -112,6 +112,7 @@ BeforeAll {
         # cmdlets they must never call. Called from each BeforeEach.
         $script:LookupItemCount = 4
         $script:PickerQueries = [System.Collections.Generic.List[string]]::new()
+        $script:PickerTypes = [System.Collections.Generic.List[int]]::new()
 
         Mock -ModuleName SPListImport Get-PnPUser { $script:SiteUsers }
         Mock -ModuleName SPListImport Get-PnPGroup { $script:SiteGroups }
@@ -119,6 +120,7 @@ BeforeAll {
         Mock -ModuleName SPListImport Invoke-PnPSPRestMethod {
             $query = $Content.queryParams.QueryString
             $script:PickerQueries.Add($query)
+            $script:PickerTypes.Add([int] $Content.queryParams.PrincipalType)
             $entity = $script:Directory[$query]
             if (-not $entity) {
                 # Unknown: the picker only suggests similar principals.
@@ -242,6 +244,25 @@ Describe 'Resolver cache and two-phase resolution' {
         @($record.Issues | Where-Object Severity -EQ 'Error').Code | Should -Be 'user-not-found'
         Should -Invoke -ModuleName SPListImport New-PnPUser -Times 0 -Exactly
         Should -Invoke -ModuleName SPListImport Add-PnPListItem -Times 0 -Exactly
+    }
+
+    It 'counts the person values matched by display name and their distinct names' {
+        # Site users are titled 'User <Id>'; the picker knows no such names.
+        $owners = 'User 11', 'User 11', ' user 11', 'User 12', "adele.vance@$domain", 'Nobody Known'
+        $records = for ($i = 0; $i -lt $owners.Count; $i++) { New-Record ($i + 2) ([ordered]@{ Project = $null; Owner = $owners[$i] }) }
+        $context = Invoke-Stage -Records $records -Fields @($projectField, $ownerField) -Rows $rows -Bound @{ ResolveUserDisplayNames = [switch] $true }
+
+        $context.DisplayNameMatches.Values | Should -Be 4
+        $context.DisplayNameMatches.DistinctNames | Should -Be 2
+        @($context.Records | ForEach-Object { $_.Values['Owner'] }) | Should -Be @(11, 11, 11, 12, 11, $null)
+        $script:PickerQueries.Count | Should -Be 3
+    }
+
+    It 'counts no display name matches when the option is off' {
+        $records = @(New-Record 2 ([ordered]@{ Project = $null; Owner = 'User 11' }))
+        $context = Invoke-Stage -Records $records -Fields @($projectField, $ownerField) -Rows $rows
+        $context.DisplayNameMatches.Values | Should -Be 0
+        $context.Records[0].Issues.Code | Should -Be 'user-identifier-invalid'
     }
 
     It 'keeps one cache per run' {
@@ -371,6 +392,153 @@ Describe 'User resolver' {
             $null = Convert-Value "adele.vance@$domain" $restricted $settings
             $null = Convert-Value "alex.wilber@$domain" $restricted $settings
             Should -Invoke -ModuleName SPListImport Get-PnPGroupMember -Times 1 -Exactly
+        }
+    }
+
+    Context 'display names (resolveUserDisplayNames)' {
+        BeforeAll {
+            function New-NamedUser([int] $Id, [string] $Account, [string] $Title) {
+                [pscustomobject]@{ Id = $Id; LoginName = "i:0#.f|membership|$Account@$domain"; Email = "$Account@$domain"; Title = $Title }
+            }
+            function New-Candidate([string] $Account, [string] $DisplayText) {
+                @{ Key = "i:0#.f|membership|$Account@$domain"; DisplayText = $DisplayText; EntityData = @{ Email = "$Account@$domain" } }
+            }
+            function Resolve-Direct([string[]] $Values, $Field, $Settings) {
+                & (Get-Module SPListImport) { param($V, $F, $S) Resolve-ImportUserValue -Values $V -Field $F -Settings $S } $Values $Field $Settings
+            }
+        }
+
+        BeforeEach {
+            $script:NamedUsers = @(
+                New-NamedUser 11 'adele.vance' 'Adele Vance'
+                New-NamedUser 12 'alex.wilber' 'Alex Wilber'
+                New-NamedUser 21 'diego.one' 'Diego Siciliani'
+                New-NamedUser 22 'diego.two' 'Diego Siciliani'
+                New-NamedUser 23 'nestor.wilke' 'Nestor Wilke'
+                # Principals that are no persons never match by display name.
+                [pscustomobject]@{ Id = 3; LoginName = 'c:0(.s|true'; Email = $null; Title = 'Everyone' }
+                [pscustomobject]@{ Id = 4; LoginName = 'c:0o.c|federateddirectoryclaimprovider|00000000-0000-0000-0000-0000000000aa'; Email = $null; Title = 'Project Team' }
+            )
+            Mock -ModuleName SPListImport Get-PnPUser { $script:NamedUsers }
+            $script:Directory['Adele Vance'] = @{ IsResolved = $true; Key = "i:0#.f|membership|adele.vance@$domain"; DisplayText = 'Adele Vance' }
+            $script:Directory['Megan Bowen'] = @{ IsResolved = $true; Key = "i:0#.f|membership|megan.bowen@$domain"; DisplayText = 'Megan Bowen' }
+            $script:Directory['Alex Wilber'] = @{ IsResolved = $false; MultipleMatches = @(
+                    New-Candidate 'alex.wilber' 'Alex Wilber'
+                    New-Candidate 'alex.wilber2' 'Alex Wilber') }
+            $script:Directory['Lee Gu'] = @{ IsResolved = $true; Key = "i:0#.f|membership|lee.gustafsson@$domain"; DisplayText = 'Lee Gustafsson' }
+            $script:Directory['Isaiah Langer'] = @{ IsResolved = $false; MultipleMatches = @(New-Candidate 'isaiah.smith' 'Isaiah Langer-Smith') }
+            $script:named = New-Settings -DisplayNames
+        }
+
+        AfterEach {
+            foreach ($key in 'Adele Vance', 'Megan Bowen', 'Alex Wilber', 'Lee Gu', 'Isaiah Langer') { $script:Directory.Remove($key) }
+        }
+
+        It 'resolves a site user by display name, in any case and with spaces' {
+            $result = Convert-Value '  adele VANCE ' $people $named
+            $result.Value | Should -Be 11
+            $result.Issues | Should -BeNullOrEmpty
+        }
+
+        It 'gives a directory user who is not in the site the warning user-will-be-added' {
+            $result = Convert-Value 'Megan Bowen' $people $named
+            Get-Code $result | Should -Be 'user-will-be-added'
+            $result.Value.LoginName | Should -Be "i:0#.f|membership|megan.bowen@$domain"
+            Should -Invoke -ModuleName SPListImport New-PnPUser -Times 0 -Exactly
+        }
+
+        It 'resolves a site user who is missing from the directory from the site alone' {
+            (Convert-Value 'Nestor Wilke' $people $named).Value | Should -Be 23
+        }
+
+        It 'reports user-not-found when the picker only offers a similar name (<Case>)' -ForEach @(
+            @{ Case = 'resolved prefix'; Value = 'Lee Gu' }
+            @{ Case = 'suggestion'; Value = 'Isaiah Langer' }
+            @{ Case = 'no suggestion with a display text'; Value = 'Patti Fernandez' }
+        ) {
+            $result = Convert-Value $Value $people $named
+            Get-Code $result | Should -Be 'user-not-found'
+            $result.Value | Should -BeNullOrEmpty
+        }
+
+        It 'matches persons only, not groups or system principals of the site' {
+            Get-Code (Convert-Value 'Project Team' $people $named) | Should -Be 'user-not-found'
+            Get-Code (Convert-Value 'Everyone' $people $named) | Should -Be 'user-not-found'
+        }
+
+        It 'lets a site group name win in a field that allows groups' {
+            $result = Convert-Value 'Project Owners' $peopleAndGroups $named
+            $result.Value | Should -Be 5
+            $script:PickerQueries.Count | Should -Be 0
+        }
+
+        It 'asks the picker for users only, even when the field allows groups' {
+            $null = Convert-Value 'Adele Vance' $peopleAndGroups $named
+            $script:PickerTypes | Should -Be @(1)
+        }
+
+        It 'reports user-ambiguous for <Case>' -ForEach @(
+            @{ Case = 'two site users with the same name'; Value = 'Diego Siciliani' }
+            @{ Case = 'a site user and a different directory namesake'; Value = 'Alex Wilber' }
+        ) {
+            $result = Convert-Value $Value $people $named
+            Get-Code $result | Should -Be 'user-ambiguous'
+            $result.Issues[0].Message | Should -BeLike '*2 users*'
+            $result.Value | Should -BeNullOrEmpty
+        }
+
+        It 'counts a person found in the site and in the directory once' {
+            (Convert-Value 'Adele Vance' $people $named).Value | Should -Be 11
+            $script:PickerQueries | Should -Be @('Adele Vance')
+        }
+
+        It 'never matches an identifier by display name' {
+            $resolution = Resolve-Direct @("megan.bowen@$domain") $people $named
+            $resolution.Issue.Code | Should -Be 'user-will-be-added'
+            $resolution.MatchedBy | Should -BeNullOrEmpty
+            $script:PickerQueries | Should -Be @("megan.bowen@$domain")
+        }
+
+        It 'marks resolutions by display name, and only successful ones' {
+            $resolutions = @(Resolve-Direct @('Adele Vance', 'Megan Bowen', 'Diego Siciliani', 'Patti Fernandez', "adele.vance@$domain") $people $named)
+            @($resolutions | ForEach-Object MatchedBy) | Should -Be @('DisplayName', 'DisplayName', $null, $null, $null)
+        }
+
+        It 'applies the selection group to a display name match' {
+            (Convert-Value 'Adele Vance' $restricted $named).Value | Should -Be 11
+            Get-Code (Convert-Value 'Megan Bowen' $restricted $named) | Should -Be 'user-not-in-selection-group'
+        }
+
+        It 'reports the ambiguous item of a UserMulti value with its own issue' {
+            $field = New-Field UserMulti @{ InternalName = 'Team'; UserSelectionMode = 'PeopleOnly'; UserSelectionGroup = 0 }
+            $result = Convert-Value 'Adele Vance; Alex Wilber' $field $named
+            Get-Code $result | Should -Be 'user-ambiguous'
+            $result.Issues[0].Value | Should -Be 'Alex Wilber'
+            $result.Value | Should -BeNullOrEmpty
+            (Convert-Value 'Adele Vance; Nestor Wilke' $field $named).Value | Should -Be @(11, 23)
+        }
+
+        It 'asks the picker once per distinct name and run' {
+            foreach ($value in 'Adele Vance', 'adele vance ', 'Adele Vance', 'Nestor Wilke') { $null = Convert-Value $value $people $named }
+            $script:PickerQueries.Count | Should -Be 2
+        }
+
+        It 'never puts the name into the message of <Code>' -ForEach @(
+            @{ Code = 'user-not-found'; Value = 'Patti Fernandez' }
+            @{ Code = 'user-ambiguous'; Value = 'Diego Siciliani' }
+            @{ Code = 'user-will-be-added'; Value = 'Megan Bowen' }
+        ) {
+            $result = Convert-Value $Value $people $named
+            $result.Issues[0].Code | Should -Be $Code
+            foreach ($part in $Value.Split(' ')) { $result.Issues[0].Message | Should -Not -BeLike "*$part*" }
+            $result.Issues[0].Value | Should -Be $Value
+        }
+
+        It 'rejects display names when the option is off, naming the option' {
+            $result = Convert-Value 'Adele Vance' $people
+            Get-Code $result | Should -Be 'user-identifier-invalid'
+            $result.Issues[0].Message | Should -BeLike '*resolveUserDisplayNames*'
+            $script:PickerQueries.Count | Should -Be 0
         }
     }
 

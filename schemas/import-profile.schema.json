@@ -153,6 +153,10 @@
           "uniqueItems": true,
           "items": { "type": "string", "minLength": 1 }
         },
+        "resolveUserDisplayNames": {
+          "description": "Resolve person values given as display names: exact match among the site users and in the tenant directory; a name that matches several people is an error. Default: false.",
+          "type": "boolean"
+        },
         "suggestionThreshold": {
           "description": "Minimum similarity in percent for a mapping suggestion, 50-100. Default: 75.",
           "type": "integer",

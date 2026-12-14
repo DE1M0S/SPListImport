@@ -73,7 +73,7 @@ function Get-ImportReportOption {
         }
     }
     $settings = [ordered]@{}
-    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'writeMode', 'keyFields', 'suggestionThreshold', 'reportRetentionDays', 'reportRetentionRuns') {
+    foreach ($key in 'culture', 'multiValueDelimiter', 'dateFormats', 'batchSize', 'continueOnError', 'lookupKeyFields', 'duplicateCheckFields', 'writeMode', 'keyFields', 'suggestionThreshold', 'resolveUserDisplayNames', 'reportRetentionDays', 'reportRetentionRuns') {
         $settings[$key] = Copy-ImportReportData (Get-ObjectPropertyValue $options.options $key)
     }
     $run = [ordered]@{}
@@ -197,6 +197,10 @@ function Update-ImportReportCount {
         $notes.Add("$($counts.unknown) record(s) have the status Unknown: their items may or may not exist in the list. " +
             'Check the list for them before any retry; they were not retried.')
     }
+    $byName = if ($Model.Contains('displayNameMatches')) { $Model['displayNameMatches'] } else { $null }
+    if ($byName) {
+        $notes.Add("$($byName.values) person value(s) were matched by display name ($($byName.distinctNames) distinct name(s)); check them before a real import.")
+    }
     $added = @($Model['usersAdded']).Where({ $null -ne $_ }).Count
     if ($added -gt 0) {
         $notes.Add("$added user(s) were added to the site's user list because person fields refer to them (see usersAdded).")
@@ -285,6 +289,11 @@ function New-ImportReportModel {
                         })
                 }
             })
+    }
+    # Person values matched by display name (user-display-name-resolution D5): counts only, no names.
+    $displayNameMatches = $Context['DisplayNameMatches']
+    if ($displayNameMatches -and [int] $displayNameMatches.Values -gt 0) {
+        $optional.displayNameMatches = [ordered]@{ values = [int] $displayNameMatches.Values; distinctNames = [int] $displayNameMatches.DistinctNames }
     }
     $resume = $Context['Resume']
     if ($resume) {

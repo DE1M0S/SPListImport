@@ -27,8 +27,17 @@ function New-ImportConversionResult {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Creates an in-memory object only.')]
-    param([AllowNull()] $Value, [object[]] $Issues = @())
-    [pscustomobject]@{ Value = $Value; Issues = @($Issues | Where-Object { $null -ne $_ }) }
+    param(
+        [AllowNull()] $Value,
+        [object[]] $Issues = @(),
+        # Resolver cache keys of the items matched by display name (user-display-name-resolution D5).
+        [string[]] $DisplayNameMatches = @()
+    )
+    [pscustomobject]@{
+        Value              = $Value
+        Issues             = @($Issues | Where-Object { $null -ne $_ })
+        DisplayNameMatches = @($DisplayNameMatches | Where-Object { $_ })
+    }
 }
 
 function Get-ImportCulture {
@@ -53,7 +62,8 @@ function New-ImportConversionSetting {
         [AllowNull()] [string] $MultiValueDelimiter = ';',
         [AllowNull()] [System.TimeZoneInfo] $TimeZone,
         [AllowNull()] $Connection,
-        [AllowNull()] [System.Collections.IDictionary] $LookupKeyFields
+        [AllowNull()] [System.Collections.IDictionary] $LookupKeyFields,
+        [bool] $ResolveUserDisplayNames = $false
     )
     [pscustomobject]@{
         Culture             = Get-ImportCulture -Name $Culture
@@ -62,6 +72,7 @@ function New-ImportConversionSetting {
         TimeZone            = $TimeZone
         Connection          = $Connection
         LookupKeyFields     = if ($LookupKeyFields) { $LookupKeyFields } else { @{} }
+        ResolveUserDisplayNames = $ResolveUserDisplayNames
         Cache               = New-ImportResolverCache
     }
 }
@@ -182,5 +193,6 @@ function ConvertTo-ImportFieldValue {
     }
 
     $result = & $entry.Converter -Value $converterInput -Field $Field -Settings $Settings
-    New-ImportConversionResult -Value $result.Value -Issues (@($sharedIssues) + @($result.Issues))
+    New-ImportConversionResult -Value $result.Value -Issues (@($sharedIssues) + @($result.Issues)) `
+        -DisplayNameMatches @(Get-ObjectPropertyValue $result 'DisplayNameMatches')
 }
