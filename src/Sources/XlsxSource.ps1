@@ -133,6 +133,10 @@ function Open-XlsxWorksheet {
     )
 
     $source = Split-Path -Leaf $Path
+    if (-not ('OfficeOpenXml.ExcelPackage' -as [type])) {
+        throw (New-ImportError -Name 'DependencyMissing' -Category NotInstalled -TargetObject $source `
+                -Message "Reading '$source' needs the module ImportExcel 7.8.10, which is not loaded. Import SPListImport through its manifest (SPListImport.psd1), or install ImportExcel with 'Install-Module ImportExcel -RequiredVersion 7.8.10 -Scope CurrentUser'.")
+    }
     $stream = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
     try {
         $package = [OfficeOpenXml.ExcelPackage]::new($stream)

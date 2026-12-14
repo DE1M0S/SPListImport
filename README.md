@@ -95,6 +95,13 @@ $env:PSModulePath = "$PWD/.modules$([IO.Path]::PathSeparator)$env:PSModulePath"
 Import-Module ./src/SPListImport.psd1
 ```
 
+Import the manifest (`SPListImport.psd1`), not `SPListImport.psm1`, and do not
+import another PnP.PowerShell version first: the manifest loads the pinned
+versions. If you import the `.psm1` directly, the module checks and loads them
+itself, and stops with a clear error if one is missing or another version is
+already loaded. After `git pull`, start a new PowerShell session (or
+`Import-Module ./src/SPListImport.psd1 -Force`).
+
 ## One-time setup: an app registration
 
 PnP PowerShell no longer offers a shared sign-in app, so every sign-in needs
@@ -524,6 +531,8 @@ purpose is re-importing and undoing updates. Keep reports private if your data i
 | `SPListImport.ResumeSourceChanged` | the file changed since the run you resume from: import the corrected rows from its `<runId>.failed.csv` instead ([resume](docs/resume.md)) |
 | `SPListImport.InteractiveHostRequired` | `-InteractiveMapping` needs a person at the console: run it interactively, or map with `-Mapping` or a profile |
 | `SPListImport.TermSetUnavailable` | the term set of a managed metadata field cannot be read: the message names each failed lookup step; run again with `-Verbose` for the full exceptions, or leave the column out with `-Mapping @{ '<column>' = $null }` |
+| `SPListImport.DependencyMissing` / "Unable to find type [OfficeOpenXml...]" | ImportExcel or PnP.PowerShell is not installed or not loaded: install the pinned version, and import `src/SPListImport.psd1` |
+| `SPListImport.DependencyVersionConflict` | another PnP.PowerShell (or ImportExcel) version is already loaded: start a new session and import only `src/SPListImport.psd1` |
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
 | `user-identifier-invalid` | a person was given by display name: use the e-mail address |

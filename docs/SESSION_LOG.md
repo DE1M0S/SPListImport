@@ -7,6 +7,36 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 44): loading without the manifest
+
+### Done
+
+- PR #51 (display-name proposal) merged by the user.
+- The user's `.xlsx` rerun showed the real cause, with `-Verbose`: "Unable
+  to find type [OfficeOpenXml.ExcelPackage]". The user had run
+  `import-module .\src\SPListImport.psm1` (and imported PnP.PowerShell
+  by hand first), so ImportExcel was never loaded. The XLSX diagnosis from
+  part 42 called this a damaged package. That was wrong, and it is fixed.
+- On `fix/load-without-manifest`: `src/Core/ModuleDependencies.ps1`
+  (`Assert-ImportModuleDependency`, called at the end of the `.psm1`) and
+  a type check in `Open-XlsxWorksheet`. Checked that `Get-Module` inside a
+  module scope sees globally loaded modules.
+- The user asked what to do about the dates: once the `.xlsx` loads, date
+  cells are typed, so no culture is needed. The CSV path stays
+  `-Culture de-DE`.
+
+### Checks run
+
+- `tests/Unit/ModuleDependencies.Tests.ps1`: 6 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1037 passed, 0 failed.
+
+### Open / deferred
+
+- The user reruns the `.xlsx` with the manifest import; then the remaining
+  invalid values (persons pending `add-user-display-name-resolution`).
+
+---
+
 ## 2026-12-14 (part 43): display-name resolution proposed
 
 ### Done

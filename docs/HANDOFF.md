@@ -31,6 +31,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 44): Loading without the manifest
+
+- **Done:** importing `SPListImport.psm1` directly skipped the required
+  modules, which broke XLSX reading. The module now checks and loads them
+  itself, or names what is missing. Details in SESSION_LOG part 44.
+- **State of the tree:** `fix/load-without-manifest`, PR against `main`.
+  The user merges.
+- **Next session should:** get the `.xlsx` rerun result; apply
+  `add-user-display-name-resolution` (the user's migration needs it).
+
 ### 2026-12-14 (part 43): Display-name resolution proposed
 
 - **Done:** proposed `add-user-display-name-resolution` (opt-in; exact
