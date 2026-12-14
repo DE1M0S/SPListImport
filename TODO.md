@@ -125,6 +125,20 @@ None open.
 
 ## Done
 
+- [x] **2026-12-14: Read managed metadata terms level by level with CSOM**
+      (`[todo-only]`, bug fix; branch `fix/term-tree-loading`). The user's
+      `-Verbose` rerun with PR #48 confirmed: the term set and its group are
+      found by ID, but `Get-PnPTerm -IncludeChildTerms -IncludeDeprecated`
+      fails server-side with "Specified argument was out of the range of valid
+      values. Parameter name: index" (not a permission error: the term store
+      was readable). Now `Read-ImportTermSetTree` reads the tree by term set
+      ID with CSOM, one level per round (terms, then labels, chunks of 200),
+      without a term group; `Get-PnPTerm` in the term group is only the
+      fallback, and the error names every failed step. Found while testing
+      with CSOM fakes: the pipeline unrolled the term collections (an
+      unloaded CSOM collection throws when enumerated); lists are used now.
+      Pester 1022 → 1025. Not yet confirmed on the tenant.
+
 - [x] **2026-12-14: Fixed the term set lookup for managed metadata fields**
       (`[todo-only]`, bug fix; branch `fix/term-set-lookup`). First run
       against a real tenant (user, Windows): the dry run stopped with
