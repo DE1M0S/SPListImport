@@ -7,6 +7,53 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 45): display-name resolution implemented
+
+### Done
+
+- PR #52 merged by the user; the branch was rebased onto it.
+- Applied `add-user-display-name-resolution` on `feat/user-display-names`
+  (all tasks except 4.1):
+  - Option: schema, option path and default, `-ResolveUserDisplayNames`
+    switch, resolver setting. A bound `:$false` overrides the profile.
+  - Resolver (`UserResolver.ps1`): `SiteUsersByTitle` index in the
+    `Get-PnPUser` pass, persons only (`i:0#.f|membership|`);
+    `Invoke-ImportPeoplePicker -DisplayName` (PrincipalType 1, exact
+    `DisplayText`, also for a resolved entity, because the picker resolves
+    prefixes); the display-name branch after the group check, union by
+    account, then the existing selection-group check and pending-user path.
+  - `New-ImportResolution -MatchedBy`; only successful display-name
+    resolutions carry the marker. `ConvertTo-ImportResolvedFieldValue`
+    returns the cache keys of marked items as `DisplayNameMatches`; the
+    conversion stage counts items and distinct keys into
+    `$Context.DisplayNameMatches`; the report model gets the optional
+    section `displayNameMatches { values, distinctNames }` (report schema)
+    and the note. `resolveUserDisplayNames` is in the report's option list.
+  - Integration test: resolves `SPLISTIMPORT_IT_USER` by its picker display
+    text, expects the same user, and checks `DisplayText` = site user
+    `Title` (design risk). Not run (needs the tenant).
+  - Docs: resolvers (display names section, delimiter warning), profiles,
+    reports, README, integration README.
+- The user's machine: `Import-Module .\src\SPListImport.psd1` failed with
+  "The required module 'PnP.PowerShell' is not loaded" although
+  PnP.PowerShell was imported: 3.1.0 is installed, the manifest pins 3.5.0.
+  Advice given: `Install-Module PnP.PowerShell -RequiredVersion 3.5.0
+  -Scope CurrentUser -Force` (and ImportExcel 7.8.10), new session, import
+  the manifest. Added a README troubleshooting row.
+
+### Checks run
+
+- Unit suite: 1064 passed, 0 failed (27 new tests).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1064 passed, 0 failed.
+
+### Open / deferred
+
+- Task 4.1 runs on the tenant before archiving.
+- Next: propose `add-sharepoint-export-values`; data questions for the
+  user (`global` term, choice `Excel` / `tbd`, PR cycle `6`).
+
+---
+
 ## 2026-12-14 (part 44): loading without the manifest
 
 ### Done

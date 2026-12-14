@@ -149,6 +149,16 @@
         }
       }
     },
+    "displayNameMatches": {
+      "description": "Only when person values were matched by display name (options.resolveUserDisplayNames): how many values and how many distinct names. Never the names. Optional, so reports without it stay valid.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["values", "distinctNames"],
+      "properties": {
+        "values": { "type": "integer", "minimum": 1 },
+        "distinctNames": { "type": "integer", "minimum": 1 }
+      }
+    },
     "resume": {
       "description": "Only in a resumed run (Import-SPListData -ResumeFrom): the earlier run and how its records were selected. Optional, so reports without it stay valid.",
       "type": "object",

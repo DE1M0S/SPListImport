@@ -31,6 +31,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 45): Display-name resolution implemented
+
+- **Done:** applied `add-user-display-name-resolution` (opt-in
+  `-ResolveUserDisplayNames`; exact names in site users and directory;
+  counts-only report note). Task 4.1 (integration test) is written, not
+  run. Details in SESSION_LOG part 45.
+- **State of the tree:** `feat/user-display-names`, PR against `main`.
+  The user merges.
+- **Next session should:** have the user rerun the dry run with
+  `-ResolveUserDisplayNames` (after installing PnP.PowerShell 3.5.0) and
+  run task 4.1 on the tenant; propose `add-sharepoint-export-values`.
+
 ### 2026-12-14 (part 44): Loading without the manifest
 
 - **Done:** importing `SPListImport.psm1` directly skipped the required

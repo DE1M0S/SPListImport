@@ -16,7 +16,7 @@ function ConvertTo-ImportValue {
     $timeZone = if ($Context.Schema -and $Context.Schema.TimeZone) { $Context.Schema.TimeZone.TimeZoneInfo } else { $null }
     $settings = New-ImportConversionSetting -Culture $options.options.culture -DateFormats $options.options.dateFormats `
         -MultiValueDelimiter $options.options.multiValueDelimiter -TimeZone $timeZone -Connection $Context.Connection `
-        -LookupKeyFields $options.options.lookupKeyFields
+        -LookupKeyFields $options.options.lookupKeyFields -ResolveUserDisplayNames ([bool] $options.options.resolveUserDisplayNames)
 
     $fieldsByName = @{}
     foreach ($field in @($Context.Schema.Fields)) { $fieldsByName[$field.InternalName] = $field }
@@ -29,6 +29,10 @@ function ConvertTo-ImportValue {
     $converted = 0
     $withErrors = 0
     $withWarnings = 0
+    # Person values matched by display name (user-display-name-resolution D5):
+    # the items and their distinct keys; only the two counts leave the stage.
+    $displayNameValues = 0
+    $displayNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($record in $Context.Records) {
         if ($record.Status -eq 'Empty') { continue }
         $values = [ordered]@{}
@@ -40,12 +44,17 @@ function ConvertTo-ImportValue {
                     -Message $issue.Message -Value $issue.Value
             }
             if ($null -ne $result.Value) { $values[$target.Field.InternalName] = $result.Value }
+            foreach ($key in @($result.DisplayNameMatches)) {
+                $displayNameValues++
+                $null = $displayNames.Add($key)
+            }
         }
         $record.Values = $values
         $converted++
         if (@($record.Issues | Where-Object Severity -EQ 'Error').Count -gt 0) { $withErrors++ }
         elseif ($record.Issues.Count -gt 0) { $withWarnings++ }
     }
+    $Context.DisplayNameMatches = [pscustomobject]@{ Values = $displayNameValues; DistinctNames = $displayNames.Count }
 
     Write-Information -MessageData ('Converted {0} record(s) into {1} field(s): {2} with errors, {3} with warnings only.' -f
         $converted, $targets.Count, $withErrors, $withWarnings) -Tags 'SPListImport', 'Conversion'

@@ -48,6 +48,7 @@ Describe 'Profile validation' {
         @{ File = 'batchsize-zero.json'; Pointer = '/options/batchSize'; Message = 'Must be at least 1.' }
         @{ File = 'batchsize-1001.json'; Pointer = '/options/batchSize'; Message = 'Must be at most 1000.' }
         @{ File = 'suggestion-threshold-101.json'; Pointer = '/options/suggestionThreshold'; Message = 'Must be at most 100.' }
+        @{ File = 'resolve-user-display-names-text.json'; Pointer = '/options/resolveUserDisplayNames'; Message = 'Must be a boolean.' }
         @{ File = 'report-retention-runs-zero.json'; Pointer = '/options/reportRetentionRuns'; Message = 'Must be at least 1.' }
         @{ File = 'write-mode-sync.json'; Pointer = '/options/writeMode'; Message = 'Must be one of: insert, update, upsert.' }
         @{ File = 'key-fields-empty.json'; Pointer = '/options/keyFields'; Message = 'Must not be an empty list.' }
@@ -193,6 +194,7 @@ Describe 'Read-ImportProfile' {
         $options.options.lookupKeyFields['Customer'] | Should -Be 'CustomerNumber'
         @($options.options.duplicateCheckFields) | Should -Be @('Title', 'DueDate')
         $options.options.writeMode | Should -Be 'upsert'
+        $options.options.resolveUserDisplayNames | Should -BeTrue
         @($options.options.keyFields) | Should -Be @('Code', 'Year')
         $options.options.suggestionThreshold | Should -Be 85
         $options.options.reportRetentionDays | Should -Be 90

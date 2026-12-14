@@ -40,10 +40,13 @@ function New-ImportResolution {
         [AllowNull()] $Value,
         [ValidateSet('Error', 'Warning')] [string] $Severity = 'Error',
         [string] $Code,
-        [string] $Message
+        [string] $Message,
+        # How the value was matched, when it matters for the report (for
+        # example 'DisplayName'); kept with the resolution in the cache.
+        [string] $MatchedBy
     )
     $issue = if ($Code) { [pscustomobject]@{ Severity = $Severity; Code = $Code; Message = $Message } } else { $null }
-    [pscustomobject]@{ Value = $Value; Issue = $issue }
+    [pscustomobject]@{ Value = $Value; Issue = $issue; MatchedBy = $(if ($MatchedBy) { $MatchedBy } else { $null }) }
 }
 
 function Get-ImportResolverKey {
@@ -145,9 +148,13 @@ function ConvertTo-ImportResolvedFieldValue {
 
     $values = [System.Collections.Generic.List[object]]::new()
     $issues = [System.Collections.Generic.List[object]]::new()
+    $byDisplayName = [System.Collections.Generic.List[string]]::new()
     $hasError = $false
     for ($i = 0; $i -lt $items.Count; $i++) {
         $resolution = $resolutions[$i]
+        if ((Get-ObjectPropertyValue $resolution 'MatchedBy') -eq 'DisplayName') {
+            $byDisplayName.Add((Get-ImportResolverKey -Field $Field -Value $items[$i]))
+        }
         if ($resolution.Issue) {
             $issues.Add((New-ImportConversionIssue -Severity $resolution.Issue.Severity -Code $resolution.Issue.Code `
                         -Field $Field -Message $resolution.Issue.Message -Value $items[$i]))
@@ -159,7 +166,7 @@ function ConvertTo-ImportResolvedFieldValue {
     $result = if ($hasError -or $values.Count -eq 0) { $null }
     elseif (Test-ImportMultiValueField -Field $Field) { , $values.ToArray() }
     else { $values[0] }
-    New-ImportConversionResult -Value $result -Issues $issues.ToArray()
+    New-ImportConversionResult -Value $result -Issues $issues.ToArray() -DisplayNameMatches $byDisplayName.ToArray()
 }
 
 function Initialize-ImportResolution {

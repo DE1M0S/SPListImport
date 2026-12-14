@@ -185,6 +185,30 @@ Describe 'Report model' {
         $model.run.toolVersion | Should -Be (Get-Module SPListImport).Version.ToString()
         $model.options.authenticationMethod | Should -Be 'Interactive'
     }
+
+    It 'notes person values matched by display name with both counts and no name' {
+        $context = New-ReportContext -Records @((New-Rec 2 'Valid'), (New-Rec 3 'Valid'))
+        $context.DisplayNameMatches = [pscustomobject]@{ Values = 2600; DistinctNames = 410 }
+        $model = Get-Model $context
+        $model.displayNameMatches.values | Should -Be 2600
+        $model.displayNameMatches.distinctNames | Should -Be 410
+        $model.notes | Should -Contain '2600 person value(s) were matched by display name (410 distinct name(s)); check them before a real import.'
+        $keys = [string[]] @($model.Keys)
+        [array]::IndexOf($keys, 'displayNameMatches') | Should -BeLessThan ([array]::IndexOf($keys, 'notes'))
+        $directory = Join-Path $TestDrive "names-$([guid]::NewGuid().ToString('N'))"
+        $context.Options = (New-ReportContext -Records @() -Directory $directory).Options
+        Test-Json -Json (Get-Content -Raw -LiteralPath (Write-Report $context)) -SchemaFile $schemaPath | Should -BeTrue
+    }
+
+    It 'has no display name section or note when nothing matched by display name' {
+        foreach ($matches in $null, [pscustomobject]@{ Values = 0; DistinctNames = 0 }) {
+            $context = New-ReportContext -Records @(New-Rec 2 'Valid')
+            $context.DisplayNameMatches = $matches
+            $model = Get-Model $context
+            $model.Contains('displayNameMatches') | Should -BeFalse
+            $model.notes | Should -Not -BeLike '*display name*'
+        }
+    }
 }
 
 Describe 'Run ID and report files' {

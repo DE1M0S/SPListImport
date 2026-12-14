@@ -80,13 +80,16 @@ Uses the same test list. It needs:
 - `ItLookup`'s lookup list with at least one item whose title is unique
   (ignoring case);
 - `SPLISTIMPORT_IT_USER`: the e-mail address of a user who can be picked in
-  the site (the user tests are skipped without it);
+  the site, and whose display name no other person in the tenant has (the
+  user tests are skipped without it);
 - `SPLISTIMPORT_IT_TERM`: the default label (or a path such as
   `Europe > Germany`) of a term of `ItTaxonomy`'s term set that is available
   for tagging and unique (the term test is skipped without it).
 
-It resolves an existing and an unknown user, one lookup value and one term
-in dry-run mode, and checks that the site's users are unchanged afterwards.
+It resolves an existing and an unknown user, the existing user by display
+name (`resolveUserDisplayNames`; it also checks that the people picker's
+display text equals the site user's title), one lookup value and one term in
+dry-run mode, and checks that the site's users are unchanged afterwards.
 
 ## `RecordValidation.Tests.ps1`
 

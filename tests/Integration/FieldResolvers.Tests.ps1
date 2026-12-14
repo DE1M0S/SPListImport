@@ -69,6 +69,36 @@ Describe 'Field resolvers against a real test list' -Skip:(-not $configured) {
         $result.Issues.Code | Should -Be 'user-not-found'
     }
 
+    It 'resolves the display name of SPLISTIMPORT_IT_USER to the same user, with resolveUserDisplayNames' -Skip:(-not $hasUser) {
+        # The picker's DisplayText for the e-mail address is the display name to look up.
+        $body = @{ queryParams = @{ QueryString = $env:SPLISTIMPORT_IT_USER; PrincipalSource = 15; PrincipalType = 1; AllowEmailAddresses = $false; AllowMultipleEntities = $false; MaximumEntitySuggestions = 10 } }
+        $response = Invoke-PnPSPRestMethod -Method Post -Connection $connection -Content $body `
+            -Url '/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser'
+        $payload = if ($response.value) { $response.value } else { $response }
+        $entity = if ($payload -is [string]) { $payload | ConvertFrom-Json } else { $payload }
+        $entity.IsResolved | Should -BeTrue
+        $displayName = "$($entity.DisplayText)".Trim()
+        $displayName | Should -Not -BeNullOrEmpty
+
+        $byEmail = Resolve-Value $env:SPLISTIMPORT_IT_USER $byName['ItUser']
+        $named = & (Get-Module SPListImport) {
+            param($C) New-ImportConversionSetting -Connection $C.Connection -TimeZone $C.Schema.TimeZone.TimeZoneInfo -ResolveUserDisplayNames $true
+        } $context
+        $byDisplayName = & (Get-Module SPListImport) {
+            param($V, $F, $S) ConvertTo-ImportFieldValue -Value $V -Field $F -Settings $S
+        } $displayName $byName['ItUser'] $named
+
+        @($byDisplayName.Issues | Where-Object Severity -EQ 'Error').Code | Should -BeNullOrEmpty -Because 'the test user needs a display name no other person in the tenant has'
+        $byDisplayName.DisplayNameMatches.Count | Should -Be 1
+        if ($byEmail.Value -is [int]) {
+            $byDisplayName.Value | Should -Be $byEmail.Value
+            # Design risk: the picker's DisplayText must equal the site user's Title.
+            "$((Get-PnPUser -Identity $byEmail.Value -Connection $connection).Title)".Trim() | Should -Be $displayName
+        } else {
+            $byDisplayName.Value.LoginName | Should -Be $byEmail.Value.LoginName
+        }
+    }
+
     It 'resolves a value of the lookup list to its item ID' {
         $field = $byName['ItLookup']
         $items = @(Get-PnPListItem -List ([guid] $field.LookupList) -Fields 'ID', 'Title' -PageSize 500 -Connection $connection)

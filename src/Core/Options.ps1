@@ -38,6 +38,7 @@ $script:ImportOptionMap = [ordered]@{
     WriteMode             = 'options.writeMode'
     KeyFields             = 'options.keyFields'
     SuggestionThreshold   = 'options.suggestionThreshold'
+    ResolveUserDisplayNames = 'options.resolveUserDisplayNames'
     ReportRetentionDays   = 'options.reportRetentionDays'
     ReportRetentionRuns   = 'options.reportRetentionRuns'
 
@@ -107,6 +108,7 @@ function Get-ImportOptionDefault {
             writeMode            = 'insert'  # insert | update | upsert (item-update)
             keyFields            = @()       # needed by update and upsert
             suggestionThreshold  = 75     # percent, 50-100 (mapping-assistance)
+            resolveUserDisplayNames = $false  # opt-in (user-display-name-resolution)
             reportRetentionDays  = $null  # no retention unless set (report-retention)
             reportRetentionRuns  = $null
         }

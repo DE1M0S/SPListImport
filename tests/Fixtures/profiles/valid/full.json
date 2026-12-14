@@ -27,6 +27,7 @@
     "writeMode": "upsert",
     "keyFields": ["Code", "Year"],
     "suggestionThreshold": 85,
+    "resolveUserDisplayNames": true,
     "reportRetentionDays": 90,
     "reportRetentionRuns": 30
   }

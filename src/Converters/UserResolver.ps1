@@ -2,7 +2,9 @@
 #
 # Accepted values: e-mail addresses, user principal names and claims login
 # names; SharePoint group names where the field allows groups. Display names
-# are rejected because they are ambiguous.
+# are rejected because they can be ambiguous, unless the option
+# resolveUserDisplayNames is on (user-display-name-resolution): then a name
+# must match exactly one person among the site users and the directory.
 #
 #   1. Site users (Get-PnPUser, loaded once per run), matched on e-mail,
 #      login name and the account part of the login name (the UPN).
@@ -15,6 +17,7 @@
 
 $script:UserEmailPattern = '^[^@\s|]+@[^@\s|]+\.[^@\s|]+$'
 $script:ClaimsLoginPattern = '^[ic]:0[^|]*\|[^|]*\|\S'
+$script:PersonLoginPrefix = 'i:0#.f|membership|*'
 $script:PeoplePickerUrl = '/_api/SP.UI.ApplicationPages.ClientPeoplePickerWebServiceInterface.clientPeoplePickerResolveUser'
 
 function Get-ImportLoginAccount {
@@ -40,6 +43,7 @@ function Add-ImportPrincipalIndexEntry {
 
 function Get-ImportSiteUserIndex {
     # identifier (e-mail, login name, account) -> site users; loaded once per run.
+    # The same pass builds SiteUsersByTitle (Get-ImportSiteUserTitleIndex).
     [CmdletBinding()]
     param([Parameter(Mandatory)] $Settings)
     $index = Get-ImportResolverData -Settings $Settings -Name 'SiteUsers'
@@ -47,15 +51,30 @@ function Get-ImportSiteUserIndex {
 
     $connection = Get-ImportResolverConnectionArgument -Settings $Settings
     $index = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $byTitle = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($user in @(Get-PnPUser @connection)) {
         $loginName = Get-ImportLoadedValue $user 'LoginName'
         $principal = [pscustomobject]@{ Id = [int] (Get-ImportLoadedValue $user 'Id'); LoginName = $loginName }
         foreach ($key in (Get-ImportLoadedValue $user 'Email'), $loginName, (Get-ImportLoginAccount $loginName)) {
             Add-ImportPrincipalIndexEntry -Index $index -Key $key -Principal $principal
         }
+        # Display names of persons only: no groups, no system accounts.
+        if ($loginName -like $script:PersonLoginPrefix) {
+            $title = "$(Get-ImportLoadedValue $user 'Title')".Trim()
+            Add-ImportPrincipalIndexEntry -Index $byTitle -Key $title -Principal $principal
+        }
     }
+    Set-ImportResolverData -Settings $Settings -Name 'SiteUsersByTitle' -Data $byTitle
     Set-ImportResolverData -Settings $Settings -Name 'SiteUsers' -Data $index
     , $index
+}
+
+function Get-ImportSiteUserTitleIndex {
+    # display name -> site users who are persons; built with Get-ImportSiteUserIndex.
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Settings)
+    $null = Get-ImportSiteUserIndex -Settings $Settings
+    , (Get-ImportResolverData -Settings $Settings -Name 'SiteUsersByTitle')
 }
 
 function Get-ImportSiteGroupIndex {
@@ -100,15 +119,23 @@ function Invoke-ImportPeoplePicker {
     <#
     .SYNOPSIS
         Asks SharePoint's people picker for one identifier (read-only).
-        Returns the login names of the exactly matching principals.
+        Returns the login names of the exactly matching principals. With
+        -DisplayName, the identifier is a display name: only users count,
+        and only those whose DisplayText equals it.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)] [string] $Identifier, [Parameter(Mandatory)] $Field, [Parameter(Mandatory)] $Settings)
+    param(
+        [Parameter(Mandatory)] [string] $Identifier,
+        [Parameter(Mandatory)] $Field,
+        [Parameter(Mandatory)] $Settings,
+        [switch] $DisplayName
+    )
 
     $connection = Get-ImportResolverConnectionArgument -Settings $Settings
     # PrincipalType: 1 = users, 4 = security groups. PrincipalSource 15 = all.
-    $principalType = if ($Field.UserSelectionMode -eq 'PeopleAndGroups') { 5 } else { 1 }
+    # Display names look for users only: group names are handled before.
+    $principalType = if ($Field.UserSelectionMode -eq 'PeopleAndGroups' -and -not $DisplayName) { 5 } else { 1 }
     $body = @{
         queryParams = @{
             QueryString              = $Identifier
@@ -126,14 +153,24 @@ function Invoke-ImportPeoplePicker {
 
     # Only exact matches count: the picker also suggests similar principals.
     $account = Get-ImportLoginAccount $Identifier
-    $isMatch = {
-        param($Candidate)
-        $key = Get-ObjectPropertyValue $Candidate 'Key'
-        $email = Get-ObjectPropertyValue (Get-ObjectPropertyValue $Candidate 'EntityData') 'Email'
-        $key -and ($key -eq $Identifier -or (Get-ImportLoginAccount $key) -eq $account -or $email -eq $account)
+    $isMatch = if ($DisplayName) {
+        # The picker also resolves prefixes, so the resolved entity is checked too.
+        {
+            param($Candidate)
+            $key = Get-ObjectPropertyValue $Candidate 'Key'
+            $key -and "$(Get-ObjectPropertyValue $Candidate 'DisplayText')".Trim() -eq $Identifier.Trim()
+        }
+    } else {
+        {
+            param($Candidate)
+            $key = Get-ObjectPropertyValue $Candidate 'Key'
+            $email = Get-ObjectPropertyValue (Get-ObjectPropertyValue $Candidate 'EntityData') 'Email'
+            $key -and ($key -eq $Identifier -or (Get-ImportLoginAccount $key) -eq $account -or $email -eq $account)
+        }
     }
     if (Get-ObjectPropertyValue $entity 'IsResolved') {
-        return [string] (Get-ObjectPropertyValue $entity 'Key')
+        if (-not $DisplayName -or (& $isMatch $entity)) { return [string] (Get-ObjectPropertyValue $entity 'Key') }
+        return
     }
     foreach ($candidate in @(Get-ObjectPropertyValue $entity 'MultipleMatches')) {
         if ($null -ne $candidate -and (& $isMatch $candidate)) { [string] (Get-ObjectPropertyValue $candidate 'Key') }
@@ -163,6 +200,10 @@ function Resolve-ImportUserValue {
     foreach ($value in $Values) {
         $text = (ConvertTo-ImportInvariantText $value).Trim()
         $isIdentifier = $text -match $script:UserEmailPattern -or $text -match $script:ClaimsLoginPattern
+        $siteUsers = $null
+        $principals = @()
+        $isPending = $false
+        $matchedBy = $null
 
         if (-not $isIdentifier) {
             $group = $null
@@ -175,30 +216,51 @@ function Resolve-ImportUserValue {
                 }
                 continue
             }
-            $accepted = if ($allowsGroups) { 'an e-mail address, user principal name, claims login name or the name of a site group' }
-            else { 'an e-mail address, user principal name or claims login name' }
-            New-ImportResolution -Code 'user-identifier-invalid' `
-                -Message "The value for the person field '$name' is not $accepted. Display names are not accepted."
-            continue
-        }
-
-        $siteUsers = Get-ImportSiteUserIndex -Settings $Settings
-        $found = $null
-        $principals = @(if ($siteUsers.TryGetValue($text, [ref] $found)) { $found })
-        $isPending = $false
-        if ($principals.Count -eq 0) {
-            $logins = @(Invoke-ImportPeoplePicker -Identifier $text -Field $Field -Settings $Settings | Select-Object -Unique)
-            if ($logins.Count -gt 1) {
-                New-ImportResolution -Code 'user-ambiguous' -Message "The user value for the field '$name' matches $($logins.Count) users."
+            if (-not $Settings.ResolveUserDisplayNames) {
+                $accepted = if ($allowsGroups) { 'an e-mail address, user principal name, claims login name or the name of a site group' }
+                else { 'an e-mail address, user principal name or claims login name' }
+                New-ImportResolution -Code 'user-identifier-invalid' `
+                    -Message "The value for the person field '$name' is not $accepted. Display names are not accepted (see the option resolveUserDisplayNames)."
                 continue
             }
-            if ($logins.Count -eq 1) {
+
+            # Display name (D3): the union of the site users and the directory,
+            # by account. The directory is asked even after a unique site
+            # match, because a namesake there makes the name ambiguous.
+            $matchedBy = 'DisplayName'
+            $siteUsers = Get-ImportSiteUserIndex -Settings $Settings
+            $persons = [ordered]@{}
+            $found = $null
+            if ((Get-ImportSiteUserTitleIndex -Settings $Settings).TryGetValue($text, [ref] $found)) {
+                foreach ($principal in $found) { $persons[(Get-ImportLoginAccount $principal.LoginName)] = $principal }
+            }
+            foreach ($login in @(Invoke-ImportPeoplePicker -Identifier $text -Field $Field -Settings $Settings -DisplayName)) {
+                $account = Get-ImportLoginAccount $login
+                if ($persons.Contains($account)) { continue }
                 $known = $null
-                if ($siteUsers.TryGetValue($logins[0], [ref] $known) -and $known.Count -eq 1) {
-                    $principals = @($known[0])
-                } else {
-                    $principals = @([pscustomobject]@{ Id = $null; LoginName = $logins[0] })
-                    $isPending = $true
+                $persons[$account] = if ($siteUsers.TryGetValue($login, [ref] $known) -and $known.Count -eq 1) { $known[0] }
+                else { [pscustomobject]@{ Id = $null; LoginName = $login } }
+            }
+            $principals = @($persons.Values)
+            $isPending = $principals.Count -eq 1 -and $null -eq $principals[0].Id
+        } else {
+            $siteUsers = Get-ImportSiteUserIndex -Settings $Settings
+            $found = $null
+            $principals = @(if ($siteUsers.TryGetValue($text, [ref] $found)) { $found })
+            if ($principals.Count -eq 0) {
+                $logins = @(Invoke-ImportPeoplePicker -Identifier $text -Field $Field -Settings $Settings | Select-Object -Unique)
+                if ($logins.Count -gt 1) {
+                    New-ImportResolution -Code 'user-ambiguous' -Message "The user value for the field '$name' matches $($logins.Count) users."
+                    continue
+                }
+                if ($logins.Count -eq 1) {
+                    $known = $null
+                    if ($siteUsers.TryGetValue($logins[0], [ref] $known) -and $known.Count -eq 1) {
+                        $principals = @($known[0])
+                    } else {
+                        $principals = @([pscustomobject]@{ Id = $null; LoginName = $logins[0] })
+                        $isPending = $true
+                    }
                 }
             }
         }
@@ -212,10 +274,10 @@ function Resolve-ImportUserValue {
                 -Message "The user is not a member of the SharePoint group that the field '$name' restricts selection to."
         } elseif ($isPending) {
             $pending = [pscustomobject]@{ PSTypeName = 'SPListImport.PendingUser'; LoginName = $principals[0].LoginName }
-            New-ImportResolution -Value $pending -Severity Warning -Code 'user-will-be-added' `
+            New-ImportResolution -Value $pending -Severity Warning -Code 'user-will-be-added' -MatchedBy $matchedBy `
                 -Message "The user for the field '$name' is not yet a member of the site. A real import adds the user to the site before writing; a dry run does not."
         } else {
-            New-ImportResolution -Value $principals[0].Id
+            New-ImportResolution -Value $principals[0].Id -MatchedBy $matchedBy
         }
     }
 }

@@ -116,6 +116,15 @@ function Import-SPListData {
         suggested for an unmapped source column. Default: 75. Suggestions are
         never applied without confirmation.
 
+    .PARAMETER ResolveUserDisplayNames
+        Accepts display names (for example 'Adele Vance') in person fields,
+        as a SharePoint export writes them. A name resolves only if exactly
+        one person has exactly this display name among the site users and in
+        the tenant directory; several people with the name cause
+        user-ambiguous. The report notes how many values were matched by
+        name. Default: off (display names cause user-identifier-invalid).
+        -ResolveUserDisplayNames:$false turns off a profile's setting.
+
     .PARAMETER ContinueOnError
         Whether a failed record or batch lets the run continue. Default: $true.
 
@@ -326,6 +335,8 @@ function Import-SPListData {
         [ValidateScript({ $_ -ge 50 -and $_ -le 100 },
             ErrorMessage = 'The suggestion threshold must be from 50 to 100 (percent); {0} is outside this range.')]
         [int] $SuggestionThreshold,
+
+        [switch] $ResolveUserDisplayNames,
 
         # Run options
         [switch] $Execute,
