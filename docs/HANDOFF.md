@@ -31,6 +31,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 40): Term set lookup diagnostics
+
+- **Done:** first real-tenant run by the user hit `TermSetUnavailable`
+  (server-side index error). The term set lookup now goes direct by ID,
+  falls back to a per-group search that skips unreadable groups, and names
+  every failed step (`-Verbose` for full exceptions). Details in
+  SESSION_LOG part 40.
+- **State of the tree:** `fix/term-set-lookup` (PR #48), rebased onto
+  `main` after PR #47 (part 39, GUI proposals) was merged. The user merges.
+- **Next session should:** get the user's `-Verbose` rerun output and
+  confirm the cause. Then apply `add-import-result-details` (part 39).
+
 ### 2026-12-14 (part 39): Result details and GUI proposed
 
 - **Done:** after an explore session on the Phase 4 GUI, proposed

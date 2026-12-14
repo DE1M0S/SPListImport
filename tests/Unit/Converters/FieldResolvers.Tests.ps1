@@ -141,6 +141,16 @@ BeforeAll {
             [pscustomobject]@{ Id = [guid] '5c1a2b3d-3333-4a6b-8c7d-000000000003'; Name = 'Site'; TermSets = @([pscustomobject]@{ Id = [guid] '5c1a2b3d-9999-4a6b-8c7d-000000000009' }) }
             [pscustomobject]@{ Id = [guid] '5c1a2b3d-4444-4a6b-8c7d-000000000004'; Name = 'Corporate'; TermSets = @([pscustomobject]@{ Id = [guid] $script:termSetId }) }
         }
+        Mock -ModuleName SPListImport Get-PnPTermSet {
+            switch ("$($TermGroup.Id)") {
+                '5c1a2b3d-3333-4a6b-8c7d-000000000003' { [pscustomobject]@{ Id = [guid] '5c1a2b3d-9999-4a6b-8c7d-000000000009' } }
+                '5c1a2b3d-4444-4a6b-8c7d-000000000004' { [pscustomobject]@{ Id = [guid] $script:termSetId } }
+            }
+        }
+        # Direct lookup by term set ID (CSOM, wrapped): finds the known term set.
+        Mock -ModuleName SPListImport Get-ImportTermSetGroupId {
+            if ($Field.TermSetId -eq $script:termSetId) { [guid] '5c1a2b3d-4444-4a6b-8c7d-000000000004' }
+        }
         Mock -ModuleName SPListImport Get-PnPTerm { $script:TermTree }
 
         # Write cmdlets resolvers must never call.
@@ -575,6 +585,58 @@ Describe 'Taxonomy resolver' {
         It 'stops the run when the term set is not in the term store' {
             $missing = New-Field TaxonomyFieldType @{ InternalName = 'Topic'; TermSetId = '5c1a2b3d-8888-4a6b-8c7d-000000000008'; TermStoreId = $termStoreId; AnchorId = $null }
             { Convert-Value 'x' $missing } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable'
+        }
+
+        It 'finds the term set by ID without listing the term groups' {
+            $null = Convert-Value 'Germany' $taxonomy
+            Should -Invoke -ModuleName SPListImport Get-PnPTermGroup -Times 0 -Exactly
+        }
+
+        It 'falls back to the term groups when the direct lookup fails' {
+            Mock -ModuleName SPListImport Get-ImportTermSetGroupId { throw [System.ArgumentOutOfRangeException]::new('index') }
+            (Convert-Value 'Germany' $taxonomy).Value | Should -Be '00000000-0000-0000-0000-0000000000d1'
+            Should -Invoke -ModuleName SPListImport Get-PnPTerm -Times 1 -Exactly -ParameterFilter { "$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004' }
+        }
+
+        It 'skips a term group whose term sets cannot be read' {
+            Mock -ModuleName SPListImport Get-ImportTermSetGroupId { $null }
+            Mock -ModuleName SPListImport Get-PnPTermSet {
+                if ("$($TermGroup.Id)" -eq '5c1a2b3d-3333-4a6b-8c7d-000000000003') { throw [System.ArgumentOutOfRangeException]::new('index') }
+                [pscustomobject]@{ Id = [guid] $script:termSetId }
+            }
+            (Convert-Value 'Germany' $taxonomy).Value | Should -Be '00000000-0000-0000-0000-0000000000d1'
+        }
+
+        It 'names every failed lookup step when the term set cannot be read' {
+            Mock -ModuleName SPListImport Get-ImportTermSetGroupId { throw [System.ArgumentOutOfRangeException]::new('index') }
+            Mock -ModuleName SPListImport Get-PnPTermGroup { throw [System.InvalidOperationException]::new('Groups unavailable.') }
+            $err = { Convert-Value 'x' $taxonomy } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
+            $err.CategoryInfo.Category | Should -Be 'ReadError'
+            $err.Exception.Message | Should -BeLike "*direct lookup by ID failed: ArgumentOutOfRangeException*"
+            $err.Exception.Message | Should -BeLike '*listing the term groups failed: InvalidOperationException: Groups unavailable.*'
+            $err.Exception.Message | Should -BeLike "*term set $termSetId*-Verbose*"
+        }
+
+        It 'names a skipped term group when the term set is in none of the readable ones' {
+            Mock -ModuleName SPListImport Get-ImportTermSetGroupId { $null }
+            Mock -ModuleName SPListImport Get-PnPTermSet {
+                if ("$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004') { throw [System.ArgumentOutOfRangeException]::new('index') }
+            }
+            $err = { Convert-Value 'x' $taxonomy } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
+            $err.Exception.Message | Should -BeLike "*the group 'Corporate' (5c1a2b3d-4444-4a6b-8c7d-000000000004) cannot be read: ArgumentOutOfRangeException*"
+        }
+
+        It 'reports a missing term set as not found, not as a read error' {
+            $missing = New-Field TaxonomyFieldType @{ InternalName = 'Topic'; TermSetId = '5c1a2b3d-8888-4a6b-8c7d-000000000008'; TermStoreId = $termStoreId; AnchorId = $null }
+            $err = { Convert-Value 'x' $missing } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
+            $err.CategoryInfo.Category | Should -Be 'ObjectNotFound'
+            $err.Exception.Message | Should -BeLike '*was not found in the term store*'
+        }
+
+        It 'names the term group when loading the terms fails' {
+            Mock -ModuleName SPListImport Get-PnPTerm { throw [System.UnauthorizedAccessException]::new('Access denied.') }
+            $err = { Convert-Value 'x' $taxonomy } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
+            $err.Exception.Message | Should -BeLike '*term group 5c1a2b3d-4444-4a6b-8c7d-000000000004*UnauthorizedAccessException: Access denied.*'
         }
     }
 

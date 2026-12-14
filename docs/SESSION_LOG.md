@@ -7,6 +7,52 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 40): term set lookup diagnostics
+
+### Done
+
+- The user ran the tool on Windows against their tenant for the first time
+  (screenshot). Expected behavior seen: the encoding hint, the
+  `ClientIdRequired` hint, warnings for read-only targets. An `.xlsx` that
+  "cannot be read as an XLSX workbook" was probably open in Excel or not
+  really XLSX (not investigated).
+- Bug: the dry run stopped with `TermSetUnavailable` ("Specified argument was
+  out of the range of valid values. Parameter name: index"). The message
+  format is .NET Framework, so it comes from the server. Suspected cause: the
+  lookup enumerated all term groups with their term sets in one call.
+- I first sent the user manual diagnostic commands. The user asked to build
+  the diagnosis into the code instead. On `fix/term-set-lookup`:
+  - `Get-ImportTermSetGroupId`: direct CSOM lookup by term set ID (default
+    site collection term store when the field names none);
+  - `Find-ImportTermSetGroupId`: fallback, one `Get-PnPTermSet -TermGroup`
+    per group, unreadable groups skipped and noted;
+  - `Get-ImportTermSetTerm`: the error names the IDs and every failed step;
+    `ReadError` when something threw, `ObjectNotFound` when the term set is
+    simply missing; `Get-PnPTerm` failures are now caught and named too;
+    `-Verbose` logs each step with `Exception.ToString()`.
+  - Checked against PnP.PowerShell 3.5.0: `Get-PnPTermSet` needs only
+    `-TermGroup` and lists all term sets without `-Identity`;
+    `Get-PnPTaxonomySession` takes `-Connection`.
+- Docs: `docs/resolvers.md` (lookup order, error example), README
+  troubleshooting row.
+- User question answered: after `git pull`, reload the module
+  (`Import-Module ...\SPListImport.psd1 -Force`, or a new pwsh window).
+- Part 39 (GUI proposals, PR #47) was merged while this branch was open;
+  the session docs conflicted and were resolved by a rebase (both entries
+  kept, newest first).
+
+### Checks run
+
+- `tests/Unit/Converters/FieldResolvers.Tests.ps1`: 85 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1022 passed, 0 failed.
+
+### Open / deferred
+
+- The user reruns the dry run with `-Verbose` and the new code to confirm
+  which step fails on their tenant. Not verified against a real tenant yet.
+
+---
+
 ## 2026-12-14 (part 39): result details and GUI proposed
 
 ### Done
