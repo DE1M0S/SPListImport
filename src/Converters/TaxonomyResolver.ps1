@@ -46,36 +46,138 @@ function Add-ImportTermRecord {
     }
 }
 
+function Format-ImportTermStoreException {
+    # One line for a run error: the innermost exception's type and message.
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [System.Exception] $Exception)
+    $base = $Exception.GetBaseException()
+    "$($base.GetType().Name): $($base.Message)"
+}
+
+function Get-ImportTermSetGroupId {
+    <#
+    .SYNOPSIS
+        Direct lookup (CSOM): the term set by its ID in the field's term
+        store (the default site collection term store when the field names
+        none). Returns the ID of the term set's group, or $null when the term
+        store has no such term set. Throws when the term store cannot be read.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)] $Field, [Parameter(Mandatory)] [hashtable] $Connection)
+    $session = Get-PnPTaxonomySession @Connection
+    $context = $session.Context
+    $termStore = if ($Field.TermStoreId) { $session.TermStores.GetById([guid] $Field.TermStoreId) } else { $session.GetDefaultSiteCollectionTermStore() }
+    $termSet = $termStore.GetTermSet([guid] $Field.TermSetId)
+    $context.Load($termSet)
+    $context.ExecuteQuery()
+    if ($termSet.ServerObjectIsNull) { return $null }
+    $group = $termSet.Group
+    $context.Load($group)
+    $context.ExecuteQuery()
+    [guid] "$($group.Id)"
+}
+
+function Find-ImportTermSetGroupId {
+    <#
+    .SYNOPSIS
+        Fallback: searches the term groups one at a time for the term set. A
+        group whose term sets cannot be read is skipped and noted in
+        -Problem, so one broken group does not hide the term set. Returns the
+        group ID or $null. Throws when the groups cannot be listed.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] $Field,
+        [Parameter(Mandatory)] [hashtable] $Store,
+        [Parameter(Mandatory)] [hashtable] $Connection,
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [System.Collections.Generic.List[string]] $Problem
+    )
+    $name = $Field.InternalName
+    $groups = @(Get-PnPTermGroup @Store @Connection | Where-Object { $null -ne $_ })
+    Write-Verbose "Managed metadata field '$name': $($groups.Count) term group(s) to search."
+    foreach ($group in $groups) {
+        $groupId = "$(Get-ImportLoadedValue $group 'Id')"
+        $groupName = Get-ImportLoadedValue $group 'Name'
+        try {
+            $sets = @(Get-PnPTermSet -TermGroup ([guid] $groupId) @Store @Connection)
+        } catch {
+            $Problem.Add("the term sets of the group '$groupName' ($groupId) cannot be read: $(Format-ImportTermStoreException $_.Exception)")
+            Write-Verbose "Managed metadata field '$name': term group '$groupName' ($groupId) skipped: $($_.Exception.ToString())"
+            continue
+        }
+        if ($sets | Where-Object { $null -ne $_ -and "$(Get-ImportLoadedValue $_ 'Id')" -eq $Field.TermSetId }) {
+            Write-Verbose "Managed metadata field '$name': term set found in the group '$groupName' ($groupId)."
+            return [guid] $groupId
+        }
+    }
+    $null
+}
+
 function Get-ImportTermSetTerm {
     <#
     .SYNOPSIS
         Reads all terms of the field's term set (read-only cmdlets) as flat
-        term records. Stops the run when the term set cannot be read.
+        term records. Stops the run when the term set cannot be read; the
+        error names every lookup step that failed, and -Verbose shows the
+        full exceptions.
     #>
     [CmdletBinding()]
     param([Parameter(Mandatory)] $Field, [Parameter(Mandatory)] $Settings)
     $connection = Get-ImportResolverConnectionArgument -Settings $Settings
     $name = $Field.InternalName
     $store = if ($Field.TermStoreId) { @{ TermStore = [guid] $Field.TermStoreId } } else { @{} }
-
-    $group = $null
-    try {
-        foreach ($candidate in @(Get-PnPTermGroup -Includes TermSets @store @connection)) {
-            $sets = @(Get-ImportLoadedValue $candidate 'TermSets')
-            if ($sets | Where-Object { $null -ne $_ -and "$(Get-ImportLoadedValue $_ 'Id')" -eq $Field.TermSetId }) { $group = $candidate; break }
-        }
-    } catch {
-        throw (New-ImportError -Name 'TermSetUnavailable' -Category PermissionDenied -TargetObject $name -InnerException $_.Exception `
-                -Message "The term store for the managed metadata field '$name' cannot be read: $($_.Exception.Message)")
-    }
-    if (-not $Field.TermSetId -or -not $group) {
+    $where = "term store $(if ($Field.TermStoreId) { $Field.TermStoreId } else { '(default)' }), term set $(if ($Field.TermSetId) { $Field.TermSetId } else { '(none)' })"
+    if (-not $Field.TermSetId) {
         throw (New-ImportError -Name 'TermSetUnavailable' -Category ObjectNotFound -TargetObject $name `
-                -Message "The term set of the managed metadata field '$name' was not found in the term store.")
+                -Message "The managed metadata field '$name' names no term set.")
     }
 
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $failed = $false
+    $groupId = $null
+    Write-Verbose "Managed metadata field '$name': looking up the term set by ID ($where)."
+    try {
+        $groupId = Get-ImportTermSetGroupId -Field $Field -Connection $connection
+        if (-not $groupId) { $problems.Add('the direct lookup by ID found no such term set') }
+    } catch {
+        $failed = $true
+        $problems.Add("the direct lookup by ID failed: $(Format-ImportTermStoreException $_.Exception)")
+        Write-Verbose "Managed metadata field '$name': direct lookup failed: $($_.Exception.ToString())"
+    }
+    if (-not $groupId) {
+        Write-Verbose "Managed metadata field '$name': searching the term groups."
+        $before = $problems.Count
+        try {
+            $groupId = Find-ImportTermSetGroupId -Field $Field -Store $store -Connection $connection -Problem $problems
+            if ($problems.Count -gt $before) { $failed = $true }
+            if (-not $groupId) { $problems.Add('no readable term group contains the term set') }
+        } catch {
+            $failed = $true
+            $problems.Add("listing the term groups failed: $(Format-ImportTermStoreException $_.Exception)")
+            Write-Verbose "Managed metadata field '$name': listing the term groups failed: $($_.Exception.ToString())"
+        }
+    }
+    if (-not $groupId) {
+        $message = if ($failed) {
+            "The term set of the managed metadata field '$name' cannot be read ($where): $($problems -join '; '). Run with -Verbose for the full exceptions."
+        } else {
+            "The term set of the managed metadata field '$name' was not found in the term store ($where)."
+        }
+        $category = if ($failed) { 'ReadError' } else { 'ObjectNotFound' }
+        throw (New-ImportError -Name 'TermSetUnavailable' -Category $category -TargetObject $name -Message $message)
+    }
+
+    Write-Verbose "Managed metadata field '$name': loading the terms of the term set."
+    try {
+        $terms = Get-PnPTerm -TermSet ([guid] $Field.TermSetId) -TermGroup $groupId -IncludeChildTerms -IncludeDeprecated `
+            -Includes 'Labels', 'IsDeprecated', 'IsAvailableForTagging' @store @connection
+    } catch {
+        Write-Verbose "Managed metadata field '$name': loading the terms failed: $($_.Exception.ToString())"
+        throw (New-ImportError -Name 'TermSetUnavailable' -Category ReadError -TargetObject $name -InnerException $_.Exception `
+                -Message "The terms of the managed metadata field '$name' cannot be read ($where, term group $groupId): $(Format-ImportTermStoreException $_.Exception). Run with -Verbose for the full exception.")
+    }
     $records = [System.Collections.Generic.List[object]]::new()
-    $terms = Get-PnPTerm -TermSet ([guid] $Field.TermSetId) -TermGroup ([guid] "$(Get-ImportLoadedValue $group 'Id')") -IncludeChildTerms -IncludeDeprecated `
-        -Includes 'Labels', 'IsDeprecated', 'IsAvailableForTagging' @store @connection
     foreach ($term in @($terms)) {
         if ($null -ne $term) { Add-ImportTermRecord -Term $term -Parent @() -Records $records }
     }

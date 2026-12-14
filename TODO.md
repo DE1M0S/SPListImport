@@ -125,6 +125,22 @@ None open.
 
 ## Done
 
+- [x] **2026-12-14: Fixed the term set lookup for managed metadata fields**
+      (`[todo-only]`, bug fix; branch `fix/term-set-lookup`). First run
+      against a real tenant (user, Windows): the dry run stopped with
+      `TermSetUnavailable` "Specified argument was out of the range of valid
+      values. Parameter name: index" (a server-side .NET Framework message).
+      Cause, not yet confirmed: the lookup loaded `Get-PnPTermGroup
+      -Includes TermSets` for **all** term groups, so one unreadable group
+      stopped the run. Now: (1) direct CSOM lookup `TermStore.GetTermSet(id)`
+      and its group; (2) fallback: list the groups and read each group's term
+      sets with `Get-PnPTermSet`, skipping unreadable groups; (3) the error
+      names the term store and term set IDs and every failed step (exception
+      type and message, category `ReadError` vs `ObjectNotFound`), and
+      `-Verbose` logs each step with the full exception. 7 new unit tests;
+      Pester 1015 → 1022. The direct CSOM path is mocked in unit tests and has
+      to be confirmed by the user's rerun (`-Verbose`).
+
 - [x] **2026-12-14: Proposed `add-import-result-details` and `add-gui`**
       (`[spec]`) after an explore session on the Phase 4 GUI. User decisions:
       audience is admins who already use PowerShell, and power users;

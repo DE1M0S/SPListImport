@@ -523,6 +523,7 @@ purpose is re-importing and undoing updates. Keep reports private if your data i
 | `SPListImport.DelimiterAmbiguous` | the CSV header contains both `,` and `;`: pass `-Delimiter` |
 | `SPListImport.ResumeSourceChanged` | the file changed since the run you resume from: import the corrected rows from its `<runId>.failed.csv` instead ([resume](docs/resume.md)) |
 | `SPListImport.InteractiveHostRequired` | `-InteractiveMapping` needs a person at the console: run it interactively, or map with `-Mapping` or a profile |
+| `SPListImport.TermSetUnavailable` | the term set of a managed metadata field cannot be read: the message names each failed lookup step; run again with `-Verbose` for the full exceptions, or leave the column out with `-Mapping @{ '<column>' = $null }` |
 | `SPListImport.SourceEncodingInvalid` | the file is not UTF-8: pass `-Encoding windows-1252` (or the right encoding) |
 | A column is `unmapped` | no field matches its name: map it with `-Mapping`, or ignore it |
 | `user-identifier-invalid` | a person was given by display name: use the e-mail address |
