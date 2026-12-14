@@ -108,7 +108,7 @@ Every record is located the way you find it in the file:
 | `SPListImport.TextFileNotTabDelimited` | a `.txt` header line has `,` or `;` but no tab; use `-Format csv` or `-Delimiter` ([`.txt` files](#txt-files)) |
 | `SPListImport.SourceEncodingInvalid` | the file is not valid UTF-8; set `-Encoding` (for example `windows-1252`) |
 | `SPListImport.EncodingNotSupported` | unknown `-Encoding` name |
-| `SPListImport.SourceUnreadable` | the `.xlsx` file is not a valid workbook |
+| `SPListImport.SourceUnreadable` | the `.xlsx` file is not a valid workbook. The message says why: an encrypted workbook (password, sensitivity label, rights management), an Excel 97-2003 `.xls`, an HTML or XML file (for example a saved SharePoint web query), or a damaged or Strict Open XML package; `-Verbose` shows the full exception |
 
 The source file is opened read-only and is never changed or locked against
 other readers.
