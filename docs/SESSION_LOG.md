@@ -7,6 +7,48 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 47): SharePoint export values implemented
+
+### Done
+
+- PR #54 (proposal) merged by the user. Nothing archivable (the change
+  waits for `add-field-resolvers`).
+- Applied `add-sharepoint-export-values` on `feat/sharepoint-export-values`,
+  all 8 tasks:
+  - Option wired like `resolveUserDisplayNames`: profile schema, option
+    path and default, `-SharePointExportValues` switch with help,
+    `New-ImportConversionSetting -SharePointExportValues`, conversion stage,
+    report option allowlist. Fixtures: valid `full.json`, invalid
+    `sharepoint-export-values-text.json`.
+  - `ConvertFrom-ImportExportNotation` (ValueConversion.ps1) returns the
+    list of labels for Lookup/LookupMulti `Label;#ID` strings and the value
+    unchanged otherwise (returns with `, $Value` so lists survive the
+    pipeline). Called after the PSObject unwrap in `ConvertTo-ImportFieldValue`
+    and `Initialize-ImportResolution`.
+  - `Get-ImportValueItem` uses `;#` as delimiter when the option is on and
+    the string contains it.
+  - `ConvertTo-TextFieldValue` trims Text strings and warns `text-trimmed`;
+    non-string values (typed cells) are untouched; Note unchanged.
+  - The flag is read through `Test-ImportSharePointExportValue`
+    (`Get-ObjectPropertyValue`), because the module runs under
+    `Set-StrictMode -Version 3.0` and tests build settings objects without it.
+  - Docs: conversion.md, resolvers.md (new section "SharePoint export
+    notation (opt-in)"), profiles.md option row, README (first-import hint,
+    two troubleshooting rows).
+
+### Checks run
+
+- Unit tests: 1089 passed, 0 failed (25 new).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+
+### Open / deferred
+
+- Archive after `add-field-resolvers`. Suggest the user reruns the dry run
+  with `-ResolveUserDisplayNames -SharePointExportValues`. Data questions
+  remain (`global` term, choices `Excel` / `tbd`, PR cycle `6`).
+
+---
+
 ## 2026-12-14 (part 46): SharePoint export values proposed
 
 ### Done

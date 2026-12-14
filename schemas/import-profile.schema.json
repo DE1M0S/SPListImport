@@ -157,6 +157,10 @@
           "description": "Resolve person values given as display names: exact match among the site users and in the tenant directory; a name that matches several people is an error. Default: false.",
           "type": "boolean"
         },
+        "sharePointExportValues": {
+          "description": "Accept values as a SharePoint list export writes them: lookup values 'Label;#ID' become their labels (the source IDs are ignored), ';#' separates the items of multi-value fields, and line breaks and spaces at the ends of single-line text are removed with a warning. Default: false.",
+          "type": "boolean"
+        },
         "suggestionThreshold": {
           "description": "Minimum similarity in percent for a mapping suggestion, 50-100. Default: 75.",
           "type": "integer",

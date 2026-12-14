@@ -39,6 +39,7 @@ $script:ImportOptionMap = [ordered]@{
     KeyFields             = 'options.keyFields'
     SuggestionThreshold   = 'options.suggestionThreshold'
     ResolveUserDisplayNames = 'options.resolveUserDisplayNames'
+    SharePointExportValues  = 'options.sharePointExportValues'
     ReportRetentionDays   = 'options.reportRetentionDays'
     ReportRetentionRuns   = 'options.reportRetentionRuns'
 
@@ -109,6 +110,7 @@ function Get-ImportOptionDefault {
             keyFields            = @()       # needed by update and upsert
             suggestionThreshold  = 75     # percent, 50-100 (mapping-assistance)
             resolveUserDisplayNames = $false  # opt-in (user-display-name-resolution)
+            sharePointExportValues  = $false  # opt-in (value-conversion "SharePoint export lookup notation")
             reportRetentionDays  = $null  # no retention unless set (report-retention)
             reportRetentionRuns  = $null
         }

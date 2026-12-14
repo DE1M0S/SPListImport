@@ -33,7 +33,11 @@ running the import.
 - **Multi-value fields** (MultiChoice) take a list, or text split at the
   delimiter: `Red; Blue;` gives `Red` and `Blue`. Items are trimmed and empty
   items dropped. A repeated item is kept once, with the warning
-  `duplicate-value-removed`.
+  `duplicate-value-removed`. With `options.sharePointExportValues`
+  (`-SharePointExportValues`), text that contains `;#` is split there
+  instead, as a SharePoint list export writes it: `Red;#Blue` gives `Red`
+  and `Blue`. Without the option it is split at `;` and gives `Red` and
+  `#Blue`.
 - **Unsupported types** (no converter, for example Geolocation or Location)
   are listed in the dry run's field overview. Column mapping never matches
   such a field automatically and stops the run on a manual mapping to one.
@@ -50,6 +54,10 @@ date at midnight as `2024-03-01`, other date-times as
 `2024-03-01T09:30:00`.
 
 - **Text** (single line): a line break is the error `text-line-break`.
+  With `options.sharePointExportValues`, line breaks and spaces at the start
+  or end of a text value are removed first, with the warning `text-trimmed`
+  (an export often ends a value with a line break). A line break inside the
+  text is still `text-line-break`.
 - **Note** (multiple lines): line breaks are kept. In a **rich-text** Note,
   the text is HTML-encoded and line breaks become `<br>`, so `a < b` shows as
   `a < b` and is never read as markup.
@@ -145,6 +153,7 @@ description, the address is shown. The address must be an absolute `http`,
 | `multiple-values-not-allowed` | Error | single-value fields |
 | `duplicate-value-removed` | Warning | multi-value fields |
 | `text-line-break` | Error | Text |
+| `text-trimmed` | Warning | Text (with `sharePointExportValues`) |
 | `number-invalid` | Error | Number, Integer, Currency |
 | `number-not-integer` | Error | Integer |
 | `number-precision-lost` | Warning | Number, Currency |

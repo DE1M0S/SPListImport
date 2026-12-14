@@ -191,6 +191,7 @@ function Initialize-ImportResolution {
             if ($record.Status -eq 'Empty' -or -not $record.Fields.Contains($target.SourceField)) { continue }
             $value = $record.Fields[$target.SourceField]
             if ($value -is [System.Management.Automation.PSObject]) { $value = $value.PSObject.BaseObject }
+            $value = ConvertFrom-ImportExportNotation -Value $value -Field $target.Field -Settings $Settings
             if ($null -eq $value) { continue }
             if ($isMulti) {
                 foreach ($item in (Get-ImportValueItem -Value $value -Field $target.Field -Settings $Settings).Items) { $items.Add($item) }

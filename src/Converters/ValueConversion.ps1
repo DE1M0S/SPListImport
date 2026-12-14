@@ -63,7 +63,8 @@ function New-ImportConversionSetting {
         [AllowNull()] [System.TimeZoneInfo] $TimeZone,
         [AllowNull()] $Connection,
         [AllowNull()] [System.Collections.IDictionary] $LookupKeyFields,
-        [bool] $ResolveUserDisplayNames = $false
+        [bool] $ResolveUserDisplayNames = $false,
+        [bool] $SharePointExportValues = $false
     )
     [pscustomobject]@{
         Culture             = Get-ImportCulture -Name $Culture
@@ -73,6 +74,7 @@ function New-ImportConversionSetting {
         Connection          = $Connection
         LookupKeyFields     = if ($LookupKeyFields) { $LookupKeyFields } else { @{} }
         ResolveUserDisplayNames = $ResolveUserDisplayNames
+        SharePointExportValues = $SharePointExportValues
         Cache               = New-ImportResolverCache
     }
 }
@@ -110,11 +112,48 @@ function ConvertTo-ImportInvariantText {
     [string] $Value
 }
 
+function Test-ImportSharePointExportValue {
+    # Whether the option sharePointExportValues is on (settings built
+    # elsewhere may not have the property).
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)] $Settings)
+    [bool] (Get-ObjectPropertyValue $Settings 'SharePointExportValues')
+}
+
+function ConvertFrom-ImportExportNotation {
+    # The value as a SharePoint list export means it (sharepoint-export-values
+    # design D2): with the option on, a Lookup or LookupMulti string of
+    # 'Label;#ID' pairs becomes the list of its labels; the IDs of the source
+    # list are ignored. Any other value is returned unchanged. Called by both
+    # conversion paths, so that the resolver cache sees the same labels.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)] [AllowNull()] $Value,
+        [Parameter(Mandatory)] $Field,
+        [Parameter(Mandatory)] $Settings
+    )
+    if ($Value -isnot [string] -or $Field.Type -notin 'Lookup', 'LookupMulti' -or
+        -not (Test-ImportSharePointExportValue -Settings $Settings) -or -not $Value.Contains(';#')) {
+        return , $Value
+    }
+    $parts = @($Value.Split(';#') | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -gt 0 })
+    if ($parts.Count -lt 2 -or $parts.Count % 2 -ne 0) { return , $Value }
+    $labels = [System.Collections.Generic.List[object]]::new()
+    for ($i = 0; $i -lt $parts.Count; $i += 2) {
+        if ($parts[$i + 1] -notmatch '^\d+$') { return , $Value }
+        $labels.Add($parts[$i])
+    }
+    , [object[]] $labels.ToArray()
+}
+
 function Get-ImportValueItem {
     # Items of a multi-value input (design D1, spec "Multi-value input"): a
     # list as it is, a string split at the delimiter, any other scalar as a
-    # one-item list. Items are trimmed, empty items dropped, and repeated
-    # items kept once (case-insensitive for text) with a warning.
+    # one-item list. With the option sharePointExportValues on, a string that
+    # contains ';#' is split there instead (sharepoint-export-values D3).
+    # Items are trimmed, empty items dropped, and repeated items kept once
+    # (case-insensitive for text) with a warning.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)] [AllowNull()] $Value,
@@ -122,7 +161,11 @@ function Get-ImportValueItem {
         [Parameter(Mandatory)] $Settings
     )
     $raw = if ($Value -is [System.Collections.IList]) { @($Value) }
-    elseif ($Value -is [string]) { $Value.Split($Settings.MultiValueDelimiter) }
+    elseif ($Value -is [string]) {
+        $delimiter = $Settings.MultiValueDelimiter
+        if ($Value.Contains(';#') -and (Test-ImportSharePointExportValue -Settings $Settings)) { $delimiter = ';#' }
+        $Value.Split($delimiter)
+    }
     else { @($Value) }
 
     $items = [System.Collections.Generic.List[object]]::new()
@@ -164,6 +207,7 @@ function ConvertTo-ImportFieldValue {
     )
 
     if ($Value -is [System.Management.Automation.PSObject]) { $Value = $Value.PSObject.BaseObject }
+    $Value = ConvertFrom-ImportExportNotation -Value $Value -Field $Field -Settings $Settings
     if ($null -eq $Value -or ($Value -is [System.Collections.IList] -and $Value.Count -eq 0)) {
         return New-ImportConversionResult -Value $null
     }

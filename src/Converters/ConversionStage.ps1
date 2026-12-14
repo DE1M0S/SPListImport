@@ -16,7 +16,8 @@ function ConvertTo-ImportValue {
     $timeZone = if ($Context.Schema -and $Context.Schema.TimeZone) { $Context.Schema.TimeZone.TimeZoneInfo } else { $null }
     $settings = New-ImportConversionSetting -Culture $options.options.culture -DateFormats $options.options.dateFormats `
         -MultiValueDelimiter $options.options.multiValueDelimiter -TimeZone $timeZone -Connection $Context.Connection `
-        -LookupKeyFields $options.options.lookupKeyFields -ResolveUserDisplayNames ([bool] $options.options.resolveUserDisplayNames)
+        -LookupKeyFields $options.options.lookupKeyFields -ResolveUserDisplayNames ([bool] $options.options.resolveUserDisplayNames) `
+        -SharePointExportValues ([bool] $options.options.sharePointExportValues)
 
     $fieldsByName = @{}
     foreach ($field in @($Context.Schema.Fields)) { $fieldsByName[$field.InternalName] = $field }
