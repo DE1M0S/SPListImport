@@ -110,12 +110,34 @@ None open.
       Done) only after `add-sharepoint-connection-and-schema-discovery` (the
       main spec `sharepoint-connection` exists only then) and `add-upsert`
       are archived. `[spec]`
+- [ ] **Apply `add-import-result-details`** (proposed 2026-12-14, see
+      Done): `-IncludeDetails` returns mapping, target fields and records
+      in the result. 4 tasks, no tenant needed. Archive after `add-upsert`
+      (both change the `import-command` result). `[spec]`
+- [ ] **Apply `add-gui`** (proposed 2026-12-14, see Done) after
+      `add-import-result-details` is merged. Task 1.1 is a spike on
+      **Windows** (worker runspace, interactive sign-in, progress), and task
+      5.2 is a manual checklist on Windows against the test list. Both need
+      the user's Windows machine. Archive after `add-import-result-details`
+      and after the manual checklist has run. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
-      - Phase 4 GUI (an optional idea in req-de.md §8; it would run on the same
-        engine, and C#/Avalonia per req-de.md §2.3 is one option)
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-14: Proposed `add-import-result-details` and `add-gui`**
+      (`[spec]`) after an explore session on the Phase 4 GUI. User decisions:
+      audience is admins who already use PowerShell, and power users;
+      Windows only (WPF); typical imports are a few thousand rows and recur;
+      the GUI is a profile editor plus dry-run viewer with a full dry run per
+      check, not a staged engine API (rejected for now: large architecture
+      change, and 5-15 s per check is acceptable at these sizes). Rejected:
+      Terminal.Gui/`Out-ConsoleGridView` as the GUI (cross-platform not
+      needed); WinForms (WPF DataGrid binds PSObjects and marks cells).
+      `add-import-result-details` is the engine groundwork (switch named
+      `-IncludeDetails`, not `-PassThru`: the cmdlet already returns a
+      result, and the details include mapping and target fields, not only
+      records).
 
 - [x] **2026-12-13: Implemented `add-edit-permission-check`** (5/5 tasks,
       no tenant needed). `Test-ImportAddPermission` became

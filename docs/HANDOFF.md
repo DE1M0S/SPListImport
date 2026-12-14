@@ -31,6 +31,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 39): Result details and GUI proposed
+
+- **Done:** after an explore session on the Phase 4 GUI, proposed
+  `add-import-result-details` (`-IncludeDetails`: mapping, target fields
+  and records in the result) and `add-gui` (Windows-only WPF profile editor
+  and dry-run viewer in a separate module). Details in SESSION_LOG part 39.
+- **State of the tree:** `spec/propose-gui`, PR against `main`. The user
+  merges.
+- **Next session should:** after the merge, apply
+  `add-import-result-details` (4 tasks, no tenant needed). Then `add-gui`,
+  whose spike (task 1.1) must run on the user's Windows machine first.
+
 ### 2026-12-13 (part 38): Edit permission check implemented
 
 - **Done:** applied `add-edit-permission-check`, 5/5 tasks: the schema
