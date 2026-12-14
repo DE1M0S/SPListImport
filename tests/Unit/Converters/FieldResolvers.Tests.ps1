@@ -147,6 +147,11 @@ BeforeAll {
                 '5c1a2b3d-4444-4a6b-8c7d-000000000004' { [pscustomobject]@{ Id = [guid] $script:termSetId } }
             }
         }
+        # Term tree by term set ID (CSOM, wrapped): the known term set's tree.
+        Mock -ModuleName SPListImport Read-ImportTermSetTree {
+            if ($Field.TermSetId -eq $script:termSetId) { [pscustomobject]@{ Found = $true; Terms = $script:TermTree } }
+            else { [pscustomobject]@{ Found = $false; Terms = @() } }
+        }
         # Direct lookup by term set ID (CSOM, wrapped): finds the known term set.
         Mock -ModuleName SPListImport Get-ImportTermSetGroupId {
             if ($Field.TermSetId -eq $script:termSetId) { [guid] '5c1a2b3d-4444-4a6b-8c7d-000000000004' }
@@ -573,13 +578,13 @@ Describe 'Taxonomy resolver' {
             (Convert-Value 'Berlin' $anchored).Value | Should -Be '00000000-0000-0000-0000-0000000000b1'
         }
 
-        It 'loads the term set once per run, from its term group' {
+        It 'loads the term tree once per run, by term set ID' {
             $settings = New-Settings
             $null = Convert-Value 'Germany' $taxonomy $settings
             $null = Convert-Value 'Japan' $taxonomy $settings
-            Should -Invoke -ModuleName SPListImport Get-PnPTerm -Times 1 -Exactly -ParameterFilter {
-                "$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004' -and "$($TermSet.Id)" -eq $termSetId
-            }
+            Should -Invoke -ModuleName SPListImport Read-ImportTermSetTree -Times 1 -Exactly
+            Should -Invoke -ModuleName SPListImport Get-PnPTerm -Times 0 -Exactly
+            Should -Invoke -ModuleName SPListImport Get-PnPTermGroup -Times 0 -Exactly
         }
 
         It 'stops the run when the term set is not in the term store' {
@@ -587,18 +592,24 @@ Describe 'Taxonomy resolver' {
             { Convert-Value 'x' $missing } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable'
         }
 
-        It 'finds the term set by ID without listing the term groups' {
-            $null = Convert-Value 'Germany' $taxonomy
+        It 'falls back to Get-PnPTerm in the term group when the term tree cannot be read' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
+            (Convert-Value 'Germany' $taxonomy).Value | Should -Be '00000000-0000-0000-0000-0000000000d1'
+            Should -Invoke -ModuleName SPListImport Get-PnPTerm -Times 1 -Exactly -ParameterFilter {
+                "$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004' -and "$($TermSet.Id)" -eq $termSetId
+            }
             Should -Invoke -ModuleName SPListImport Get-PnPTermGroup -Times 0 -Exactly
         }
 
-        It 'falls back to the term groups when the direct lookup fails' {
+        It 'searches the term groups when the direct group lookup fails too' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-ImportTermSetGroupId { throw [System.ArgumentOutOfRangeException]::new('index') }
             (Convert-Value 'Germany' $taxonomy).Value | Should -Be '00000000-0000-0000-0000-0000000000d1'
             Should -Invoke -ModuleName SPListImport Get-PnPTerm -Times 1 -Exactly -ParameterFilter { "$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004' }
         }
 
         It 'skips a term group whose term sets cannot be read' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-ImportTermSetGroupId { $null }
             Mock -ModuleName SPListImport Get-PnPTermSet {
                 if ("$($TermGroup.Id)" -eq '5c1a2b3d-3333-4a6b-8c7d-000000000003') { throw [System.ArgumentOutOfRangeException]::new('index') }
@@ -607,17 +618,20 @@ Describe 'Taxonomy resolver' {
             (Convert-Value 'Germany' $taxonomy).Value | Should -Be '00000000-0000-0000-0000-0000000000d1'
         }
 
-        It 'names every failed lookup step when the term set cannot be read' {
+        It 'names every failed step when the terms cannot be read' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-ImportTermSetGroupId { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-PnPTermGroup { throw [System.InvalidOperationException]::new('Groups unavailable.') }
             $err = { Convert-Value 'x' $taxonomy } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
             $err.CategoryInfo.Category | Should -Be 'ReadError'
-            $err.Exception.Message | Should -BeLike "*direct lookup by ID failed: ArgumentOutOfRangeException*"
+            $err.Exception.Message | Should -BeLike '*reading the term tree by ID failed: ArgumentOutOfRangeException*'
+            $err.Exception.Message | Should -BeLike '*direct lookup of the term group failed: ArgumentOutOfRangeException*'
             $err.Exception.Message | Should -BeLike '*listing the term groups failed: InvalidOperationException: Groups unavailable.*'
             $err.Exception.Message | Should -BeLike "*term set $termSetId*-Verbose*"
         }
 
         It 'names a skipped term group when the term set is in none of the readable ones' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-ImportTermSetGroupId { $null }
             Mock -ModuleName SPListImport Get-PnPTermSet {
                 if ("$($TermGroup.Id)" -eq '5c1a2b3d-4444-4a6b-8c7d-000000000004') { throw [System.ArgumentOutOfRangeException]::new('index') }
@@ -633,10 +647,12 @@ Describe 'Taxonomy resolver' {
             $err.Exception.Message | Should -BeLike '*was not found in the term store*'
         }
 
-        It 'names the term group when loading the terms fails' {
+        It 'names both steps when the term tree and Get-PnPTerm fail' {
+            Mock -ModuleName SPListImport Read-ImportTermSetTree { throw [System.ArgumentOutOfRangeException]::new('index') }
             Mock -ModuleName SPListImport Get-PnPTerm { throw [System.UnauthorizedAccessException]::new('Access denied.') }
             $err = { Convert-Value 'x' $taxonomy } | Should -Throw -ErrorId 'SPListImport.TermSetUnavailable' -PassThru
-            $err.Exception.Message | Should -BeLike '*term group 5c1a2b3d-4444-4a6b-8c7d-000000000004*UnauthorizedAccessException: Access denied.*'
+            $err.Exception.Message | Should -BeLike '*reading the term tree by ID failed*'
+            $err.Exception.Message | Should -BeLike '*Get-PnPTerm (term group 5c1a2b3d-4444-4a6b-8c7d-000000000004) failed: UnauthorizedAccessException: Access denied.*'
         }
     }
 
@@ -707,5 +723,83 @@ Describe 'Multi-value resolution' {
     ) {
         $field = New-Field $Type @{ LookupList = $lookupListId.ToString(); LookupField = 'Title'; TermSetId = $termSetId; UserSelectionMode = 'PeopleOnly'; UserSelectionGroup = 0 }
         Get-Code (Convert-Value $Values $field) | Should -Be 'multiple-values-not-allowed'
+    }
+}
+
+Describe 'Term tree reader (CSOM)' {
+    BeforeAll {
+        function New-FakeTerm {
+            param([string] $Name, [string] $Id, [object[]] $Children = @(), [string[]] $Labels = @())
+            [pscustomobject]@{
+                Id                    = [guid] $Id
+                Name                  = $Name
+                IsDeprecated          = $false
+                IsAvailableForTagging = $true
+                TermsCount            = $Children.Count
+                Labels                = @(@($Name) + $Labels | ForEach-Object { [pscustomobject]@{ Value = $_ } })
+                Terms                 = $Children
+            }
+        }
+
+        function New-FakeSession {
+            param([object[]] $Roots, [switch] $Missing)
+            $context = [pscustomobject]@{ Loads = 0; Queries = 0 }
+            $context | Add-Member ScriptMethod Load { param($Object) $this.Loads++ }
+            $context | Add-Member ScriptMethod ExecuteQuery { $this.Queries++ }
+            $termSet = [pscustomobject]@{ ServerObjectIsNull = [bool] $Missing; Terms = $Roots }
+            $termStore = [pscustomobject]@{ TermSet = $termSet }
+            $termStore | Add-Member ScriptMethod GetTermSet { param($Id) $this.TermSet }
+            $stores = [pscustomobject]@{ Store = $termStore }
+            $stores | Add-Member ScriptMethod GetById { param($Id) $this.Store }
+            $session = [pscustomobject]@{ Context = $context; TermStores = $stores; Store = $termStore }
+            $session | Add-Member ScriptMethod GetDefaultSiteCollectionTermStore { $this.Store }
+            $session
+        }
+
+        $script:field = [pscustomobject]@{ InternalName = 'Region'; TermSetId = '5c1a2b3d-1111-4a6b-8c7d-000000000001'; TermStoreId = '5c1a2b3d-2222-4a6b-8c7d-000000000002' }
+    }
+
+    It 'reads the tree level by level, with labels' {
+        $script:session = New-FakeSession -Roots @(
+            New-FakeTerm 'Europe' '00000000-0000-0000-0000-0000000000e1' -Children @(
+                New-FakeTerm 'Germany' '00000000-0000-0000-0000-0000000000d1' -Labels 'Deutschland' -Children @(
+                    New-FakeTerm 'Berlin' '00000000-0000-0000-0000-0000000000b1'
+                )
+            )
+            New-FakeTerm 'Asia' '00000000-0000-0000-0000-0000000000c1'
+        )
+        Mock -ModuleName SPListImport Get-PnPTaxonomySession { $script:session }
+        $tree = InModuleScope SPListImport -Parameters @{ F = $script:field } { Read-ImportTermSetTree -Field $F -Connection @{} }
+
+        $tree.Found | Should -BeTrue
+        @($tree.Terms).Count | Should -Be 2
+        $europe = $tree.Terms[0]
+        $europe.Name | Should -Be 'Europe'
+        $germany = $europe.Terms[0]
+        $germany.Labels.Value | Should -Be @('Germany', 'Deutschland')
+        $germany.Terms[0].Name | Should -Be 'Berlin'
+        $germany.Terms[0].Id | Should -Be ([guid] '00000000-0000-0000-0000-0000000000b1')
+        # 1 request for the term set, then 2 per level (terms, labels) for 3 levels.
+        $script:session.Context.Queries | Should -Be 7
+    }
+
+    It 'loads in chunks' {
+        $script:session = New-FakeSession -Roots @(1..5 | ForEach-Object { New-FakeTerm "T$_" ('00000000-0000-0000-0000-00000000000' + $_) })
+        Mock -ModuleName SPListImport Get-PnPTaxonomySession { $script:session }
+        $tree = InModuleScope SPListImport -Parameters @{ F = $script:field } {
+            $saved = $script:TermLoadChunkSize
+            $script:TermLoadChunkSize = 2
+            try { Read-ImportTermSetTree -Field $F -Connection @{} } finally { $script:TermLoadChunkSize = $saved }
+        }
+        @($tree.Terms).Count | Should -Be 5
+        # 1 for the term set, 1 for the root collection, 3 chunks of labels.
+        $script:session.Context.Queries | Should -Be 5
+    }
+
+    It 'reports a missing term set as not found' {
+        $script:session = New-FakeSession -Roots @() -Missing
+        Mock -ModuleName SPListImport Get-PnPTaxonomySession { $script:session }
+        $tree = InModuleScope SPListImport -Parameters @{ F = $script:field } { Read-ImportTermSetTree -Field $F -Connection @{} }
+        $tree.Found | Should -BeFalse
     }
 }

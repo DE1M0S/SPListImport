@@ -31,6 +31,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 41): Terms read level by level
+
+- **Done:** the tenant rerun showed `Get-PnPTerm -IncludeChildTerms` failing
+  server-side (index error, not permissions). Terms are now read by term
+  set ID with CSOM, one level at a time; `Get-PnPTerm` is the fallback.
+  Details in SESSION_LOG part 41.
+- **State of the tree:** `fix/term-tree-loading`, PR against `main`. The
+  user merges.
+- **Next session should:** get the user's rerun result. Then apply
+  `add-import-result-details` (part 39).
+
 ### 2026-12-14 (part 40): Term set lookup diagnostics
 
 - **Done:** first real-tenant run by the user hit `TermSetUnavailable`

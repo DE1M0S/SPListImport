@@ -125,24 +125,24 @@ field's anchor term, if it has one.
 | The term is not available for tagging | `term-not-available` |
 
 Use a path (`Germany > Berlin`) or the GUID to resolve an ambiguous label.
-The term set is looked up by its ID in the field's term store first. If
-that fails, the tool searches the term groups one at a time and skips a
-group whose term sets cannot be read, so one broken group (for example a
-site collection group of another site) does not hide the term set. Terms
-are only read, never created.
+The terms are read by the term set's ID, one level of the term tree at a
+time (the terms of a level with their labels, then their child terms). This
+needs no term group. If it fails, the tool finds the term group (directly,
+or by searching the groups one at a time and skipping groups whose term
+sets cannot be read) and reads the terms with `Get-PnPTerm`. Terms are only
+read, never created.
 
 A term set that cannot be read (missing, or no term store permission) stops
 the run with `SPListImport.TermSetUnavailable`. A missing term set is
 reported as not found. Otherwise the message names the term store and term
-set IDs and every lookup step that failed, with the exception type and
-message, for example:
+set IDs and every step that failed, with the exception type and message,
+for example:
 
 ```text
-The term set of the managed metadata field 'SiteAffected' cannot be read
-(term store 2f6b..., term set 9c1d...): the direct lookup by ID failed:
-ArgumentOutOfRangeException: ...; the term sets of the group 'Archive'
-(41aa...) cannot be read: ...; no readable term group contains the term
-set. Run with -Verbose for the full exceptions.
+The terms of the managed metadata field 'SiteAffected' cannot be read
+(term store 2f6b..., term set 9c1d...): reading the term tree by ID failed:
+ArgumentOutOfRangeException: ...; loading the terms with Get-PnPTerm (term
+group 41aa...) failed: ... Run with -Verbose for the full exceptions.
 ```
 
 `-Verbose` shows each step and the full exceptions, stack traces included.

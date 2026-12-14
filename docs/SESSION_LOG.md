@@ -7,6 +7,43 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 41): terms read level by level
+
+### Done
+
+- PR #47 and #48 merged by the user (#48 rebased after #47; conflicts only
+  in the session docs, both entries kept).
+- The user's first rerun still showed the old message: the module was not
+  reloaded (same window, "Reusing the connection ... from an earlier
+  import"). The `-Verbose` output still confirmed the suspected step
+  (`Get-PnPTermGroup -Includes TermSets`).
+- Second rerun with PR #48: direct lookup by ID worked (group found);
+  `Get-PnPTerm -IncludeChildTerms -IncludeDeprecated` failed with the same
+  server-side "index" error.
+- The user asked whether the app lacks permissions. Answer: very likely
+  not. The term store, the term set and its group were readable. A
+  permission problem raises access denied, not an index error, and with
+  interactive sign-in the user's own rights apply.
+- On `fix/term-tree-loading`: `Read-ImportTermSetTree` (CSOM, level by
+  level, labels loaded per level, chunks of 200 via `Invoke-ImportTermLoad`,
+  no term group, deprecated terms included as part of the hierarchy) is now
+  step 1 in `Get-ImportTermSetTerm`. Steps 2-3 (group lookup, group search,
+  `Get-PnPTerm`) are the fallback. New unit tests drive the reader with fake
+  CSOM objects (context, store, set, terms). They found a real bug: the
+  pipeline unrolled the client collections.
+- Docs: `docs/resolvers.md` lookup order and error example.
+
+### Checks run
+
+- `tests/Unit/Converters/FieldResolvers.Tests.ps1`: 88 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1025 passed, 0 failed.
+
+### Open / deferred
+
+- The user reruns with `-Verbose` (new window, module reloaded) to confirm.
+
+---
+
 ## 2026-12-14 (part 40): term set lookup diagnostics
 
 ### Done
