@@ -31,6 +31,17 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 46): SharePoint export values proposed
+
+- **Done:** proposed `add-sharepoint-export-values` (opt-in
+  `-SharePointExportValues`: `Label;#ID` lookups → labels, `;#` delimiter,
+  edge trimming of Text). Details in SESSION_LOG part 46.
+- **State of the tree:** `spec/propose-sharepoint-export-values`, PR
+  against `main`. The user merges.
+- **Next session should:** apply it (no tenant needed); get the user's
+  dry-run result with `-ResolveUserDisplayNames` and run the pending
+  integration tests on the tenant.
+
 ### 2026-12-14 (part 45): Display-name resolution implemented
 
 - **Done:** applied `add-user-display-name-resolution` (opt-in
