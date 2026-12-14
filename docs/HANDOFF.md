@@ -31,6 +31,18 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-14 (part 42): Dry-run analysis and XLSX diagnostics
+
+- **Done:** term loading was confirmed on the tenant, and the first full
+  dry run was analysed (1341/1355 invalid; main causes: person display
+  names and non-ISO dates). `SourceUnreadable` for `.xlsx` now names the
+  reason (encrypted, `.xls`, HTML/XML, damaged). Details in SESSION_LOG
+  part 42.
+- **State of the tree:** `fix/xlsx-unreadable-diagnostics`, PR against
+  `main`. The user merges.
+- **Next session should:** get the user's `.xlsx` rerun result and the
+  decision on person display names. Then apply `add-import-result-details`.
+
 ### 2026-12-14 (part 41): Terms read level by level
 
 - **Done:** the tenant rerun showed `Get-PnPTerm -IncludeChildTerms` failing

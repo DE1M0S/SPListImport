@@ -66,6 +66,26 @@ Describe 'XLSX adapter' {
             Set-Content -Path $bad -Value 'not a zip'
             { Read-Xlsx $bad } | Should -Throw -ErrorId 'SPListImport.SourceUnreadable'
         }
+
+        It 'explains why <Case> cannot be read' -ForEach @(
+            @{ Case = 'an encrypted workbook'; Kind = 'encrypted'; Expected = '*encrypted workbook (a password, a sensitivity label or rights management*' }
+            @{ Case = 'an Excel 97-2003 workbook'; Kind = 'xls'; Expected = '*Excel 97-2003 workbook (.xls)*' }
+            @{ Case = 'an HTML file'; Kind = 'html'; Expected = '*HTML or XML file*' }
+            @{ Case = 'a damaged package'; Kind = 'zip'; Expected = '*workbook package cannot be read (*Strict Open XML*' }
+            @{ Case = 'a text file'; Kind = 'text'; Expected = '*It is not an XLSX workbook (*' }
+        ) {
+            $bad = Join-Path $TestDrive "$Kind.xlsx"
+            $ole = [byte[]] (0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1) + [byte[]]::new(504)
+            $bytes = switch ($Kind) {
+                'encrypted' { $ole + [System.Text.Encoding]::Unicode.GetBytes('EncryptionInfo EncryptedPackage') }
+                'xls' { $ole + [System.Text.Encoding]::Unicode.GetBytes('Workbook') }
+                'html' { [System.Text.Encoding]::UTF8.GetBytes("`r`n<html><body><table></table></body></html>") }
+                'zip' { [byte[]] (0x50, 0x4B, 0x03, 0x04) + [byte[]]::new(64) }
+                'text' { [System.Text.Encoding]::UTF8.GetBytes('Title;Code') }
+            }
+            [System.IO.File]::WriteAllBytes($bad, [byte[]] @($bytes))
+            { Read-Xlsx $bad } | Should -Throw -ErrorId 'SPListImport.SourceUnreadable' -ExpectedMessage "'$Kind.xlsx' cannot be read as an XLSX workbook. $Expected"
+        }
     }
 
     Context 'cell values and locators' {

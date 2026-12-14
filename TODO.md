@@ -125,6 +125,28 @@ None open.
 
 ## Done
 
+- [x] **2026-12-14: Explain why an `.xlsx` cannot be read** (`[todo-only]`;
+      branch `fix/xlsx-unreadable-diagnostics`). Two `.xlsx` files from the
+      user's SharePoint Excel export failed with only "cannot be read as an
+      XLSX workbook". `SourceUnreadable` now adds the reason from the file's
+      first bytes: an encrypted workbook (OLE compound file with an
+      `EncryptedPackage` stream: password, sensitivity label or rights
+      management), an Excel 97-2003 `.xls`, an HTML/XML file (for example a
+      saved web query), or a damaged or Strict Open XML package (with the
+      EPPlus exception). `-Verbose` logs the full exception. An empty file is
+      already `WorksheetNotFound` (EPPlus opens it as a new workbook). Pester
+      1025 → 1030.
+- [x] **2026-12-14: Term loading confirmed on the tenant** (PR #49). The
+      user's rerun read 16 terms at depth 1 and the dry run completed:
+      1355 records, 1341 invalid. Analysis of the issues file (5856 issues):
+      person fields with display names (~1300 each, the SharePoint export
+      writes display names), dates in a non-ISO format (culture was
+      `invariant`), lookup values not found (434), line breaks in a
+      single-line field (249), unknown terms (177), and choice values outside
+      the field's choices (116). Advice given: use the `.xlsx` (typed dates)
+      or `-Culture de-DE`. Open: resolving display names (a possible change,
+      waiting for the user's decision).
+
 - [x] **2026-12-14: Read managed metadata terms level by level with CSOM**
       (`[todo-only]`, bug fix; branch `fix/term-tree-loading`). The user's
       `-Verbose` rerun with PR #48 confirmed: the term set and its group are

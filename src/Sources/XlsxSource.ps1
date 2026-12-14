@@ -68,6 +68,58 @@ function Get-XlsxCellValue {
     [pscustomobject]@{ Value = $value; Code = $null; Message = $null }
 }
 
+$script:XlsxSniffLimit = 64MB
+
+function Get-XlsxUnreadableReason {
+    <#
+    .SYNOPSIS
+        Explains why a file named .xlsx could not be opened, from its first
+        bytes: an encrypted workbook (password, sensitivity label or rights
+        management: an OLE compound file with an EncryptedPackage stream), an
+        Excel 97-2003 workbook, an HTML or XML file, or a damaged or Strict
+        Open XML package. Returns one sentence without the file name.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [System.Exception] $Exception)
+    $base = $Exception.GetBaseException()
+    $detail = "$($base.GetType().Name): $($base.Message)"
+    try {
+        $info = Get-Item -LiteralPath $Path
+        if ($info.Length -eq 0) { return 'The file is empty.' }
+        $stream = [System.IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite')
+        try {
+            $length = [int] [Math]::Min($info.Length, $script:XlsxSniffLimit)
+            $bytes = [byte[]]::new($length)
+            $read = 0
+            while ($read -lt $length) {
+                $n = $stream.Read($bytes, $read, $length - $read)
+                if ($n -le 0) { break }
+                $read += $n
+            }
+        } finally { $stream.Dispose() }
+    } catch {
+        return "It could not be opened for reading ($detail)."
+    }
+
+    $ole = [byte[]] (0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1)
+    if ($read -ge 8 -and [System.Linq.Enumerable]::SequenceEqual([byte[]] $bytes[0..7], $ole)) {
+        $text = [System.Text.Encoding]::Unicode.GetString($bytes, 0, $read - ($read % 2))
+        if ($text.Contains('EncryptedPackage')) {
+            return 'It is an encrypted workbook (a password, a sensitivity label or rights management protects it). Remove the protection, or save an unprotected copy as Excel Workbook (*.xlsx) or as CSV.'
+        }
+        return "It is an Excel 97-2003 workbook (.xls), not an XLSX file. Save it in Excel as 'Excel Workbook (*.xlsx)'."
+    }
+    if ($read -ge 4 -and $bytes[0] -eq 0x50 -and $bytes[1] -eq 0x4B) {
+        return "The workbook package cannot be read ($detail). If it was saved as 'Strict Open XML Spreadsheet', save it as 'Excel Workbook (*.xlsx)'."
+    }
+    $head = [System.Text.Encoding]::UTF8.GetString($bytes, 0, [Math]::Min($read, 512)).TrimStart([char] 0xFEFF, ' ', "`t", "`r", "`n")
+    if ($head.StartsWith('<')) {
+        return "It is an HTML or XML file, not an XLSX workbook (for example a saved web query or an 'XML Spreadsheet 2003'). Save it in Excel as 'Excel Workbook (*.xlsx)'."
+    }
+    "It is not an XLSX workbook ($detail)."
+}
+
 function Open-XlsxWorksheet {
     <#
     .SYNOPSIS
@@ -87,8 +139,11 @@ function Open-XlsxWorksheet {
         $sheets = @($package.Workbook.Worksheets)
     } catch {
         $stream.Dispose()
+        $exception = $_.Exception
+        Write-Verbose "'$source' cannot be opened as an XLSX workbook: $($exception.ToString())"
+        $reason = Get-XlsxUnreadableReason -Path $Path -Exception $exception
         throw (New-ImportError -Name 'SourceUnreadable' -Category InvalidData -TargetObject $source `
-                -InnerException $_.Exception -Message "'$source' cannot be read as an XLSX workbook.")
+                -InnerException $exception -Message "'$source' cannot be read as an XLSX workbook. $reason")
     }
 
     $names = @($sheets | ForEach-Object { $_.Name })

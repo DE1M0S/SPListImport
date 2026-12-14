@@ -7,6 +7,41 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-14 (part 42): dry-run analysis and XLSX diagnostics
+
+### Done
+
+- PR #49 merged. The user's rerun confirmed the CSOM term loading ("16
+  term(s) read at depth 1"). The dry run completed: 1355 records, 1341
+  invalid, 14 valid.
+- Analysed the user's report files (issues, records, report.json; no values
+  in them, `includeValuesInReport` false). Analysed in the session only:
+  nothing from these files goes into the repository. Results by fix, in
+  order: persons → 1221 still invalid; + dates → 560; + lookup → 474; +
+  line breaks → 262; + terms → 116; + choices → 0.
+- The user asked whether dates from a SharePoint Excel export can be
+  handled. Answer: yes, with existing options. XLSX date cells are read as
+  dates. For a CSV, `-Culture de-DE` accepts `04.12.2026` and
+  `04.12.2026 13:45` (checked with `TryParseExact`); single-digit days or
+  seconds need `-DateFormats`, which then replaces the culture patterns.
+- The user's two `.xlsx` files failed with no reason given. On
+  `fix/xlsx-unreadable-diagnostics`: `Get-XlsxUnreadableReason` checks the
+  first bytes (up to 64 MB for the OLE directory search) and the error
+  names the reason. Most likely cause in a corporate tenant: sensitivity
+  label or rights management encryption. Not yet confirmed.
+
+### Checks run
+
+- `tests/Unit/Sources/XlsxSource.Tests.ps1`: 27 passed.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed; Pester 1030 passed, 0 failed.
+
+### Open / deferred
+
+- The user reruns the `.xlsx` with the new code; the message names the reason.
+- Decision pending: resolve person display names (a change) or fix the source.
+
+---
+
 ## 2026-12-14 (part 41): terms read level by level
 
 ### Done
