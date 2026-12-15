@@ -7,6 +7,67 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-15 (part 50): list export implemented
+
+### Done
+
+- PR #57 (list export proposal) merged by the user after a rebase that
+  resolved the session-doc conflict with #56. Nothing archivable.
+- Applied `add-list-export` on `feat/list-export`, 15 of 16 tasks (4.4 is
+  the integration test: written, needs the tenant):
+  - `Export-SPListData` (second exported command) with checks before
+    connecting: format, export path (missing directory, directory as
+    path, existing file without `-Force`), SharePoint Online URL. The
+    options object comes from `Get-ImportOption` with only the connection
+    parameters, so `Connect-ImportTarget` is reused unchanged.
+  - `Get-ImportTargetSchema -Purpose Export`: `ViewListItems` only, no
+    field overview; the import path is unchanged.
+  - `src/Export/`: fields and headers, item reading (all items or a view),
+    formatter registry, file writers (temp file, then `File.Move`).
+  - Small additions beyond the tasks, all within the spec: the site user's
+    e-mail is preferred over the login name when the item value has no
+    e-mail; terms use `Get-ImportTermSetTerm` (the import's reader with its
+    fallbacks) instead of calling `Read-ImportTermSetTree` directly; an
+    ambiguous display name in `-Fields` stops with
+    `SPListImport.ExportFieldAmbiguous`.
+  - Spec delta corrected: the requirement "File formats" asked for XLSX
+    date cells, design D10 for text (a date cell has no time zone). The
+    requirement now matches D10.
+- Bugs found while testing:
+  - `foreach ($column in $Column)` overwrote the parameter (PowerShell
+    variable names are case-insensitive): from row 2 on only the last
+    column was written. Loop variables now never reuse a parameter name
+    (noted in `ExportFiles.ps1`).
+  - `Get-ExportValueList` returned `, @(...)`, so the pipeline got the
+    whole list as one item; it now emits the items.
+  - `PSBoundParameters` has `ContainsKey`, not `Contains`.
+- Test pitfalls: a command mocked twice (by `Register-PnPMock` and again
+  in the test) gets no bound parameters in the second mock, so the
+  round-trip test has its own read mocks; a `ListPipeBind` has no public ID
+  (the test reads its private `_id`); `ConvertFrom-Json` turns ISO strings
+  into DateTime, so the tests read JSON with System.Text.Json, as the
+  importer does.
+- Docs: new `docs/export.md`, README section "Export a list" (with a
+  Contents entry and reference link), links from `conversion.md` and
+  `resolvers.md`, AGENTS.md structure, `tests/Integration/README.md`.
+
+### Checks run
+
+- `tests/Unit/Export`: 46 tests pass (37 export, 9 round trip: CSV, XLSX
+  and JSON re-imported as a dry run with every value equal to the item's
+  value, write cmdlets mocked to throw).
+- `openspec validate add-list-export --strict`: valid.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed, 1158 unit tests.
+
+### Open / deferred
+
+- Run `tests/Integration/ListExport.Tests.ps1` on the tenant, then archive
+  `add-list-export`. The ShareGate import change still waits for a sample
+  file.
+
+
+---
+
 ## 2026-12-15 (part 49): list export proposed
 
 ### Done

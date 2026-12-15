@@ -128,14 +128,47 @@ None open.
       see Done; all 8 tasks done, no tenant test needed). Archive after
       `add-field-resolvers`, whose delta defines the lookup behavior that
       this change's lookup notation builds on. `[spec]`
-- [ ] **Apply `add-list-export`** (proposed 2026-12-15, see Done):
-      `Export-SPListData` writes list items to CSV/XLSX/JSON in the
-      importer's value forms (round trip). 16 tasks; only 4.4 (integration
-      test) needs the tenant. Archive after 4.4 has run. `[spec]`
+- [ ] **Archive `add-list-export`** (implemented 2026-12-15, see Done;
+      all tasks except 4.4, whose integration test
+      `tests/Integration/ListExport.Tests.ps1` is written but has not run:
+      it needs the test tenant). Archive after 4.4 has run. The change is
+      independent of the other open changes (new capability `list-export`;
+      it only adds a permission purpose to schema discovery). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-15: Implemented `add-list-export`** (`[spec]`; branch
+      `feat/list-export`). New public command `Export-SPListData` (manifest
+      exports two commands now) in `src/SPListImport.psm1`, pipeline in the
+      new folder `src/Export/`: `ExportCommand.ps1` (format from extension
+      or `-Format`, path checks incl. missing directory and `-Force`,
+      options via `Get-ImportOption` with the connection parameters only,
+      `Invoke-ExportEngine`), `ExportFields.ps1` (default = writable and
+      supported fields; `-Fields` by internal name exact, then
+      case-insensitive, then display name; ambiguous display names stop;
+      headers fall back to the internal name), `ExportItems.ps1`
+      (`Get-PnPListItem -PageSize 2000`, view via `Get-PnPView` + CAML
+      `RecursiveAll`, `LinkTitle*` → `Title`, folders skipped),
+      `ValueFormatters.ps1` (registry by `TypeAsString`; people: e-mail,
+      site user e-mail/login, group title, else display name with
+      `export-person-unresolved`; terms via `Get-ImportTermSetTerm` with its
+      fallbacks; dates with the offset only for an ambiguous local time;
+      rich text flattened) and `ExportFiles.ps1` (temp file + `File.Move`).
+      `Get-ImportTargetSchema -Purpose Export` checks only
+      `ViewListItems` (`ListAccessDenied`) and skips the field overview.
+      Spec delta corrected: XLSX dates are text cells (design D10 had it
+      right, the requirement said date cells). Pitfalls found: PowerShell
+      variable names are case-insensitive, so `foreach ($column in
+      $Column)` overwrote the parameter (only the last column survived
+      from row 2 on); a command mocked twice (Register-PnPMock, then the
+      test) gets no bound parameters in the second mock; a `ListPipeBind`
+      has no public ID; `ConvertFrom-Json` turns ISO strings into
+      DateTime, so the tests read JSON with System.Text.Json like the
+      importer. Tests: `tests/Unit/Export/ListExport.Tests.ps1` (37) and
+      `ExportRoundTrip.Tests.ps1` (9: CSV, XLSX and JSON re-imported as a
+      dry run, all values equal, write cmdlets throw). 1158 unit tests pass.
 
 - [x] **2026-12-15: Proposed `add-list-export`** (`[spec]`). User decisions:
       purpose round trip (export → edit → import without loss), formats

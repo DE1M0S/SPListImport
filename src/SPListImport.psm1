@@ -2,13 +2,14 @@
 # The real minimum is 7.4.6, enforced by the manifest (PowerShellVersion);
 # #Requires compares only major.minor, so it cannot express the patch level.
 # SPListImport module root. Loads the internal stage functions from the
-# subfolders into the module scope and defines the only public command,
-# Import-SPListData. Internal functions are not exported (see the manifest).
+# subfolders into the module scope and defines the public commands,
+# Import-SPListData and Export-SPListData. Internal functions are not
+# exported (see the manifest).
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3.0
 
-foreach ($folder in 'Core', 'Sources', 'Converters', 'SharePoint', 'Reporting') {
+foreach ($folder in 'Core', 'Sources', 'Converters', 'SharePoint', 'Reporting', 'Export') {
     $folderPath = Join-Path $PSScriptRoot $folder
     if (-not (Test-Path -LiteralPath $folderPath)) { continue }
     foreach ($file in Get-ChildItem -LiteralPath $folderPath -Filter '*.ps1' -File | Sort-Object Name) {
@@ -468,4 +469,183 @@ function Import-SPListData {
     }
 }
 
-Export-ModuleMember -Function 'Import-SPListData'
+function Export-SPListData {
+    <#
+    .SYNOPSIS
+        Exports the items of an existing SharePoint Online list to a CSV, XLSX or JSON file.
+
+    .DESCRIPTION
+        Export-SPListData reads the items of a list and writes them to a
+        file, in value forms that Import-SPListData reads back to the same
+        values with its default options: people as e-mail addresses (login
+        name when there is none, site groups by title), lookups as the
+        shown value, managed metadata as the full term path
+        ('Europe > Germany > Berlin'), dates in ISO 8601 in the site's time
+        zone, numbers and booleans culture-independent, and links as
+        'address, description'. Export, edit and import again is loss-free.
+
+        The export never changes anything in SharePoint. It writes the file
+        only after all items were read and formatted, so a failed export
+        leaves no partial file. An existing file is replaced only with
+        -Force.
+
+        By default the file has a column for every field the importer can
+        write, headed by the field's display name (the internal name when
+        the display name is not unique), and all items ordered by ID.
+        -Fields and -View select other columns and items.
+
+        The command returns one result object with the path, the format, the
+        columns, the number of items and the warnings. A run that cannot
+        complete ends with a terminating error whose ErrorId starts with
+        'SPListImport.'. Values are never written to the console or logs.
+
+    .PARAMETER SiteUrl
+        Absolute https URL of the site, for example
+        https://contoso.sharepoint.com/sites/Projects. Not allowed together
+        with -Connection.
+
+    .PARAMETER Connection
+        An existing PnP connection (from Connect-PnPOnline -ReturnConnection).
+        Not allowed together with -SiteUrl.
+
+    .PARAMETER List
+        Title, server-relative URL or ID of the list.
+
+    .PARAMETER Path
+        Path of the export file. Its directory must exist.
+
+    .PARAMETER Format
+        File format, overriding the file extension: csv, xlsx or json.
+        Default: derived from the extension (.csv, .xlsx, .json).
+
+    .PARAMETER Fields
+        The fields to export, by internal or display name, in this order.
+        Any field of the list can be named, read-only ones such as ID or
+        Modified included. Default: every field the importer can write, or
+        the view's columns with -View.
+
+    .PARAMETER View
+        Title or ID of a list view. Exports the items the view shows, in its
+        sort order, and its columns unless -Fields is given.
+
+    .PARAMETER MultiValueDelimiter
+        CSV and XLSX: the delimiter between the items of a multi-value field.
+        JSON uses arrays. Default: ';', as the importer's default.
+
+    .PARAMETER Force
+        Replace an existing export file.
+
+    .PARAMETER ClientId
+        Client ID of the Entra ID app registration used to sign in.
+
+    .PARAMETER Tenant
+        Tenant name or ID, for example contoso.onmicrosoft.com.
+
+    .PARAMETER CertificatePath
+        Path of a PFX certificate for app-only sign-in.
+
+    .PARAMETER CertificateThumbprint
+        Thumbprint of a certificate in the certificate store for app-only sign-in.
+
+    .PARAMETER CertificatePassword
+        Password of the PFX certificate, as a SecureString.
+
+    .PARAMETER DeviceLogin
+        Sign in with the device code flow.
+
+    .EXAMPLE
+        Export-SPListData -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -Path ./projects.csv -ClientId <client ID>
+
+        Exports every importable field of all items to projects.csv.
+
+    .EXAMPLE
+        Export-SPListData -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -Path ./open.xlsx -View 'Open projects'
+
+        Exports the items and columns of the view 'Open projects' to an XLSX
+        workbook, using the current PnP connection to the site.
+
+    .EXAMPLE
+        Export-SPListData -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -Path ./projects.csv -Fields ID, Title, Code, Status -Force
+        Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -WriteMode upsert -KeyFields Code
+
+        Round trip: exports four fields, replacing an earlier file; after
+        editing the file, a dry run of an upsert matched on Code shows
+        which items would change. ID is read-only and is not imported.
+
+    .OUTPUTS
+        SPListImport.ExportResult
+    #>
+    [CmdletBinding(DefaultParameterSetName = 'Url')]
+    [OutputType('SPListImport.ExportResult')]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'Url')]
+        [string] $SiteUrl,
+
+        [Parameter(Mandatory, ParameterSetName = 'Connection')]
+        [PnP.PowerShell.Commands.Base.PnPConnection] $Connection,
+
+        [Parameter(Mandatory)]
+        [ValidateNotNullOrEmpty()]
+        [string] $List,
+
+        [Parameter(Mandatory, Position = 0)]
+        [ValidateNotNullOrEmpty()]
+        [string] $Path,
+
+        [ValidateSet('csv', 'xlsx', 'json')]
+        [string] $Format,
+
+        [ValidateNotNullOrEmpty()]
+        [string[]] $Fields,
+
+        [ValidateNotNullOrEmpty()]
+        [string] $View,
+
+        [ValidateNotNullOrEmpty()]
+        [string] $MultiValueDelimiter = ';',
+
+        [switch] $Force,
+
+        # Authentication
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $ClientId,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $Tenant,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $CertificatePath,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [string] $CertificateThumbprint,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [securestring] $CertificatePassword,
+
+        [Parameter(ParameterSetName = 'Url')]
+        [switch] $DeviceLogin
+    )
+
+    try {
+        # Checks before connecting (list-export D1 step 1).
+        $exportFormat = Get-ExportFormat -Path $Path -Format $Format
+        $fullPath = Resolve-ExportPath -Path $Path -Force:$Force
+        $options = New-ExportOption -BoundParameters $PSBoundParameters
+        Assert-ImportTargetSite -Options $options
+
+        $engine = @{
+            Options             = $options
+            Path                = $fullPath
+            Format              = $exportFormat
+            MultiValueDelimiter = $MultiValueDelimiter
+            Force               = $Force
+        }
+        if ($Fields) { $engine.Fields = $Fields }
+        if ($View) { $engine.View = $View }
+        Invoke-ExportEngine @engine
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+}
+
+Export-ModuleMember -Function 'Import-SPListData', 'Export-SPListData'

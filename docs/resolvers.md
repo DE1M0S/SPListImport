@@ -18,6 +18,10 @@ Each distinct value is looked up once per field and run, misses included:
 results are not kept between runs, because users, lookup items and terms
 change.
 
+`Export-SPListData` writes people as e-mail addresses (login names, group
+titles), lookups as their shown value and terms as full paths, the forms
+these resolvers read back: see [Value forms](export.md#value-forms).
+
 Multi-value fields (UserMulti, LookupMulti, TaxonomyFieldTypeMulti) take a
 list or text split at the `multiValueDelimiter` (default `;`), like every
 multi-value field. Each item is resolved on its own, and each unresolved

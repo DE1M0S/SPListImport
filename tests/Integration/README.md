@@ -161,3 +161,26 @@ It then checks four things:
   nothing.
 
 The items stay in the list; their `ItText` starts with `it-upsert-<run id>-`.
+
+## `ListExport.Tests.ps1`
+
+**Read-only.** This is the round-trip proof of the export (list-export
+"Round-trip value forms"). It runs these steps:
+
+1. It takes a snapshot of every item of the test list.
+2. It exports the list to a CSV file with `Export-SPListData` (the default
+   fields: every field the importer can write).
+3. It imports that file into the same list as an upsert dry run with
+   `-WriteMode upsert -KeyFields ItCode -IncludeDetails`.
+4. It takes a second snapshot.
+
+It then checks four things:
+
+- the export has every item of the list and the `ItCode` column, and no
+  calculated field;
+- every column maps to its own field;
+- every record that has an `ItCode` is `Unchanged`, so each exported value
+  reads back to the item's value;
+- no item of the list changed.
+
+Records without an `ItCode` are not checked: an upsert cannot match them.

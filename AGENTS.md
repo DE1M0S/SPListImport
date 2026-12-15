@@ -107,7 +107,7 @@ docs/
   architecture/           how the parts fit (e.g. source-adapters.md)
   sources/, profiles.md, sharepoint-connection.md, mapping.md, conversion.md,
                           resolvers.md, validation.md, import-execution.md,
-                          reports.md, resume.md, safety.md   user docs
+                          reports.md, resume.md, safety.md, export.md   user docs
 openspec/
   config.yaml             OpenSpec project config (context + rules)
   specs/                  living specs (source of truth for behavior)
@@ -119,11 +119,12 @@ build/
   Test-ImportProfiles.ps1 validates profiles/ and profile fixtures (run by Invoke-Checks)
   Measure-Import.ps1      local performance benchmark with fake PnP (never run by Invoke-Checks)
 src/                      module SPListImport: SPListImport.psd1/.psm1 (exports
-                          Import-SPListData only); internal .ps1 files dot-sourced
+                          Import-SPListData and Export-SPListData); internal .ps1 files dot-sourced
                           from Core/ (engine, options, profile), Sources/ (source
                           adapters + registry; replaces req-de.md's Readers/),
                           Converters/ (converter registry), SharePoint/ (connection,
-                          schema discovery, *.psd1 data), Reporting/
+                          schema discovery, *.psd1 data), Reporting/, Export/
+                          (list export: fields, items, value formatters, file writers)
 tests/Unit/               Pester unit tests, no SharePoint access; PnP mocks in
                           tests/Unit/TestHelpers/
 tests/Fixtures/           test inputs (tabular sources, profiles valid/invalid)

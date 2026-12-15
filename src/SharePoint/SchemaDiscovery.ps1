@@ -236,12 +236,18 @@ function Format-ImportFieldOverview {
 function Get-ImportTargetSchema {
     <#
     .SYNOPSIS
-        Stage 2b: resolves the list, checks the permissions of the write
-        mode (add and/or edit), reads the fields and the site time zone once
-        for this run, into $Context.Schema.
+        Stage 2b: resolves the list, checks the permissions of the purpose
+        (an import's write mode: add and/or edit; an export: view only),
+        reads the fields and the site time zone once for this run, into
+        $Context.Schema.
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory)] [hashtable] $Context)
+    param(
+        [Parameter(Mandatory)] [hashtable] $Context,
+        # Import: the write mode's permissions (edit-permission-check).
+        # Export: ViewListItems only (list-export D2).
+        [ValidateSet('Import', 'Export')] [string] $Purpose = 'Import'
+    )
 
     $options = $Context.Options
     $connection = $Context.Connection
@@ -250,27 +256,35 @@ function Get-ImportTargetSchema {
 
     $list = Resolve-ImportTargetList -List $options.listName -Connection $connection -SiteUrl $siteUrl
 
-    # The permissions the write mode needs (edit-permission-check D1, D2):
-    # insert adds, update edits, upsert does both. Add is checked first.
-    $mode = Get-ImportWriteMode -Options $options
-    $canAddItems = Test-ImportListPermission -List $list -Permission 'AddListItems'
-    if (-not $canAddItems -and $mode -ne 'update') {
-        if ($options.run.execute) {
-            throw (New-ImportError -Name 'AddPermissionMissing' -Category PermissionDenied -TargetObject $options.listName `
-                    -Message "The signed-in identity cannot add items to the list '$($options.listName)' on $siteUrl. Nothing was written.")
-        }
-        Write-Warning "The signed-in identity cannot add items to the list '$($options.listName)' on $siteUrl. A real import would stop before writing."
-    }
+    $canAddItems = $null
     $canEditItems = $null
-    if ($mode -ne 'insert') {
-        $canEditItems = Test-ImportListPermission -List $list -Permission 'EditListItems'
-        if (-not $canEditItems) {
-            $text = "The signed-in identity cannot edit items of the list '$($options.listName)' on $siteUrl. The write mode '$mode' updates existing items."
+    if ($Purpose -eq 'Export') {
+        if (-not (Test-ImportListPermission -List $list -Permission 'ViewListItems')) {
+            throw (New-ImportError -Name 'ListAccessDenied' -Category PermissionDenied -TargetObject $options.listName `
+                    -Message "The signed-in identity cannot view the items of the list '$($options.listName)' on $siteUrl.")
+        }
+    } else {
+        # The permissions the write mode needs (edit-permission-check D1, D2):
+        # insert adds, update edits, upsert does both. Add is checked first.
+        $mode = Get-ImportWriteMode -Options $options
+        $canAddItems = Test-ImportListPermission -List $list -Permission 'AddListItems'
+        if (-not $canAddItems -and $mode -ne 'update') {
             if ($options.run.execute) {
-                throw (New-ImportError -Name 'EditPermissionMissing' -Category PermissionDenied -TargetObject $options.listName `
-                        -Message "$text Nothing was written.")
+                throw (New-ImportError -Name 'AddPermissionMissing' -Category PermissionDenied -TargetObject $options.listName `
+                        -Message "The signed-in identity cannot add items to the list '$($options.listName)' on $siteUrl. Nothing was written.")
             }
-            Write-Warning "$text A real import would stop before writing."
+            Write-Warning "The signed-in identity cannot add items to the list '$($options.listName)' on $siteUrl. A real import would stop before writing."
+        }
+        if ($mode -ne 'insert') {
+            $canEditItems = Test-ImportListPermission -List $list -Permission 'EditListItems'
+            if (-not $canEditItems) {
+                $text = "The signed-in identity cannot edit items of the list '$($options.listName)' on $siteUrl. The write mode '$mode' updates existing items."
+                if ($options.run.execute) {
+                    throw (New-ImportError -Name 'EditPermissionMissing' -Category PermissionDenied -TargetObject $options.listName `
+                            -Message "$text Nothing was written.")
+                }
+                Write-Warning "$text A real import would stop before writing."
+            }
         }
     }
 
@@ -295,7 +309,7 @@ function Get-ImportTargetSchema {
         CanEditItems = $canEditItems
     }
 
-    if (-not $options.run.execute) {
+    if ($Purpose -eq 'Import' -and -not $options.run.execute) {
         foreach ($line in Format-ImportFieldOverview -Schema $Context.Schema) {
             Write-Information $line -Tags 'SPListImport', 'FieldOverview'
         }

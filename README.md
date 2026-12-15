@@ -5,7 +5,9 @@ list**, safely. The tool reads the list's own field definitions and uses them
 to match columns, convert values and check every record **before anything is
 written**. By default it only **adds** new items. With `-WriteMode update`
 or `upsert` it also updates existing items, matched by key columns you
-choose. It never deletes items and never changes the list.
+choose. It never deletes items and never changes the list. The opposite
+direction works too: `Export-SPListData` writes a list's items to a file
+that the importer reads back unchanged.
 
 > **Status: early development.** The V1 pipeline is implemented and covered by
 > unit tests with a mocked SharePoint. It has **not yet been run against a
@@ -19,6 +21,7 @@ choose. It never deletes items and never changes the list.
 - [One-time setup: an app registration](#one-time-setup-an-app-registration)
 - [Your first import, step by step](#your-first-import-step-by-step)
 - [Common tasks](#common-tasks)
+- [Export a list](#export-a-list)
 - [Understanding the results](#understanding-the-results)
 - [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
@@ -481,6 +484,34 @@ Its properties are `IsDryRun`, the counts (`Empty`, `Invalid`, `Valid`,
 `Created`, `Failed`, `Unknown`), `FailedRecordsPath`, `RunId`, `ReportPath`
 and `ReportFiles`.
 
+## Export a list
+
+`Export-SPListData` writes the items of a list to a CSV, XLSX or JSON file.
+It only reads from SharePoint. Every value is written in a form the importer
+reads back to the same value: people as e-mail addresses, lookups as their
+shown value, managed metadata as the full term path, dates in ISO 8601 in
+the site's time zone.
+
+```powershell
+Export-SPListData -SiteUrl $site -List Projects -Path ./projects.xlsx -ClientId $app
+```
+
+By default the file has a column for every field the importer can write,
+headed by the display name, and all items. `-Fields ID, Title, Status`
+picks the columns, and `-View 'Open projects'` exports a view's items and
+columns. An existing file is replaced only with `-Force`.
+
+To edit items in Excel and write the changes back, export the list, edit
+the file, and import it with a key field:
+
+```powershell
+Import-SPListData -Path ./projects.xlsx -SiteUrl $site -List Projects -ClientId $app `
+    -WriteMode upsert -KeyFields Code
+```
+
+Rows you did not change are reported as `Unchanged`. Details, value forms
+and limits: [docs/export.md](docs/export.md).
+
 ## Understanding the results
 
 ### Record statuses
@@ -597,6 +628,8 @@ The tool deliberately does **not**:
 - [Dry run and import execution](docs/import-execution.md): batches,
   continue on error, unknown outcomes
 - [Reports](docs/reports.md): file formats, privacy, the crash journal
+- [Exporting a list](docs/export.md): columns, views, value forms, the
+  round trip
 
 ## Contributing
 

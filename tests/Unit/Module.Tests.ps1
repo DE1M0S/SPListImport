@@ -3,8 +3,8 @@ BeforeAll {
 }
 
 Describe 'SPListImport module' {
-    It 'exports Import-SPListData as its only command' {
-        (Get-Command -Module SPListImport).Name | Should -Be @('Import-SPListData')
+    It 'exports Import-SPListData and Export-SPListData as its only commands' {
+        @((Get-Command -Module SPListImport).Name | Sort-Object) | Should -Be @('Export-SPListData', 'Import-SPListData')
     }
 
     It 'does not export stage functions' {
@@ -12,7 +12,7 @@ Describe 'SPListImport module' {
         Get-Command -Module SPListImport -Name 'Read-ImportSource' -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
-    It 'has the stage folders <_>' -ForEach @('Core', 'Sources', 'Converters', 'SharePoint', 'Reporting') {
+    It 'has the stage folders <_>' -ForEach @('Core', 'Sources', 'Converters', 'SharePoint', 'Reporting', 'Export') {
         Join-Path $RepoRoot 'src' $_ | Should -Exist
     }
 }
