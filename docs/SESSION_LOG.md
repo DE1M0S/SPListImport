@@ -7,6 +7,44 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-15 (part 49): list export proposed
+
+### Done
+
+- The user asked for the opposite direction: exporting list data
+  (`/openspec-propose`). Decisions asked and answered:
+  - purpose: **round trip**. The file uses the importer's value forms
+    (people as e-mail, lookups as the shown value, terms as full path, ISO
+    dates in the site time zone), so export → edit → import loses nothing;
+  - formats: CSV, XLSX, JSON (XML later);
+  - selection: default writable fields and all items; `-Fields` and `-View`;
+    no free CAML.
+- Proposed `add-list-export` on `spec/propose-list-export` (new capability
+  `list-export`), branched from `main` while PR #56 was still open. Key
+  design points:
+  - D1: separate command `Export-SPListData` with its own short pipeline.
+  - D2: a permission purpose for `Get-ImportTargetSchema` (view only).
+  - D4: display-name headers with an internal-name fallback when ambiguous.
+  - D6: a formatter registry, the inverse of the converter registry.
+  - D8: an offset only for an ambiguous local time.
+  - D9: rich text flattened with a warning.
+  - D10: write through a temp file and move (no partial file).
+  - Rejected: `-Direction Export` on the import cmdlet; writing rich-text
+    HTML (the importer encodes it, so the markup would show literally).
+
+### Checks run
+
+- `openspec validate add-list-export --strict`: valid.
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+
+### Open / deferred
+
+- Rebased onto `main` after PR #56 was merged. Next: apply
+  `add-list-export`; a ShareGate import change waits for a sample file.
+
+
+---
+
 ## 2026-12-15 (part 48): import result details implemented
 
 ### Done

@@ -128,10 +128,22 @@ None open.
       see Done; all 8 tasks done, no tenant test needed). Archive after
       `add-field-resolvers`, whose delta defines the lookup behavior that
       this change's lookup notation builds on. `[spec]`
+- [ ] **Apply `add-list-export`** (proposed 2026-12-15, see Done):
+      `Export-SPListData` writes list items to CSV/XLSX/JSON in the
+      importer's value forms (round trip). 16 tasks; only 4.4 (integration
+      test) needs the tenant. Archive after 4.4 has run. `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-15: Proposed `add-list-export`** (`[spec]`). User decisions:
+      purpose round trip (export → edit → import without loss), formats
+      CSV/XLSX/JSON (XML later), selection by `-Fields` and `-View` (no free
+      CAML). New capability `list-export`; a separate command and pipeline,
+      reusing connection, schema discovery and the term tree reader.
+      Rejected: `Import-SPListData -Direction Export` (no shared
+      parameters, the import's safety defaults make no sense for a read).
 
 - [x] **2026-12-15: Implemented `add-import-result-details`** (`[spec]`;
       branch `feat/import-result-details`). `-IncludeDetails` (option path
