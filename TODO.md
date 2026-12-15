@@ -110,10 +110,10 @@ None open.
       Done) only after `add-sharepoint-connection-and-schema-discovery` (the
       main spec `sharepoint-connection` exists only then) and `add-upsert`
       are archived. `[spec]`
-- [ ] **Apply `add-import-result-details`** (proposed 2026-12-14, see
-      Done): `-IncludeDetails` returns mapping, target fields and records
-      in the result. 4 tasks, no tenant needed. Archive after `add-upsert`
-      (both change the `import-command` result). `[spec]`
+- [ ] **Archive `add-import-result-details`** (implemented 2026-12-15,
+      see Done; all 5 tasks done, no tenant test needed). Archive after
+      `add-upsert` (both change the `import-command` result requirement).
+      `[spec]`
 - [ ] **Apply `add-gui`** (proposed 2026-12-14, see Done) after
       `add-import-result-details` is merged. Task 1.1 is a spike on
       **Windows** (worker runspace, interactive sign-in, progress), and task
@@ -132,6 +132,20 @@ None open.
       - REST/JSON endpoint source, SQL query source
 
 ## Done
+
+- [x] **2026-12-15: Implemented `add-import-result-details`** (`[spec]`;
+      branch `feat/import-result-details`). `-IncludeDetails` (option path
+      `run.includeDetails`, command line only; a profile with
+      `options.includeDetails` is rejected as an unknown key) adds
+      `Mapping` (all mapping rows incl. unmapped sources and unfed writable
+      targets, with `Origin`), `MappingIssues`, `TargetFields` (writable
+      schema fields: InternalName, DisplayName, Type, Required) and
+      `Records` (`$context.Output.Records`) to the result, built by
+      `Get-ImportResultDetail` in `ImportEngine.ps1`. Without the switch the
+      properties are absent. Report unchanged (no values without
+      `-IncludeValuesInReport`). 7 tests in
+      `tests/Unit/Core/ResultDetails.Tests.ps1` plus one invalid profile
+      fixture.
 
 - [x] **2026-12-14: Implemented `add-sharepoint-export-values`** (`[spec]`;
       branch `feat/sharepoint-export-values`). `options.sharePointExportValues`

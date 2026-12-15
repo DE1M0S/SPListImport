@@ -59,6 +59,7 @@ $script:ImportOptionMap = [ordered]@{
     ReportDirectory       = 'run.reportDirectory'
     XlsxReport            = 'run.xlsxReport'
     IncludeValuesInReport = 'run.includeValuesInReport'
+    IncludeDetails        = 'run.includeDetails'
     InteractiveMapping    = 'run.interactiveMapping'
     Preview               = 'run.preview'
     PreviewCount          = 'run.previewCount'
@@ -129,6 +130,7 @@ function Get-ImportOptionDefault {
             reportDirectory       = './reports'
             xlsxReport            = $false  # JSON and CSV are always written
             includeValuesInReport = $false
+            includeDetails        = $false  # result object only (import-command "Detailed result on request")
             interactiveMapping    = $false
             preview               = $false
             previewCount          = 10

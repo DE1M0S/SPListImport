@@ -7,6 +7,43 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-15 (part 48): import result details implemented
+
+### Done
+
+- PR #55 (SharePoint export values) merged by the user. Nothing
+  archivable (all open changes wait for tenant tests or for changes that
+  do).
+- Applied `add-import-result-details` on `feat/import-result-details`, all
+  5 tasks:
+  - `-IncludeDetails` switch with help and an `Out-GridView` example;
+    option path `run.includeDetails` (command line only, D6).
+  - `Get-ImportResultDetail` (ImportEngine.ps1) adds `Mapping`,
+    `MappingIssues`, `TargetFields` and `Records` to `New-ImportResult` only
+    when the switch is set (D1-D4). Row properties are read with
+    `Get-ObjectPropertyValue` (StrictMode). Records are the run output's
+    records, so dry run and real import share one shape.
+  - Tests: `tests/Unit/Core/ResultDetails.Tests.ps1` (7, full
+    `Import-SPListData` runs with mocked PnP: absent without the switch,
+    mapping incl. unmapped/unfed, writable-only target fields, invalid
+    record, planned upsert update with item 57 and changed field, real
+    import item IDs, report without values) and the invalid profile
+    fixture `include-details.json`.
+  - Docs: `docs/import-execution.md` section "Details (`-IncludeDetails`)"
+    with the privacy and memory notes; README example.
+
+### Checks run
+
+- Pester: 1097 passed, 0 failed (8 new).
+- `pwsh ./build/Invoke-Checks.ps1`: all checks passed.
+
+### Open / deferred
+
+- Archive after `add-upsert`. Next: `add-gui` (needs the user's Windows
+  machine for the spike 1.1 and the manual checklist 5.2).
+
+---
+
 ## 2026-12-14 (part 47): SharePoint export values implemented
 
 ### Done

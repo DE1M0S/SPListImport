@@ -464,6 +464,19 @@ if ($result.Failed -or $result.Unknown) {
 }
 ```
 
+With `-IncludeDetails`, the result also holds the mapping, the list's
+writable fields and every record with its converted values and issues, so
+you can look at the problem rows directly:
+
+```powershell
+$r = Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -IncludeDetails
+$r.Records | Where-Object Status -eq 'Invalid' | Out-GridView   # Windows; elsewhere Out-ConsoleGridView
+```
+
+The records contain values even without `-IncludeValuesInReport`; exporting
+the result writes them to a file
+([details](docs/import-execution.md#details--includedetails)).
+
 Its properties are `IsDryRun`, the counts (`Empty`, `Invalid`, `Valid`,
 `Created`, `Failed`, `Unknown`), `FailedRecordsPath`, `RunId`, `ReportPath`
 and `ReportFiles`.

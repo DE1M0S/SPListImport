@@ -31,6 +31,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-15 (part 48): Import result details implemented
+
+- **Done:** applied `add-import-result-details` (`-IncludeDetails`:
+  mapping, target fields and records in the result). Details in
+  SESSION_LOG part 48.
+- **State of the tree:** `feat/import-result-details`, PR against `main`.
+  The user merges.
+- **Next session should:** start `add-gui` (spike 1.1 needs Windows); run
+  the pending tenant integration tests so the archive chain can start.
+
 ### 2026-12-14 (part 47): SharePoint export values implemented
 
 - **Done:** applied `add-sharepoint-export-values` (all 8 tasks; opt-in
