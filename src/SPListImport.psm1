@@ -187,6 +187,18 @@ function Import-SPListData {
         Include source values in report issues. By default reports contain no
         source values.
 
+    .PARAMETER IncludeDetails
+        Adds the run's details to the result object: Mapping (every source
+        field with its target or none and how it was chosen, plus writable
+        target fields without a source field), MappingIssues, TargetFields
+        (the writable fields of the list) and Records (one per processed
+        record, with status, action, item ID, changed fields, converted
+        values and issues). Works for dry runs and real imports. The details
+        hold converted values even without -IncludeValuesInReport; they are
+        never written to the report or the log, but exporting the result
+        object (Export-Csv, ConvertTo-Json) does persist them. Command line
+        only, never in a profile.
+
     .PARAMETER ClientId
         Client ID of the Entra ID app registration used to sign in.
 
@@ -276,6 +288,13 @@ function Import-SPListData {
         Dry run of an upsert: shows how many items would be created, how many
         updated and how many are already up to date, matched on the Code field.
 
+    .EXAMPLE
+        $r = Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -IncludeDetails
+        $r.Records | Where-Object Status -eq 'Invalid' | Out-GridView
+
+        Dry run that returns the records with their converted values and
+        issues, and shows the invalid ones in a grid.
+
     .OUTPUTS
         SPListImport.ImportResult
     #>
@@ -363,6 +382,8 @@ function Import-SPListData {
         [switch] $XlsxReport,
 
         [switch] $IncludeValuesInReport,
+
+        [switch] $IncludeDetails,
 
         # Authentication (command line only, never in profiles)
         [Parameter(ParameterSetName = 'Url')]

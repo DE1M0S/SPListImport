@@ -207,3 +207,31 @@ local; reports are git-ignored.
 | `UpdatesPath` | `$null` | path of the [updates file](reports.md#updates-file), or `$null` if nothing was updated |
 | `FailedRecordsPath` | `$null` | path, or `$null` if nothing failed |
 | `RunId`, `ReportPath`, `ReportFiles` | the run ID and the [report files](reports.md) | same |
+
+### Details (`-IncludeDetails`)
+
+With `-IncludeDetails`, the result also has these properties. Without it,
+they are absent, so the result looks as above.
+
+| Property | Content |
+|---|---|
+| `Mapping` | every source field with `SourceField`, `TargetInternalName`, `TargetDisplayName`, `TargetType` and `Origin` (how the target was chosen). A source field without a target has no `TargetInternalName`; a writable target field that no source field feeds has no `SourceField`. |
+| `MappingIssues` | the mapping warnings and errors |
+| `TargetFields` | the writable fields of the list: `InternalName`, `DisplayName`, `Type`, `Required` |
+| `Records` | one entry per processed record, in source order: `Locator`, `Status`, `Action` (`Create` or `Update`), `ItemId`, `ChangedFields`, `Values` (converted, by target field) and `Issues`. In a real import, created records carry their item IDs. |
+
+```powershell
+$r = Import-SPListData -Path ./projects.csv -SiteUrl https://contoso.sharepoint.com/sites/Projects -List Projects -IncludeDetails
+$r.Records | Where-Object Status -eq 'Invalid' | Out-GridView
+```
+
+The switch works for dry runs and real imports and is a command-line
+parameter only; a profile cannot set it. A run that stops with an error
+returns no result, so it has no details either.
+
+- **Values:** `Records` holds the converted values even without
+  `-IncludeValuesInReport`. They are never written to the report or the log
+  by this switch, but exporting the result object (for example with
+  `Export-Csv` or `ConvertTo-Json`) writes them to a file.
+- **Memory:** all records stay in memory as long as you keep the result.
+  With very large sources, use the switch only when you need the details.

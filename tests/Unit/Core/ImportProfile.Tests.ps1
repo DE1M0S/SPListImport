@@ -45,6 +45,7 @@ Describe 'Profile validation' {
         @{ File = 'unsupported-version.json'; Pointer = '/schemaVersion'; Message = '*Supported versions: 1, 2.*' }
         @{ File = 'unknown-key.json'; Pointer = '/worksheet'; Message = '*source.worksheet*' }
         @{ File = 'misspelled-batchsize.json'; Pointer = '/options/batchsize'; Message = "Unknown key 'batchsize'*" }
+        @{ File = 'include-details.json'; Pointer = '/options/includeDetails'; Message = "Unknown key 'includeDetails'*" }
         @{ File = 'batchsize-zero.json'; Pointer = '/options/batchSize'; Message = 'Must be at least 1.' }
         @{ File = 'batchsize-1001.json'; Pointer = '/options/batchSize'; Message = 'Must be at most 1000.' }
         @{ File = 'suggestion-threshold-101.json'; Pointer = '/options/suggestionThreshold'; Message = 'Must be at most 100.' }

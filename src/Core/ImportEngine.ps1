@@ -225,5 +225,49 @@ function New-ImportResult {
     $result.FailedRecordsPath = $Context.FailedRecordsPath
     $result.UpdatesPath = $Context['UpdatesPath']
 
+    if ($Context.Options.run.includeDetails) {
+        # add-import-result-details D1-D4: present only with -IncludeDetails.
+        $details = Get-ImportResultDetail -Context $Context
+        foreach ($key in $details.Keys) { $result[$key] = $details[$key] }
+    }
+
     [pscustomobject] $result
+}
+
+function Get-ImportResultDetail {
+    # Mapping (all rows, D2), mapping issues, writable target fields (D3) and
+    # the run output's records (D4). Values are included regardless of
+    # -IncludeValuesInReport (D5): this only reaches the caller's session.
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param([Parameter(Mandatory)] [hashtable] $Context)
+
+    $mapping = $Context.Mapping
+    $schema = $Context.Schema
+    $output = $Context.Output
+    [ordered]@{
+        Mapping       = @(if ($mapping) {
+                foreach ($row in @($mapping.Rows)) {
+                    [pscustomobject]@{
+                        SourceField        = Get-ObjectPropertyValue $row 'SourceField'
+                        TargetInternalName = Get-ObjectPropertyValue $row 'TargetInternalName'
+                        TargetDisplayName  = Get-ObjectPropertyValue $row 'TargetDisplayName'
+                        TargetType         = Get-ObjectPropertyValue $row 'TargetType'
+                        Origin             = Get-ObjectPropertyValue $row 'Origin'
+                    }
+                }
+            })
+        MappingIssues = @(if ($mapping) { @($mapping.Issues) })
+        TargetFields  = @(if ($schema) {
+                foreach ($field in @($schema.Fields | Where-Object Writable)) {
+                    [pscustomobject]@{
+                        InternalName = $field.InternalName
+                        DisplayName  = $field.DisplayName
+                        Type         = $field.Type
+                        Required     = [bool] $field.Required
+                    }
+                }
+            })
+        Records       = @(if ($output) { @($output.Records) })
+    }
 }
