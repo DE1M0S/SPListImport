@@ -31,6 +31,16 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-15 (part 49): List export proposed
+
+- **Done:** proposed `add-list-export` (`Export-SPListData`, round-trip
+  value forms, CSV/XLSX/JSON, `-Fields`/`-View`). Details in SESSION_LOG
+  part 49.
+- **State of the tree:** `spec/propose-list-export`, PR #57 against
+  `main` (rebased after #56 was merged). The user merges.
+- **Next session should:** apply `add-list-export`. A ShareGate import
+  change waits for a sample export file from the user (format unknown).
+
 ### 2026-12-15 (part 48): Import result details implemented
 
 - **Done:** applied `add-import-result-details` (`-IncludeDetails`:
