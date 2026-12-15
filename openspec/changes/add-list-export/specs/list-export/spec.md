@@ -114,7 +114,7 @@ A rich-text Note SHALL be written as plain text: line breaks for line and paragr
 - **THEN** the file holds `First` and `A & B` on two lines
 
 ### Requirement: File formats
-CSV SHALL be comma-separated, UTF-8 with BOM, with a header row. XLSX SHALL have one worksheet with a header row, text cells for text, and number, date and boolean cells for those types. JSON SHALL be UTF-8, a root array with one object per item, property names as the column headers, numbers and booleans as JSON values, and empty values as `null`.
+CSV SHALL be comma-separated, UTF-8 with BOM, with a header row. XLSX SHALL have one worksheet with a header row, number and boolean cells for those types, and text cells for every other value, dates included (in their round-trip form, because a date cell has no time zone); no cell SHALL be a formula. JSON SHALL be UTF-8, a root array with one object per item, property names as the column headers, numbers and booleans as JSON values, and empty values as `null`.
 
 #### Scenario: JSON types
 - **WHEN** an item with the budget 1234.5, the flag `true` and no due date is exported to JSON

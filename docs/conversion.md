@@ -11,6 +11,11 @@ its record: an **error** makes the record invalid, so it is not written; a
 **warning** is reported, and the record is written. Messages never contain
 the source value. Reports show it only with `-IncludeValuesInReport`.
 
+`Export-SPListData` writes list items in exactly the forms these rules
+accept, so an exported file converts back to the same values with the
+default settings: see [Value forms](export.md#value-forms) in the export
+docs.
+
 ## Settings
 
 | Profile option (parameter) | Default | Used for |

@@ -215,13 +215,13 @@ function Resolve-ImportTargetList {
 
 function Test-ImportListPermission {
     # True when the connected identity has the permission kind on the list
-    # (schema discovery design D8; edit-permission-check D3). Permissions
+    # (schema discovery design D8; edit-permission-check D3; list-export D2). Permissions
     # that were not loaded count as missing.
     [CmdletBinding()]
     [OutputType([bool])]
     param(
         [Parameter(Mandatory)] $List,
-        [Parameter(Mandatory)] [ValidateSet('AddListItems', 'EditListItems')] [string] $Permission
+        [Parameter(Mandatory)] [ValidateSet('ViewListItems', 'AddListItems', 'EditListItems')] [string] $Permission
     )
 
     $permissions = Get-ObjectPropertyValue $List 'EffectiveBasePermissions'
