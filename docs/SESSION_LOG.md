@@ -55,6 +55,24 @@ and why, user corrections, and the checks run with their results.
   validator flagged it as over 500 characters, so it stays unchanged and a
   separate ADDED requirement carries the list creation step.
 
+- Explore session afterwards, user decision on Choice detection: lists
+  created this way receive repeated imports, so text columns with few,
+  often repeated values are proposed as `Choice` **with fill-in values
+  allowed** (option C of A never / B hint only / C detect + fill-in /
+  D detect strict). Defaults proposed by Claude and captured with the
+  user's OK: at least 20 non-empty values, at most 20 distinct, average
+  5 per distinct value, single-line and at most 100 characters; grouping
+  trimmed and case-insensitive (as the Choice converter matches), most
+  frequent spelling, alphabetical order; `fillIn` key in the definition
+  (default `true`); `-NoChoiceDetection`; note `discovery-choice-guessed`
+  as the only hint for person or lookup columns. MultiChoice from
+  JSON/XML lists follows the same grouping, order and fill-in (was: first
+  appearance, no fill-in). MultiChoice from delimited CSV strings stays
+  out of scope. Captured in both spec deltas, design D2a, proposal and
+  tasks 1.3, 2.1, 3.1, 3.2, 4.1, 4.2, 5.1.
+- Next explore topic agreed with the user: the half-created list (a rerun
+  never adds missing fields).
+
 ### Checks run
 
 - `npx openspec validate add-list-creation --strict`: valid (the info

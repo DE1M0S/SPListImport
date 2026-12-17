@@ -38,7 +38,7 @@ A field SHALL get a specific type only if all its non-empty values fit it. When 
 - **THEN** the proposal is `Text` with the note that 212 of 214 values are numbers
 
 ### Requirement: Type precedence
-When all values of a field fit several types, type discovery SHALL choose the first that fits in this order: `Number` when every value is numeric, `Boolean`, `DateTime`, `URL`, then `Text` or `Note`. Typed source values (numbers, booleans, date-times) SHALL fit their own type.
+When all values of a field fit several types, type discovery SHALL choose the first that fits in this order: `Number` when every value is numeric, `Boolean`, `DateTime`, `URL`, `Choice` (by the rule "Choice detection"), then `Text` or `Note`. Typed source values (numbers, booleans, date-times) SHALL fit their own type.
 
 #### Scenario: Zeros and ones are numbers
 - **WHEN** a column holds only `0` and `1`
@@ -89,15 +89,59 @@ A field whose values fit no specific type SHALL be proposed as `Note` when a val
 - **THEN** the proposal is `Note`
 
 ### Requirement: Multi-value fields
-A field whose source delivers lists of values SHALL be proposed as `MultiChoice` with the distinct values as choices, in order of first appearance, when it has at most 100 distinct values. With more, the field SHALL be proposed as not creatable, with a note.
+A field whose source delivers lists of values SHALL be proposed as `MultiChoice` with fill-in values allowed, when it has at most 100 distinct values. Its choices SHALL be formed as for "Choice detection". With more, the field SHALL be proposed as not creatable, with a note.
 
 #### Scenario: JSON tags
 - **WHEN** a JSON property holds `["red", "blue"]` and `["blue"]`
-- **THEN** the proposal is `MultiChoice` with the choices `red` and `blue`
+- **THEN** the proposal is `MultiChoice` with the choices `blue` and `red` and fill-in values allowed
 
 #### Scenario: Too many distinct values
 - **WHEN** a multi-value field has 150 distinct values
 - **THEN** the field is proposed as not creatable, and the note names the limit
+
+### Requirement: Choice detection
+A field that would otherwise be `Text` SHALL be proposed as `Choice` with fill-in values allowed when it has at least 20 non-empty values, at most 20 distinct values, at least 5 values per distinct value on average, and every value single-line and at most 100 characters long. Values SHALL be compared trimmed and case-insensitively.
+
+#### Scenario: Status column
+- **WHEN** a CSV column holds 300 values with the 4 distinct values `Open`, `In Progress`, `Blocked` and `Done`
+- **THEN** the proposal is `Choice` with these 4 choices and fill-in values allowed
+
+#### Scenario: Many distinct values
+- **WHEN** a column holds 300 values with 80 distinct city names
+- **THEN** the proposal is `Text`
+
+#### Scenario: Small source
+- **WHEN** a column holds 8 values with 3 distinct values
+- **THEN** the proposal is `Text`
+
+#### Scenario: Long repeated values
+- **WHEN** a column holds 300 values with 6 distinct values, one of them 140 characters long
+- **THEN** the proposal is `Text`
+
+#### Scenario: Numbers stay numbers
+- **WHEN** a column holds 300 values from `1`, `2` and `3`
+- **THEN** the proposal is `Number`, not `Choice`
+
+### Requirement: Choice spelling and order
+The choices of a detected `Choice` or `MultiChoice` proposal SHALL use, per case-insensitive value, its most frequent spelling (the first seen on a tie), trimmed, and SHALL be sorted alphabetically, case-insensitively.
+
+#### Scenario: Mixed case
+- **WHEN** a detected choice column holds `open` 10 times, `Open` 50 times and `closed` 40 times
+- **THEN** the choices are `closed` and `Open`, in this order
+
+### Requirement: Detected choices are flagged
+Every detected `Choice` proposal SHALL carry the note `discovery-choice-guessed`, which says that the type was guessed from repeated values and that the field may hold people or lookup values, without naming any value.
+
+#### Scenario: Note on a guessed choice
+- **WHEN** a column is proposed as `Choice`
+- **THEN** its proposal has the note `discovery-choice-guessed` and the note text contains no value
+
+### Requirement: Choice detection can be switched off
+Choice detection SHALL be switched off by `-NoChoiceDetection` on `New-SPListDefinition` and on `Import-SPListData` with `-CreateList`. Fields it would have proposed as `Choice` SHALL then be `Text`. Multi-value fields SHALL stay `MultiChoice`.
+
+#### Scenario: Switched off
+- **WHEN** `New-SPListDefinition` runs with `-NoChoiceDetection` on a source with a status column of 4 distinct values in 300 rows
+- **THEN** the status column is proposed as `Text`
 
 ### Requirement: Empty fields
 A field without any non-empty value SHALL be proposed as `Text` with a note that the type could not be inferred.
@@ -107,7 +151,7 @@ A field without any non-empty value SHALL be proposed as `Text` with a note that
 - **THEN** the proposal is `Text` with the note that no value was found
 
 ### Requirement: Discovery output names no values
-Type discovery output, notes, warnings and logs SHALL contain counts and type names only, never source values, except the choices of a `MultiChoice` proposal.
+Type discovery output, notes, warnings and logs SHALL contain counts and type names only, never source values, except the choices of a `Choice` or `MultiChoice` proposal.
 
 #### Scenario: Near-miss note
 - **WHEN** a column is proposed as `Text` because of 3 values that are not dates

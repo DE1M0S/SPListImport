@@ -16,7 +16,7 @@ A list definition SHALL be a JSON document with a version, an optional list titl
 - **THEN** the editor validates and completes a list definition file
 
 ### Requirement: Declarable field types
-A list definition SHALL accept the field types `Text`, `Note`, `Number`, `Currency`, `Boolean`, `DateTime`, `Choice`, `MultiChoice`, `URL`, `User` and `UserMulti`. `Choice` and `MultiChoice` SHALL list their choices. Other types, among them `Lookup` and managed metadata, SHALL be rejected.
+A list definition SHALL accept the field types `Text`, `Note`, `Number`, `Currency`, `Boolean`, `DateTime`, `Choice`, `MultiChoice`, `URL`, `User` and `UserMulti`. `Choice` and `MultiChoice` SHALL list their choices and MAY set `fillIn`, which defaults to `true`. Other types, among them `Lookup` and managed metadata, SHALL be rejected.
 
 #### Scenario: Choice declared by hand
 - **WHEN** a definition declares the field `Status` as `Choice` with the choices `Open` and `Closed`
@@ -25,6 +25,17 @@ A list definition SHALL accept the field types `Text`, `Note`, `Number`, `Curren
 #### Scenario: Lookup declared
 - **WHEN** a definition declares a field of type `Lookup`
 - **THEN** the definition is rejected, naming the field and the supported types
+
+### Requirement: Fill-in choices
+A created `Choice` or `MultiChoice` field SHALL allow fill-in values unless its definition sets `fillIn` to `false`, so that later imports with new values succeed with the warning `choice-fill-in`.
+
+#### Scenario: New value in a later import
+- **WHEN** the list was created with the choice field `Status` (`Open`, `Closed`) and a later import brings the value `Paused`
+- **THEN** `Paused` is written with the warning `choice-fill-in` and the record is valid
+
+#### Scenario: Fill-in switched off
+- **WHEN** the definition sets `fillIn` to `false` for `Status` and a record has the value `Paused`
+- **THEN** the record gets the error `choice-invalid`
 
 ### Requirement: Invalid definitions stop the run
 A list definition that is not valid JSON, does not match the schema, has unknown keys, or repeats a display name or internal name SHALL stop the run before connecting, with all errors reported together and each located by a JSON pointer.

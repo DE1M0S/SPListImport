@@ -35,11 +35,13 @@ Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
 - **Done:** proposed `add-list-creation` (CR: create a missing list, with
   offline type discovery from the source; `New-SPListDefinition`,
-  `-CreateList`, `-ListDefinition`). Details in SESSION_LOG part 51.
+  `-CreateList`, `-ListDefinition`); then, by user decision, Choice
+  detection with fill-in values. Details in SESSION_LOG part 51.
 - **State of the tree:** `spec/propose-list-creation`, PR against `main`.
   The user merges.
-- **Next session should:** get the user's review of the decisions listed
-  in SESSION_LOG part 51, then apply `add-list-creation`. Tenant tests of
+- **Next session should:** settle the half-created list question (open
+  explore topic), get the review of the remaining decisions in
+  SESSION_LOG part 51, then apply `add-list-creation`. Tenant tests of
   the earlier changes are still pending.
 
 ### 2026-12-15 (part 50): List export implemented

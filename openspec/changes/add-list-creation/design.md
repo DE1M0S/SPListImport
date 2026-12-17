@@ -71,8 +71,46 @@ after the read stage.
 (`NonEmpty`, per candidate type: values that fit), and `Notes`
 (stable codes plus value-free messages: `discovery-near-miss`,
 `discovery-no-values`, `discovery-too-many-choices`,
-`discovery-builtin-name`). The near-miss note names the candidate type
-with the highest fit count above 50 %.
+`discovery-builtin-name`, `discovery-choice-guessed`). The near-miss
+note names the candidate type with the highest fit count above 50 %.
+
+### D2a Choice detection (user decision 2026-12-17)
+
+Choice is a statistical guess, unlike the other types, which are decided
+by the converters. It runs last, only for fields that would become
+`Text`, and only from statistics already collected (distinct values,
+counts, lengths), so it costs no extra pass.
+
+Thresholds, fixed in version 1 (no options): at least 20 non-empty
+values (below that, repetition says nothing), at most 20 distinct
+values (a dropdown longer than that is not a choice any more), at least
+5 values per distinct value on average (separates `Status` from
+`City`), each value single-line and at most 100 characters (excludes
+repeated boilerplate in comment columns). The numbers are judgment
+calls. Fill-in is what makes a wrong guess cheap: the user decided that
+created lists receive repeated imports, so a choice without fill-in
+would turn every new value into `choice-invalid`. With fill-in, a wrong
+guess costs only a short dropdown next to free input.
+
+Choices: grouped trimmed and case-insensitively (as the Choice converter
+matches), the most frequent spelling wins (first seen on a tie), sorted
+alphabetically (case-insensitive, invariant culture). Alphabetical order
+is predictable; first appearance would follow the file's row order, and
+frequency order would change between files. MultiChoice from lists uses
+the same grouping, order and fill-in default, for one rule everywhere.
+
+`discovery-choice-guessed` is the only hint for person or lookup
+columns, which pass the same statistics (five names in 300 rows).
+Detecting them is out of scope.
+
+*Alternatives:* never infer Choice (every file needs a manual edit);
+hint only with prepared choices (safe, but the same manual edit);
+strict choices without fill-in (breaks repeated imports). All rejected
+by the user's decision.
+
+The definition file holds the choices, that is, source values. It is
+written only to the path the user gives, like an export file, and its
+documentation says so. Notes, warnings and logs never hold values.
 
 ### D3 List definition file
 
@@ -91,12 +129,13 @@ with the highest fit count above 50 %.
     { "source": "Start", "displayName": "Start", "internalName": "Start",
       "type": "DateTime", "dateOnly": true },
     { "source": "Status", "displayName": "Status", "internalName": "Status",
-      "type": "Choice", "choices": ["Open", "Closed"] }
+      "type": "Choice", "choices": ["Closed", "Open"], "fillIn": true }
   ]
 }
 ```
 
-Type-specific keys are allowed only on their types (`if`/`then` in the
+`fillIn` (default `true`) is allowed on `Choice` and `MultiChoice` and
+becomes `FillInChoice` in the field XML. Type-specific keys are allowed only on their types (`if`/`then` in the
 schema). `required` is not part of version 1: every created field is
 optional, so a dry run never fails on missing values for a field the
 user did not ask to be required. Notes from discovery are written as a
@@ -148,7 +187,7 @@ In `Invoke-ImportPipeline`, after `ShouldProcess` returns true and before
 2. `New-PnPList -Title -Url -Template GenericList`.
 3. For each field: `Add-PnPFieldFromXml` with generated field XML
    (`Name`/`StaticName` = internal name, `DisplayName`, type attributes:
-   `Decimals`, `Format="DateOnly"`, `<CHOICES>`, `RichText="FALSE"`,
+   `Decimals`, `Format="DateOnly"`, `<CHOICES>` and `FillInChoice`, `RichText="FALSE"`,
    `NumLines`), then add it to the default view. Generating XML instead of
    `Add-PnPField -Type` gives exact control of the internal name and the
    type settings in one call.
@@ -189,8 +228,9 @@ the title.
 
 A second command in `src/SPListImport.psm1` with the source parameters
 of `Import-SPListData` (`-Path`, `-Format`, `-Worksheet`, `-HeaderRow`,
-`-Delimiter`, `-Encoding`, `-RecordPath`) and the conversion options that
-discovery needs (`-Culture`, `-DateFormats`). It runs
+`-Delimiter`, `-Encoding`, `-RecordPath`), the conversion options that
+discovery needs (`-Culture`, `-DateFormats`) and `-NoChoiceDetection`
+(also on `Import-SPListData`, used with `-CreateList`). It runs
 `Assert-ImportSource`, `Read-ImportSource` and discovery, returns an
 `SPListImport.ListDefinition` object, and with `-OutFile` writes UTF-8
 JSON through a temporary file and a move (like the export). The title

@@ -19,7 +19,10 @@ create the list (change request of 2026-12-17).
   `dateFormats`) as the converters, so every inferred type converts its
   own column's values. Inferred types: `Boolean`, `Number` (with
   decimals), `DateTime` (date only or date and time), `URL`, `Text`,
-  `Note`, and `MultiChoice` for multi-value fields (JSON/XML arrays). The
+  `Note`, `Choice` for text columns with few, often repeated values, and
+  `MultiChoice` for multi-value fields (JSON/XML arrays). Detected choices
+  allow fill-in values, so later imports with new values still succeed;
+  `-NoChoiceDetection` switches the detection off. The
   rules are strict: one value that does not fit makes the column `Text`,
   and the result names the near miss ("212 of 214 values are numbers").
   Values with leading zeros (`0042`) stay `Text`.
@@ -29,8 +32,8 @@ create the list (change request of 2026-12-17).
   column for `Title`, and per field the display name, internal name,
   type, and type settings (decimals, date-only, choices, max length).
   Users review and edit it before anything is created. The definition can
-  also declare types that are never inferred: `Choice`, `Currency`,
-  `User`, `UserMulti`.
+  also declare types that are never inferred: `Currency`, `User`,
+  `UserMulti`, and set `fillIn: false` on a choice field.
 - **New cmdlet `New-SPListDefinition`:** reads a source (same source
   parameters as the import) and returns the inferred definition, or
   writes it to `-OutFile`. It needs no SharePoint connection.
@@ -58,7 +61,9 @@ Out of scope:
 - Changing an existing list's schema in any way (adding missing fields,
   changing types). The list is created once; afterwards it is like any
   other target list.
-- Inferring `Choice`, `Currency`, `User`, `Lookup` and managed metadata.
+- Inferring `Currency`, `User`, `Lookup` and managed metadata, and
+  multi-value fields from delimited strings in text sources
+  (`Red; Blue` in a CSV cell).
   `Lookup` and managed metadata cannot be declared in a definition either
   (they need a target list or term set).
 - Document libraries, content types, views (other than the default view
