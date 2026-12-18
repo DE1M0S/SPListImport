@@ -7,6 +7,80 @@ and why, user corrections, and the checks run with their results.
 
 ---
 
+## 2026-12-17 (part 51): list creation proposed
+
+### Done
+
+- PR #58 (list export) was already merged by the user. Branched
+  `spec/propose-list-creation` from `origin/main`.
+- New change request from the user (in German, paraphrased): lists that do
+  not exist shall be creatable; that needs a discovery of the data types in
+  CSV, XLSX, etc. Proposed `add-list-creation`:
+  - `source-type-discovery` (new): a stage after reading, never in the
+    adapters (`source-adapters` "No type inference from text" stays). It
+    tests every distinct non-empty value with the registered converters
+    (design D1), so an inferred type always converts its own column.
+    Precedence Number, Boolean, DateTime, URL, Text/Note; JSON/XML lists
+    become MultiChoice (up to 100 distinct values). Strict: one misfit
+    gives Text with a value-free near-miss note. Leading zeros stay Text;
+    0/1 columns are Number.
+  - `list-creation` (new): JSON list definition with
+    `schemas/list-definition.schema.json`; offline command
+    `New-SPListDefinition`; `Import-SPListData -CreateList` (opt-in) with
+    optional `-ListDefinition`. The planned schema goes through
+    `ConvertTo-ImportFieldDescriptor` (D4), so mapping, conversion and
+    validation are unchanged and the dry run is exact. Creation after
+    confirmation and only with at least one valid record; fields via
+    generated field XML; schema read back and compared; on failure no item
+    is written and nothing is deleted. `ManageLists` checked. An existing
+    list is never changed, also with `-CreateList`.
+  - Deltas: `import-safety` "Writes limited to the write mode" and
+    "Confirmation before writing" (modified; based on `add-upsert`), and
+    the snapshot integration test; `import-command` new requirement "List
+    creation in the stage order".
+- Decisions taken without asking (open for review in the PR):
+  - Separate offline command for discovery instead of only a dry-run
+    output: users review and edit the definition before anything is
+    created. Rejected: a `-SaveListDefinition` switch on the import (needs
+    a connection for an offline step).
+  - `-ListDefinition` requires `-CreateList` (explicit opt-in).
+  - Every created field is optional; `required`/`indexed` are left to a
+    later definition version (open question in design.md).
+  - Not inferred: Choice, Currency, User (declarable by hand); Lookup and
+    managed metadata are not declarable at all.
+  - No profile support for definitions: creation is a one-time step.
+  - The example definition goes to `examples/`, not `profiles/`, so the
+    profile check is not confused.
+- First draft modified "Stage order" in `import-command`; the strict
+  validator flagged it as over 500 characters, so it stays unchanged and a
+  separate ADDED requirement carries the list creation step.
+
+- Explore session afterwards, user decision on Choice detection: lists
+  created this way receive repeated imports, so text columns with few,
+  often repeated values are proposed as `Choice` **with fill-in values
+  allowed** (option C of A never / B hint only / C detect + fill-in /
+  D detect strict). Defaults proposed by Claude and captured with the
+  user's OK: at least 20 non-empty values, at most 20 distinct, average
+  5 per distinct value, single-line and at most 100 characters; grouping
+  trimmed and case-insensitive (as the Choice converter matches), most
+  frequent spelling, alphabetical order; `fillIn` key in the definition
+  (default `true`); `-NoChoiceDetection`; note `discovery-choice-guessed`
+  as the only hint for person or lookup columns. MultiChoice from
+  JSON/XML lists follows the same grouping, order and fill-in (was: first
+  appearance, no fill-in). MultiChoice from delimited CSV strings stays
+  out of scope. Captured in both spec deltas, design D2a, proposal and
+  tasks 1.3, 2.1, 3.1, 3.2, 4.1, 4.2, 5.1.
+- Next explore topic agreed with the user: the half-created list (a rerun
+  never adds missing fields).
+
+### Checks run
+
+- `npx openspec validate add-list-creation --strict`: valid (the info
+  note that `import-safety` has no main spec yet is expected, as for
+  `add-upsert`).
+- `build/Invoke-Checks.ps1` not run: only OpenSpec artifacts and memory
+  files changed; their validator (OpenSpec validate) ran.
+
 ## 2026-12-15 (part 50): list export implemented
 
 ### Done

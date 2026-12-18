@@ -134,11 +134,26 @@ None open.
       it needs the test tenant). Archive after 4.4 has run. The change is
       independent of the other open changes (new capability `list-export`;
       it only adds a permission purpose to schema discovery). `[spec]`
+- [ ] **Apply `add-list-creation`** (proposed 2026-12-17, see Done; CR
+      of the user: create a missing target list, with type discovery from
+      the source). 16 tasks in 6 groups; no tenant needed except 6.1.
+      Archive only after `add-import-safety-guarantees` and `add-upsert`
+      (its `import-safety` delta modifies their requirements). `[spec]`
 - [ ] **Later (no CR yet):** `[spec]`
       - REST/JSON endpoint source, SQL query source
 
 ## Done
 
+- [x] **2026-12-17: Proposed `add-list-creation`** (`[spec]`; branch
+      `spec/propose-list-creation`). New capabilities `source-type-discovery`
+      (offline, strict inference over neutral records, converters as the fit
+      test) and `list-creation` (JSON list definition with a shipped schema,
+      `New-SPListDefinition`, `Import-SPListData -CreateList
+      [-ListDefinition]`, planned schema in the dry run, creation after
+      confirmation, read-back check, no delete on partial failure). Deltas:
+      `import-safety` (one allowed schema operation: create a missing list)
+      and `import-command` (list creation in the stage order). Details in
+      SESSION_LOG part 51.
 - [x] **2026-12-15: Implemented `add-list-export`** (`[spec]`; branch
       `feat/list-export`). New public command `Export-SPListData` (manifest
       exports two commands now) in `src/SPListImport.psm1`, pipeline in the

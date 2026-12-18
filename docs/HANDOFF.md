@@ -31,6 +31,19 @@ Quick start: `nix develop && npm ci && pwsh ./build/Install-Dependencies.ps1 && 
 
 Newest first. Each entry is a compressed pointer into `SESSION_LOG.md`.
 
+### 2026-12-17 (part 51): List creation proposed
+
+- **Done:** proposed `add-list-creation` (CR: create a missing list, with
+  offline type discovery from the source; `New-SPListDefinition`,
+  `-CreateList`, `-ListDefinition`); then, by user decision, Choice
+  detection with fill-in values. Details in SESSION_LOG part 51.
+- **State of the tree:** `spec/propose-list-creation`, PR against `main`.
+  The user merges.
+- **Next session should:** settle the half-created list question (open
+  explore topic), get the review of the remaining decisions in
+  SESSION_LOG part 51, then apply `add-list-creation`. Tenant tests of
+  the earlier changes are still pending.
+
 ### 2026-12-15 (part 50): List export implemented
 
 - **Done:** applied `add-list-export` (15 of 16 tasks): `Export-SPListData`
